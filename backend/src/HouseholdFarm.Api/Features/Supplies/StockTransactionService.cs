@@ -169,23 +169,43 @@ public sealed class StockTransactionService(
 
         EnsureActive(supply);
 
-        var stock = await db.StockTransactions.StockQuantityOfAsync(supply.Id, ct);
-        var unitCost = request.UnitCost!.Value;
+        var transaction = await AddStockInAsync(
+            supply,
+            request.Quantity,
+            request.UnitCost!.Value,
+            request.TransactionDate!.Value,
+            TrimToNull(request.Note),
+            request.RequestId,
+            ct);
 
-        // BR-SUP-05: không gắn mùa vụ, không tạo chi phí mùa vụ.
+        return await SaveAsync(transaction, tx.CommitAsync, ct);
+    }
+
+    // BR-SUP-05: không gắn mùa vụ, không tạo chi phí mùa vụ; cập nhật giá vốn bình quân. Bên gọi đã khóa dòng vật tư.
+    private async Task<StockTransaction> AddStockInAsync(
+        Supply supply,
+        decimal quantity,
+        decimal unitCost,
+        DateOnly transactionDate,
+        string? note,
+        Guid requestId,
+        CancellationToken ct)
+    {
+        var stock = await db.StockTransactions.StockQuantityOfAsync(supply.Id, ct);
+
         var transaction = new StockTransaction
         {
             SupplyId = supply.Id,
             Type = StockTransactionType.In,
-            TransactionDate = request.TransactionDate!.Value,
-            Quantity = request.Quantity,
+            TransactionDate = transactionDate,
+            Quantity = quantity,
             UnitCost = unitCost,
             AverageUnitCostBefore = supply.AverageUnitCost,
-            TotalCost = StockCosting.TotalCost(request.Quantity, unitCost),
-            Note = TrimToNull(request.Note),
-            RequestId = request.RequestId,
+            TotalCost = StockCosting.TotalCost(quantity, unitCost),
+            Note = note,
+            RequestId = requestId,
         };
-        supply.AverageUnitCost = StockCosting.AverageAfterReceipt(stock, supply.AverageUnitCost, request.Quantity, unitCost);
+        supply.AverageUnitCost = StockCosting.AverageAfterReceipt(stock, supply.AverageUnitCost, quantity, unitCost);
         db.StockTransactions.Add(transaction);
 
         audit.Log(
@@ -195,7 +215,79 @@ public sealed class StockTransactionService(
             StockOperations.AuditValues(transaction),
             reason: null);
 
-        return await SaveAsync(transaction, tx.CommitAsync, ct);
+        return transaction;
+    }
+
+    public async Task<IReadOnlyList<StockTransactionResponse>> CreateStockInLinesAsync(
+        CreateStockTransactionRequest request,
+        CancellationToken ct)
+    {
+        currentUser.EnsureCanManageStock();
+
+        // Validator đã bảo đảm type = In, có ít nhất một dòng, không trùng vật tư.
+        var lines = request.Lines!;
+        var transactionDate = request.TransactionDate!.Value;
+
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+
+        // BR-SUP-13, BR-GEN-12: khóa theo id tăng dần để hai lần nhập cùng lúc, có vật tư chung, không khóa chéo nhau.
+        var supplies = new Dictionary<Guid, Supply>();
+        foreach (var supplyId in lines.Select(l => l.SupplyId).Order())
+        {
+            supplies[supplyId] = await ledger.LockSupplyAsync(supplyId, ct);
+        }
+
+        // BR-GEN-10: tìm sau khi khóa, mỗi dòng theo request_id riêng; dòng đã lưu lần trước thì trả lại, không tạo thêm.
+        var requestIds = lines.Select(l => l.RequestId).ToList();
+        var existing = await db.StockTransactions
+            .Where(t => requestIds.Contains(t.RequestId))
+            .ToDictionaryAsync(t => t.RequestId, ct);
+
+        // Kiểm tra mọi dòng trước khi thêm dòng nào: một dòng lỗi thì không lưu dòng nào.
+        for (var i = 0; i < lines.Count; i++)
+        {
+            if (!existing.ContainsKey(lines[i].RequestId))
+            {
+                EnsureActive(supplies[lines[i].SupplyId], $"lines[{i}].supplyId");
+            }
+        }
+
+        var result = new List<StockTransaction>(lines.Count);
+        foreach (var line in lines)
+        {
+            if (existing.TryGetValue(line.RequestId, out var earlier))
+            {
+                result.Add(earlier);
+                continue;
+            }
+
+            result.Add(await AddStockInAsync(
+                supplies[line.SupplyId],
+                line.Quantity,
+                line.UnitCost!.Value,
+                transactionDate,
+                TrimToNull(line.Note),
+                line.RequestId,
+                ct));
+        }
+
+        var created = result.Where(t => !existing.ContainsKey(t.RequestId)).ToList();
+        if (created.Count == 0)
+        {
+            return result.Select(ToResponse).ToList();
+        }
+
+        // Yêu cầu trùng chạy song song lọt qua bước tìm: giao dịch database đã bị hủy, đọc lại các dòng đã lưu lần trước.
+        if (await db.SaveChangesOrFindDuplicateAsync(created[0], ct) is not null)
+        {
+            var saved = await db.StockTransactions.AsNoTracking()
+                .Where(t => requestIds.Contains(t.RequestId))
+                .ToDictionaryAsync(t => t.RequestId, ct);
+            return lines.Where(l => saved.ContainsKey(l.RequestId)).Select(l => ToResponse(saved[l.RequestId])).ToList();
+        }
+
+        await tx.CommitAsync(ct);
+        return result.Select(ToResponse).ToList();
     }
 
     private async Task<StockTransactionResponse> StockOutAsync(CreateStockTransactionRequest request, CancellationToken ct)
@@ -294,11 +386,15 @@ public sealed class StockTransactionService(
     }
 
     // BR-GEN-13: vật tư ngừng sử dụng không chọn được cho giao dịch mới.
-    private static void EnsureActive(Supply supply)
+    // Nhập nhiều dòng thì details.field chỉ rõ dòng lỗi (BR-SUP-13).
+    private static void EnsureActive(Supply supply, string? field = null)
     {
         if (supply.Status != RecordStatus.Active)
         {
-            throw new AppException(ErrorCodes.CatalogInactive, $"Vật tư {supply.Name} đang ngừng sử dụng.");
+            throw new AppException(
+                ErrorCodes.CatalogInactive,
+                $"Vật tư {supply.Name} đang ngừng sử dụng.",
+                field is null ? null : new { field });
         }
     }
 
