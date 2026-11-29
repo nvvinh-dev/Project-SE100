@@ -346,6 +346,11 @@ public sealed class SaleService(
 
         audit.Log(AuditActions.SaleCreate, sale.Id, oldValues: null, AuditValues(sale, harvestRecordIds), reason: null);
 
+        if (request.InitialPayment is { } initialPayment)
+        {
+            AddInitialPayment(sale, initialPayment);
+        }
+
         // Gặp yêu cầu trùng chạy song song thì hàm lưu đã hủy giao dịch database, trả bản ghi đã có và không commit (BR-GEN-10).
         if (await db.SaveChangesOrFindDuplicateAsync(sale, ct) is { } duplicate)
         {
@@ -354,6 +359,37 @@ public sealed class SaleService(
 
         await tx.CommitAsync(ct);
         return await ReadResponseAsync(sale.Id, ct);
+    }
+
+    // BR-SAL-08: thanh toán đầu lưu cùng giao dịch bán; vượt doanh thu thì ném lỗi trước khi lưu, nên không lưu gì.
+    // request_id do backend sinh: chống trùng dựa vào request_id của giao dịch bán, gửi lại thì đã trả về ở đầu hàm.
+    private void AddInitialPayment(Sale sale, InitialPaymentRequest request)
+    {
+        var revenue = Math.Round(sale.Quantity * sale.UnitPrice, 2);
+        if (request.Amount > revenue)
+        {
+            throw new AppException(
+                ErrorCodes.PaymentExceedsOutstanding,
+                $"Số tiền khách trả ngay {request.Amount:N0} ₫ vượt thành tiền {revenue:N0} ₫.",
+                new { outstanding = revenue, requested = request.Amount });
+        }
+
+        var payment = new Payment
+        {
+            SaleId = sale.Id,
+            Amount = request.Amount,
+            PaymentDate = sale.SaleDate,
+            Note = TrimToNull(request.Note),
+            RequestId = Guid.CreateVersion7(),
+        };
+        db.Payments.Add(payment);
+
+        audit.Log(
+            AuditActions.PaymentCreate,
+            payment.Id,
+            oldValues: null,
+            new { payment.SaleId, payment.Amount, payment.PaymentDate, payment.Note },
+            reason: null);
     }
 
     // BR-SAL-01, BR-GEN-13: khách hàng ngừng sử dụng không chọn được cho giao dịch bán mới.
