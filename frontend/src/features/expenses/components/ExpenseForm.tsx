@@ -3,6 +3,7 @@ import { type ReactNode, useCallback, useState } from "react";
 import { Controller, useForm, type UseFormSetError, useWatch } from "react-hook-form";
 import { ErrorAlert } from "@/components/common/ErrorAlert";
 import { FormActionBar } from "@/components/common/FormActionBar";
+import { MoneyInput } from "@/components/common/MoneyInput";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -13,7 +14,6 @@ import {
   type ExpenseFormValues,
   expenseScopes,
 } from "@/features/expenses/schemas";
-import { useOnlySeasonDefault } from "@/features/sales/use-only-season-default";
 import { SeasonSelect } from "@/features/seasons/components/SeasonSelect";
 import { expenseCategoryLabels } from "@/lib/enum-labels";
 import { expenseCategories } from "@/lib/enums";
@@ -53,19 +53,12 @@ export function ExpenseForm({ mode, defaultValues, onSubmit, pending, backTo, su
   });
   const scope = useWatch({ control: form.control, name: "scope" });
   const category = useWatch({ control: form.control, name: "category" });
-  const seasonId = useWatch({ control: form.control, name: "seasonId" });
 
   // Ô chọn mùa vụ gọi lại hàm này trong effect khi nhận `?seasonId=`, nên giữ nguyên tham chiếu giữa các lần render.
   const selectSeason = useCallback(
     (seasonId: string) => form.setValue("seasonId", seasonId, { shouldDirty: true, shouldValidate: true }),
     [form],
   );
-  // Chọn sẵn không tính là người dùng đã sửa form, để "Quay lại" không hỏi bỏ thay đổi.
-  const selectOnlySeason = useCallback(
-    (option: { id: string }) => form.setValue("seasonId", option.id, { shouldValidate: true }),
-    [form],
-  );
-  useOnlySeasonDefault("ManageExpenses", seasonId, selectOnlySeason, mode === "create" && scope === "season");
 
   async function submit(values: ExpenseFormOutput) {
     setSubmitError(null);
@@ -193,17 +186,7 @@ export function ExpenseForm({ mode, defaultValues, onSubmit, pending, backTo, su
                 Số tiền
                 <RequiredMark />
               </FieldLabel>
-              <div className="flex items-center gap-2">
-                <Input
-                  {...field}
-                  id="expense-amount"
-                  inputMode="decimal"
-                  autoComplete="off"
-                  required
-                  aria-invalid={fieldState.invalid}
-                />
-                <span className="shrink-0 text-sm text-muted-foreground">₫</span>
-              </div>
+              <MoneyInput {...field} id="expense-amount" required aria-invalid={fieldState.invalid} />
               <FieldError errors={[fieldState.error]} />
             </Field>
           )}

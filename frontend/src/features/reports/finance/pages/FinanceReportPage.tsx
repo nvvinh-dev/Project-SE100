@@ -88,13 +88,17 @@ function FinanceReportContent({ report, hasScopeFilter }: { report: FinanceRepor
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className={cn("grid grid-cols-2 gap-3", report.stockValue === undefined ? "lg:grid-cols-4" : "lg:grid-cols-5")}>
         {/* Tiền mua vật tư chỉ thành chi phí khi xuất cho mùa vụ; không ghi rõ thì người dùng tưởng báo cáo thiếu tiền mua. */}
         <SummaryTile
           label="Tổng chi phí"
           amount={report.totalCost}
-          note="Vật tư tính khi xuất kho; tiền mua xem ở Dòng tiền"
+          note="Vật tư chỉ tính khi xuất cho mùa vụ; vật tư mới nhập chưa xuất thì chưa tính"
         />
+        {/* FR-RPT-FIN-07: phần tiền đã nhập kho mà chưa thành chi phí; backend chỉ trả cho người xem được giá trị kho. */}
+        {report.stockValue !== undefined && (
+          <SummaryTile label="Vật tư còn trong kho" amount={report.stockValue} note="Đã nhập, chưa xuất; tính đến hôm nay" />
+        )}
         <SummaryTile label="Tổng doanh thu" amount={report.totalRevenue} />
         <SummaryTile label="Lợi nhuận đã chốt" amount={report.closedProfit} note="Mùa vụ đã chốt" />
         <SummaryTile label="Lợi nhuận tạm tính" amount={report.provisionalProfit} note="Mùa vụ chưa chốt" />

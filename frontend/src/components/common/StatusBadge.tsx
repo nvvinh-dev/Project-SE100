@@ -53,6 +53,8 @@ const derivedBadges = {
   Voided: { label: "Đã hủy", tone: "slate" },
   /** Tồn vật tư dưới `MinStockLevel`. */
   BelowMinStock: { label: "Sắp hết", tone: "amber" },
+  /** Tồn vật tư bằng 0. */
+  OutOfStock: { label: "Hết hàng", tone: "red" },
   NegativeStock: { label: "Tồn âm", tone: "red" },
   /** Tài khoản bị Chủ hộ, Quản trị khóa (`IsLocked`). */
   Locked: { label: "Đã khóa", tone: "slate" },

@@ -93,6 +93,17 @@ export function SupplyDetailPage() {
         }
       />
 
+      {/* Nhập kho là thao tác hay dùng nhất ở trang này nên làm nút chính ở đầu trang (tối đa một nút chính);
+          vật tư ngừng sử dụng không nhập được (BR-GEN-13). */}
+      {canSeePrices && data.status === "Active" && (
+        <Button asChild className="min-h-11 sm:self-start">
+          <Link to={`/stock/in?supplyId=${data.id}`}>
+            <PackagePlusIcon data-icon="inline-start" />
+            Nhập kho
+          </Link>
+        </Button>
+      )}
+
       <section className="flex flex-col gap-4 rounded-lg border p-4">
         <div className="flex flex-wrap items-center gap-2">
           <StatusBadge kind="RecordStatus" value={data.status} />
@@ -127,15 +138,6 @@ export function SupplyDetailPage() {
             {data.note ?? "—"}
           </InfoRow>
         </dl>
-        {/* Nhập kho là thao tác hay dùng nhất ở trang này nên làm nút chính; vật tư ngừng sử dụng không nhập được (BR-GEN-13). */}
-        {canSeePrices && data.status === "Active" && (
-          <Button asChild className="min-h-11 sm:self-start">
-            <Link to={`/stock/in?supplyId=${data.id}`}>
-              <PackagePlusIcon data-icon="inline-start" />
-              Nhập kho
-            </Link>
-          </Button>
-        )}
       </section>
 
       {/* Lịch sử giao dịch có đơn giá, giá trị nên chỉ Chủ hộ, TV+Kho thấy. */}

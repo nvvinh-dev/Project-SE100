@@ -46,7 +46,7 @@ export function SaleListPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader title="Bán hàng" action={createLink} />
+      <PageHeader title="Bán hàng" backTo="/more" action={createLink} />
 
       <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
         <div className="flex flex-col gap-1.5">

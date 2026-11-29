@@ -75,7 +75,7 @@ export function ExpenseListPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader title="Chi phí" action={createLink} />
+      <PageHeader title="Chi phí" backTo="/more" action={createLink} />
 
       <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
         <div className="flex flex-col gap-1.5">

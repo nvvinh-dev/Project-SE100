@@ -3,11 +3,11 @@ import { QuantityText } from "@/components/common/QuantityText";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { ReportSeasonSummary } from "@/features/reports/common/types";
 import type { SupplyManualOutItem, SupplyReconciliationItem } from "@/features/reports/supplies/types";
-import { formatDate } from "@/lib/format";
+import { formatSeasonName } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 function seasonLabel(season: ReportSeasonSummary): string {
-  return `${season.cropName} · ${season.plotCode} · ${formatDate(season.startDate)}`;
+  return formatSeasonName(season, { withStartDate: true });
 }
 
 function Difference({ item }: { item: SupplyReconciliationItem }) {

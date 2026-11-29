@@ -4,6 +4,7 @@ import { Controller, useForm, type UseFormSetError, useWatch } from "react-hook-
 import { Link } from "react-router";
 import { ErrorAlert } from "@/components/common/ErrorAlert";
 import { FormActionBar } from "@/components/common/FormActionBar";
+import { MoneyInput } from "@/components/common/MoneyInput";
 import { MoneyText } from "@/components/common/MoneyText";
 import { QuantityText } from "@/components/common/QuantityText";
 import { buttonVariants } from "@/components/ui/button";
@@ -15,7 +16,6 @@ import { CustomerSelect } from "@/features/sales/components/CustomerSelect";
 import { HarvestLinkPicker } from "@/features/sales/components/HarvestLinkPicker";
 import { RequiredMark } from "@/features/sales/components/RequiredMark";
 import { previewRevenue, type SaleFormOutput, saleFormSchema, type SaleFormValues } from "@/features/sales/schemas";
-import { useOnlySeasonDefault } from "@/features/sales/use-only-season-default";
 import { useProduceStockOverview } from "@/features/harvests/queries";
 import { SeasonSelect } from "@/features/seasons/components/SeasonSelect";
 import { qualityGradeLabels, salesChannelLabels, unitLabels } from "@/lib/enum-labels";
@@ -71,6 +71,7 @@ export function SaleForm({
   const channel = useWatch({ control: form.control, name: "channel" });
   const quantityText = useWatch({ control: form.control, name: "quantity" });
   const unitPriceText = useWatch({ control: form.control, name: "unitPrice" });
+  const payNow = useWatch({ control: form.control, name: "payNow" });
 
   // FR-HAR-06: có seasonId thì API trả đủ 3 loại chất lượng; TV+TC xem được tồn mọi mùa vụ (BR-USR-13).
   const stock = useProduceStockOverview({ seasonId }, seasonId !== "");
@@ -93,17 +94,7 @@ export function SaleForm({
     [form],
   );
 
-  // Chọn sẵn không tính là người dùng đã sửa form, để "Quay lại" không hỏi bỏ thay đổi.
-  const selectOnlySeason = useCallback(
-    (option: { id: string; yieldUnit: Unit }) => {
-      form.setValue("seasonId", option.id, { shouldValidate: true });
-      setYieldUnit(option.yieldUnit);
-    },
-    [form],
-  );
-  useOnlySeasonDefault("ManageSales", seasonId, selectOnlySeason, mode === "create");
-
-  // Mùa vụ chỉ còn tồn đúng một loại chất lượng thì chọn sẵn loại đó.
+  // Mùa vụ chỉ còn tồn đúng một loại chất lượng thì chọn sẵn loại đó; không đánh dấu form đã sửa để "Quay lại" không hỏi.
   const onlyGradeInStock = singleGradeInStock(stock.data);
   useEffect(() => {
     if (mode === "create" && qualityGrade === "" && onlyGradeInStock) {
@@ -281,17 +272,8 @@ export function SaleForm({
                 Đơn giá
                 <RequiredMark />
               </FieldLabel>
-              <div className="flex items-center gap-2">
-                <Input
-                  {...field}
-                  id="sale-unit-price"
-                  inputMode="decimal"
-                  autoComplete="off"
-                  required
-                  aria-invalid={fieldState.invalid}
-                />
-                <span className="shrink-0 text-sm text-muted-foreground">₫/{unitLabel}</span>
-              </div>
+              <MoneyInput {...field} id="sale-unit-price" required aria-invalid={fieldState.invalid} />
+              <FieldDescription>Giá cho mỗi {unitLabel}.</FieldDescription>
               <FieldError errors={[fieldState.error]} />
             </Field>
           )}
@@ -301,6 +283,53 @@ export function SaleForm({
           <span className="text-sm text-muted-foreground">Thành tiền</span>
           <span className="font-semibold">{revenue === null ? "—" : <MoneyText amount={revenue} />}</span>
         </div>
+
+        {/* FR-SAL-10: khách trả ngay thì ghi luôn lần thanh toán đầu, ngày thanh toán là ngày bán (BR-SAL-08). */}
+        {mode === "create" && (
+          <Controller
+            name="payNow"
+            control={form.control}
+            render={({ field }) => (
+              <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3">
+                <span className="text-sm font-medium">Khách trả ngay</span>
+                <input
+                  type="checkbox"
+                  role="switch"
+                  checked={field.value}
+                  onChange={(event) => {
+                    field.onChange(event.target.checked);
+                    // Gợi ý sẵn bằng thành tiền; người dùng sửa được thành số nhỏ hơn.
+                    if (event.target.checked && form.getValues("initialPaymentAmount") === "" && revenue !== null) {
+                      form.setValue("initialPaymentAmount", String(revenue).replace(".", ","));
+                    }
+                    if (!event.target.checked) {
+                      form.clearErrors("initialPaymentAmount");
+                    }
+                  }}
+                  className="size-5 accent-primary"
+                />
+              </label>
+            )}
+          />
+        )}
+
+        {mode === "create" && payNow && (
+          <Controller
+            name="initialPaymentAmount"
+            control={form.control}
+            render={({ field, fieldState }) => (
+              <Field data-invalid={fieldState.invalid}>
+                <FieldLabel htmlFor="sale-initial-payment">
+                  Số tiền khách trả
+                  <RequiredMark />
+                </FieldLabel>
+                <MoneyInput {...field} id="sale-initial-payment" required aria-invalid={fieldState.invalid} />
+                <FieldDescription>Ghi là một lần thanh toán vào ngày bán.</FieldDescription>
+                <FieldError errors={[fieldState.error]} />
+              </Field>
+            )}
+          />
+        )}
 
         <Controller
           name="saleDate"

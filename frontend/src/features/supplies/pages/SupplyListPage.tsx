@@ -72,7 +72,7 @@ export function SupplyListPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader title="Vật tư" action={<PermissionGate allowed={canCreate}>{createButton}</PermissionGate>} />
+      <PageHeader title="Vật tư" backTo="/more" action={<PermissionGate allowed={canCreate}>{createButton}</PermissionGate>} />
 
       <SearchFilterBar
         search={query.search ?? ""}
