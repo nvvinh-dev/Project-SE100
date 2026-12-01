@@ -27,6 +27,13 @@ public sealed class ChangeHouseholdSettingsRequestValidator : AbstractValidator<
         RuleFor(r => r.AllowNegativeStock).NotNull().WithMessage("Vui lòng chọn có cho phép âm kho hay không.");
         RuleFor(r => r.AllowOverlappingSeasons)
             .NotNull().WithMessage("Vui lòng chọn có cho phép mùa vụ chồng lấn hay không.");
+        RuleFor(r => r.SaoAreaM2)
+            .Cascade(CascadeMode.Stop)
+            .GreaterThan(0).WithMessage("Diện tích 1 sào phải lớn hơn 0.")
+            // Cột numeric(18,2): giá trị lẻ hơn 2 chữ số bị làm tròn (0.001 thành 0), quá lớn thì tràn cột.
+            .PrecisionScale(18, 2, ignoreTrailingZeros: true)
+            .WithMessage("Diện tích 1 sào tối đa 2 chữ số thập phân và không quá 16 chữ số phần nguyên.")
+            .When(r => r.SaoAreaM2 is not null);
     }
 }
 

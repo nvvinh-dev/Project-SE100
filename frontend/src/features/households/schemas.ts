@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { memberRoles } from "@/features/households/types";
+import {
+  type ChangeHouseholdSettingsRequest,
+  type HouseholdSettingsResponse,
+  memberRoles,
+} from "@/features/households/types";
+import { parseDecimalInput } from "@/lib/format";
 import { normalizePhone, PHONE_INVALID_MESSAGE } from "@/lib/phone";
 
 // Kiểm tra sớm trên form để báo lỗi ngay dưới ô; backend vẫn kiểm tra lại. Giới hạn theo cột trong database.
@@ -46,12 +51,53 @@ export const householdFormSchema = z.object({
 
 export type HouseholdFormValues = z.infer<typeof householdFormSchema>;
 
+// Cột numeric(18,2): tối đa 16 chữ số phần nguyên, 2 chữ số sau dấu phẩy.
+const SAO_AREA_PATTERN = /^\d{1,16}(?:[.,]\d{1,2})?$/;
+
 export const settingsFormSchema = z.object({
   allowNegativeStock: z.boolean(),
   allowOverlappingSeasons: z.boolean(),
+  // FR-HH-10: để trống là hộ không dùng sào.
+  saoAreaM2: z
+    .string()
+    .trim()
+    .refine((text) => text === "" || parseDecimalInput(text) !== null, {
+      error: "Diện tích 1 sào phải là số, ví dụ 360 hoặc 500.",
+      abort: true,
+    })
+    .refine((text) => text === "" || (parseDecimalInput(text) ?? 0) > 0, {
+      error: "Diện tích 1 sào phải lớn hơn 0.",
+      abort: true,
+    })
+    .refine((text) => text === "" || SAO_AREA_PATTERN.test(text), {
+      error: "Diện tích 1 sào tối đa 2 chữ số sau dấu phẩy.",
+    }),
 });
 
-export type SettingsFormValues = z.infer<typeof settingsFormSchema>;
+/** Giá trị trong ô nhập: hệ số sào là chuỗi. */
+export type SettingsFormValues = z.input<typeof settingsFormSchema>;
+
+/** Điền form từ cài đặt đang có. Số dùng dấu phẩy thập phân như người dùng quen gõ. */
+export function settingsToFormValues(settings: HouseholdSettingsResponse): SettingsFormValues {
+  return {
+    allowNegativeStock: settings.allowNegativeStock,
+    allowOverlappingSeasons: settings.allowOverlappingSeasons,
+    saoAreaM2: settings.saoAreaM2 === null ? "" : String(settings.saoAreaM2).replace(".", ","),
+  };
+}
+
+export function toChangeSettingsRequest(
+  values: z.output<typeof settingsFormSchema>,
+  version: number,
+): ChangeHouseholdSettingsRequest {
+  return {
+    allowNegativeStock: values.allowNegativeStock,
+    allowOverlappingSeasons: values.allowOverlappingSeasons,
+    // Schema đã bảo đảm ô trống hoặc là số hợp lệ.
+    saoAreaM2: values.saoAreaM2 === "" ? null : parseDecimalInput(values.saoAreaM2),
+    version,
+  };
+}
 
 export const createMemberFormSchema = z.object({
   fullName: fullNameSchema,

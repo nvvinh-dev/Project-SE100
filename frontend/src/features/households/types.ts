@@ -9,6 +9,8 @@ export interface HouseholdResponse {
   name: string;
   productionAddress: string;
   contactInfo: string | null;
+  /** Hệ số "1 sào = bao nhiêu m²" (FR-HH-10), `null` khi hộ chưa khai báo; chỉ đổi ở trang cài đặt hộ. */
+  saoAreaM2: number | null;
   /** Gửi kèm khi sửa để không ghi đè thay đổi của người khác (BR-GEN-11). */
   version: number;
 }
@@ -20,16 +22,19 @@ export interface UpdateHouseholdRequest {
   version: number;
 }
 
-/** Hai công tắc cài đặt hộ; dùng chung `version` với thông tin hộ vì cùng một dòng dữ liệu. */
+/** Hai công tắc cài đặt hộ và hệ số sào; dùng chung `version` với thông tin hộ vì cùng một dòng dữ liệu. */
 export interface HouseholdSettingsResponse {
   allowNegativeStock: boolean;
   allowOverlappingSeasons: boolean;
+  saoAreaM2: number | null;
   version: number;
 }
 
 export interface ChangeHouseholdSettingsRequest {
   allowNegativeStock: boolean;
   allowOverlappingSeasons: boolean;
+  /** `null` là xóa hệ số: diện tích chỉ nhập, xem theo m². */
+  saoAreaM2: number | null;
   version: number;
 }
 

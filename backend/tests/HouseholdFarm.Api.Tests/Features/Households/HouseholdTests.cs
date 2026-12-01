@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace HouseholdFarm.Api.Tests.Features.Households;
 
-/// <summary>Xem, cập nhật thông tin hộ (FR-HH-01) và cài đặt hộ (FR-HH-08).</summary>
+/// <summary>Xem, cập nhật thông tin hộ (FR-HH-01), cài đặt hộ (FR-HH-08) và hệ số quy đổi sào (FR-HH-10).</summary>
 public class HouseholdTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
     private const string HouseholdPath = "/api/household";
@@ -213,6 +213,116 @@ public class HouseholdTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
         var problem = await response.AssertProblemAsync(HttpStatusCode.BadRequest, ErrorCodes.ValidationError, ct);
         Assert.True(problem.GetProperty("errors").TryGetProperty("allowOverlappingSeasons", out _));
+    }
+
+    [Fact(DisplayName = "FR-HH-10: Chủ hộ lưu hệ số sào, ghi nhật ký đúng hệ số; Thành viên hộ đọc được qua thông tin hộ")]
+    public async Task ChangeSettings_SaoAreaM2_SavesAndLogs()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var household = await factory.CreateHouseholdAsync(ct);
+        var client = factory.CreateClientFor(household.Owner);
+        var settings = (await (await client.GetAsync(SettingsPath, ct)).ReadJsonAsync(ct)).GetProperty("data");
+        Assert.Equal(JsonValueKind.Null, settings.GetProperty("saoAreaM2").ValueKind);
+
+        var response = await client.PostAsJsonAsync(
+            ChangeSettingsPath,
+            new
+            {
+                allowNegativeStock = false,
+                allowOverlappingSeasons = false,
+                saoAreaM2 = 360.5m,
+                version = settings.GetProperty("version").GetUInt32(),
+            },
+            ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(360.5m, (await response.ReadJsonAsync(ct)).GetProperty("data").GetProperty("saoAreaM2").GetDecimal());
+
+        var memberView = (await (await factory.CreateClientFor(household.MemberWithAllPermissions)
+                .GetAsync(HouseholdPath, ct)).ReadJsonAsync(ct))
+            .GetProperty("data");
+        Assert.Equal(360.5m, memberView.GetProperty("saoAreaM2").GetDecimal());
+
+        await using var db = factory.Postgres.CreateDbContext();
+        Assert.Equal(360.5m, (await db.Households.SingleAsync(h => h.Id == household.Household.Id, ct)).SaoAreaM2);
+        var log = await db.AuditLogs.IgnoreQueryFilters().SingleAsync(l => l.EntityId == household.Household.Id, ct);
+        Assert.Equal(AuditActions.HouseholdChangeSettings, log.Action);
+        var oldValues = JsonDocument.Parse(log.OldValues!).RootElement;
+        var newValues = JsonDocument.Parse(log.NewValues!).RootElement;
+        Assert.Equal(["saoAreaM2"], oldValues.EnumerateObject().Select(p => p.Name));
+        Assert.Equal(JsonValueKind.Null, oldValues.GetProperty("saoAreaM2").ValueKind);
+        Assert.Equal(360.5m, newValues.GetProperty("saoAreaM2").GetDecimal());
+    }
+
+    [Fact(DisplayName = "FR-HH-10: để trống hệ số sào thì xóa hệ số, ghi nhật ký; diện tích thửa đã lưu không đổi")]
+    public async Task ChangeSettings_ClearSaoAreaM2_RemovesFactor()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var household = await factory.CreateHouseholdAsync(ct);
+        var client = factory.CreateClientFor(household.Owner);
+        var version = (await (await client.GetAsync(SettingsPath, ct)).ReadJsonAsync(ct))
+            .GetProperty("data").GetProperty("version").GetUInt32();
+        var saved = await client.PostAsJsonAsync(
+            ChangeSettingsPath,
+            new { allowNegativeStock = false, allowOverlappingSeasons = false, saoAreaM2 = 500m, version },
+            ct);
+        version = (await saved.ReadJsonAsync(ct)).GetProperty("data").GetProperty("version").GetUInt32();
+        var plot = await client.PostAsJsonAsync(
+            "/api/plots",
+            new { areaM2 = 1500m, soilType = "Loam", waterSource = "Well" },
+            ct);
+        Assert.Equal(HttpStatusCode.Created, plot.StatusCode);
+        var plotId = (await plot.ReadJsonAsync(ct)).GetProperty("data").GetProperty("id").GetGuid();
+
+        var response = await client.PostAsJsonAsync(
+            ChangeSettingsPath,
+            new { allowNegativeStock = false, allowOverlappingSeasons = false, saoAreaM2 = (decimal?)null, version },
+            ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(
+            JsonValueKind.Null,
+            (await response.ReadJsonAsync(ct)).GetProperty("data").GetProperty("saoAreaM2").ValueKind);
+        await using var db = factory.Postgres.CreateDbContext();
+        Assert.Null((await db.Households.SingleAsync(h => h.Id == household.Household.Id, ct)).SaoAreaM2);
+        Assert.Equal(1500m, (await db.Plots.IgnoreQueryFilters().SingleAsync(p => p.Id == plotId, ct)).AreaM2);
+        var logs = await db.AuditLogs.IgnoreQueryFilters()
+            .Where(l => l.EntityId == household.Household.Id)
+            .ToListAsync(ct);
+        Assert.Equal(2, logs.Count);
+        // Lần xóa: trước là 500, sau là null.
+        Assert.Single(logs, l =>
+            JsonDocument.Parse(l.OldValues!).RootElement.GetProperty("saoAreaM2").ValueKind == JsonValueKind.Number
+            && JsonDocument.Parse(l.NewValues!).RootElement.GetProperty("saoAreaM2").ValueKind == JsonValueKind.Null);
+    }
+
+    [Theory(DisplayName = "FR-HH-10: hệ số sào không lớn hơn 0 hoặc lẻ quá 2 chữ số trả VALIDATION_ERROR")]
+    [InlineData("0")]
+    [InlineData("-100")]
+    [InlineData("0.001")]
+    public async Task ChangeSettings_InvalidSaoAreaM2_ReturnsValidationError(string value)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var household = await factory.CreateHouseholdAsync(ct);
+        var client = factory.CreateClientFor(household.Owner);
+        var version = (await (await client.GetAsync(SettingsPath, ct)).ReadJsonAsync(ct))
+            .GetProperty("data").GetProperty("version").GetUInt32();
+
+        var response = await client.PostAsJsonAsync(
+            ChangeSettingsPath,
+            new
+            {
+                allowNegativeStock = false,
+                allowOverlappingSeasons = false,
+                saoAreaM2 = decimal.Parse(value, System.Globalization.CultureInfo.InvariantCulture),
+                version,
+            },
+            ct);
+
+        var problem = await response.AssertProblemAsync(HttpStatusCode.BadRequest, ErrorCodes.ValidationError, ct);
+        Assert.True(problem.GetProperty("errors").TryGetProperty("saoAreaM2", out _));
+        await using var db = factory.Postgres.CreateDbContext();
+        Assert.Null((await db.Households.SingleAsync(h => h.Id == household.Household.Id, ct)).SaoAreaM2);
     }
 
     private static object UpdateOf(uint version, string name = "Hộ test") => new

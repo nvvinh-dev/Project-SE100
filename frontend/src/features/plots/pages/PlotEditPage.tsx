@@ -6,7 +6,7 @@ import { LoadingState } from "@/components/common/LoadingState";
 import { PageHeader } from "@/components/common/PageHeader";
 import { showSuccess } from "@/components/common/toast";
 import { PlotForm, type PlotFormSubmit } from "@/features/plots/components/PlotForm";
-import { usePlot, useUpdatePlot } from "@/features/plots/queries";
+import { usePlot, useSaoAreaM2, useUpdatePlot } from "@/features/plots/queries";
 import { plotToFormValues, setPlotFieldErrors, toUpdatePlotRequest } from "@/features/plots/schemas";
 import { ApiError } from "@/lib/api-error";
 
@@ -16,6 +16,7 @@ export function PlotEditPage() {
   const navigate = useNavigate();
   const plot = usePlot(id);
   const updatePlot = useUpdatePlot(id);
+  const saoAreaM2 = useSaoAreaM2();
   // Người khác đã sửa thửa sau khi mở form (BR-GEN-11): báo và cho tải lại bản mới.
   // Ghi kèm mã thửa để không hiện nhầm sang thửa khác khi đổi :id mà trang không dựng lại.
   const [conflict, setConflict] = useState<{ plotId: string; error: unknown } | null>(null);
@@ -37,7 +38,7 @@ export function PlotEditPage() {
   const handleSubmit: PlotFormSubmit = async (values, setError) => {
     setConflict(null);
     try {
-      const saved = await updatePlot.mutateAsync(toUpdatePlotRequest(values, plot.data.version ?? 0));
+      const saved = await updatePlot.mutateAsync(toUpdatePlotRequest(values, saoAreaM2, plot.data.version ?? 0));
       showSuccess(`Đã lưu thửa đất ${saved.code}.`);
       void navigate(backTo, { replace: true });
     } catch (error) {
@@ -66,6 +67,7 @@ export function PlotEditPage() {
         key={`${id}:${formKey}`}
         mode="edit"
         defaultValues={plotToFormValues(plot.data)}
+        saoAreaM2={saoAreaM2}
         onSubmit={handleSubmit}
         pending={updatePlot.isPending}
         backTo={backTo}

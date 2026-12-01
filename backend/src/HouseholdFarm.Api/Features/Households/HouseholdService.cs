@@ -16,7 +16,7 @@ public sealed class HouseholdService(AppDbContext db, ICurrentUser currentUser, 
 
         return await CurrentHousehold()
             .AsNoTracking()
-            .Select(h => new HouseholdResponse(h.Code, h.Name, h.ProductionAddress, h.ContactInfo, h.Version))
+            .Select(h => new HouseholdResponse(h.Code, h.Name, h.ProductionAddress, h.ContactInfo, h.SaoAreaM2, h.Version))
             .SingleAsync(ct);
     }
 
@@ -40,6 +40,7 @@ public sealed class HouseholdService(AppDbContext db, ICurrentUser currentUser, 
             household.Name,
             household.ProductionAddress,
             household.ContactInfo,
+            household.SaoAreaM2,
             household.Version);
     }
 
@@ -52,6 +53,7 @@ public sealed class HouseholdService(AppDbContext db, ICurrentUser currentUser, 
             .Select(h => new HouseholdSettingsResponse(
                 h.Settings.AllowNegativeStock,
                 h.Settings.AllowOverlappingSeasons,
+                h.SaoAreaM2,
                 h.Version))
             .SingleAsync(ct);
     }
@@ -66,12 +68,21 @@ public sealed class HouseholdService(AppDbContext db, ICurrentUser currentUser, 
         // Validator đã bảo đảm hai công tắc có giá trị.
         household.Settings.AllowNegativeStock = request.AllowNegativeStock!.Value;
         household.Settings.AllowOverlappingSeasons = request.AllowOverlappingSeasons!.Value;
+        // FR-HH-10: database chỉ lưu m², hệ số sào chỉ dùng để quy đổi khi nhập, xem; không đổi diện tích thửa đã lưu.
+        household.SaoAreaM2 = request.SaoAreaM2;
 
-        // BR-GEN-07, BR-GEN-08: chỉ ghi công tắc bị đổi, cùng lần lưu với thao tác; không đổi gì thì không ghi nhật ký.
-        var changes = ChangedValues.Of(db.Entry(household.Settings));
-        if (!changes.IsEmpty)
+        // BR-GEN-07, BR-GEN-08: chỉ ghi công tắc, hệ số bị đổi, cùng lần lưu với thao tác; không đổi gì thì không ghi nhật ký.
+        // Hai công tắc là owned entity nên nằm ở entry riêng, hệ số sào ở entry của hộ.
+        var settingsChanges = ChangedValues.Of(db.Entry(household.Settings));
+        var householdChanges = ChangedValues.Of(db.Entry(household));
+        if (!settingsChanges.IsEmpty || !householdChanges.IsEmpty)
         {
-            audit.Log(AuditActions.HouseholdChangeSettings, household.Id, changes.OldValues, changes.NewValues, reason: null);
+            audit.Log(
+                AuditActions.HouseholdChangeSettings,
+                household.Id,
+                settingsChanges.OldValues.Concat(householdChanges.OldValues).ToDictionary(),
+                settingsChanges.NewValues.Concat(householdChanges.NewValues).ToDictionary(),
+                reason: null);
         }
 
         await db.SaveChangesAsync(ct);
@@ -79,6 +90,7 @@ public sealed class HouseholdService(AppDbContext db, ICurrentUser currentUser, 
         return new HouseholdSettingsResponse(
             household.Settings.AllowNegativeStock,
             household.Settings.AllowOverlappingSeasons,
+            household.SaoAreaM2,
             household.Version);
     }
 

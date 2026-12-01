@@ -48,6 +48,12 @@ describe("formatArea", () => {
     expect(formatArea(1500, "ha")).toBe(`0,15${NBSP}ha`);
     expect(formatArea(25000, "ha")).toBe(`2,5${NBSP}ha`);
   });
+
+  it("đổi sang sào theo hệ số của hộ, làm tròn 2 chữ số lẻ", () => {
+    expect(formatArea(1500, { saoAreaM2: 360 })).toBe(`4,17${NBSP}sào`);
+    expect(formatArea(1000, { saoAreaM2: 500 })).toBe(`2${NBSP}sào`);
+    expect(formatArea(36000, { saoAreaM2: 360 })).toBe(`100${NBSP}sào`);
+  });
 });
 
 describe("formatDate", () => {

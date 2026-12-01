@@ -11,19 +11,20 @@ import { type ActiveFilter, SearchFilterBar } from "@/components/common/SearchFi
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { buttonVariants } from "@/components/ui/button";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { usePlots } from "@/features/plots/queries";
+import { usePlots, useSaoAreaM2 } from "@/features/plots/queries";
+import { formatPlotArea } from "@/features/plots/schemas";
 import type { PlotListItem, PlotQuery } from "@/features/plots/types";
 import { ACCESS, canAccess } from "@/lib/auth/access";
 import { useCurrentUser } from "@/lib/auth/use-current-user";
 import { recordStatusLabels, soilTypeLabels, waterSourceLabels } from "@/lib/enum-labels";
 import { type RecordStatus, recordStatuses, type SoilType, soilTypes, type WaterSource, waterSources } from "@/lib/enums";
-import { formatArea } from "@/lib/format";
 
 /** `/plots`: danh sách thửa đất (mẫu trang danh sách). Bộ lọc, trang hiện tại nằm trên đường dẫn để quay lại vẫn giữ. */
 export function PlotListPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const query = readQuery(searchParams);
   const plots = usePlots(query);
+  const saoAreaM2 = useSaoAreaM2();
   const { data: user } = useCurrentUser();
   const canCreate = user !== undefined && canAccess(user, ACCESS.owner);
 
@@ -124,14 +125,14 @@ export function PlotListPage() {
             getKey={(plot) => plot.id}
             getHref={(plot) => `/plots/${plot.id}`}
             title={(plot) => plot.code}
-            subtitle={plotSummary}
+            subtitle={(plot) => plotSummary(plot, saoAreaM2)}
             badge={(plot) => plot.status && <StatusBadge kind="RecordStatus" value={plot.status} />}
             columns={[
               { header: "Mã thửa", cell: (plot) => plot.code },
               { header: "Vị trí", cell: (plot) => plot.locationDescription ?? "" },
               {
                 header: "Diện tích",
-                cell: (plot) => (plot.areaM2 === null ? "" : formatArea(plot.areaM2)),
+                cell: (plot) => (plot.areaM2 === null ? "" : formatPlotArea(plot.areaM2, saoAreaM2)),
                 className: "text-right",
               },
               { header: "Loại đất", cell: (plot) => (plot.soilType ? soilTypeLabels[plot.soilType] : "") },
@@ -150,9 +151,9 @@ export function PlotListPage() {
 }
 
 // Dòng phụ của thẻ trên điện thoại: diện tích · loại đất · nguồn nước.
-function plotSummary(plot: PlotListItem): string {
+function plotSummary(plot: PlotListItem, saoAreaM2: number | null): string {
   return [
-    plot.areaM2 === null ? null : formatArea(plot.areaM2),
+    plot.areaM2 === null ? null : formatPlotArea(plot.areaM2, saoAreaM2),
     plot.soilType ? soilTypeLabels[plot.soilType] : null,
     plot.waterSource ? waterSourceLabels[plot.waterSource] : null,
   ]

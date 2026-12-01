@@ -7,9 +7,16 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/c
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
-import { type PlotFormOutput, plotFormSchema, type PlotFormValues } from "@/features/plots/schemas";
+import {
+  areaInputToM2,
+  type AreaInputUnit,
+  type PlotFormOutput,
+  plotFormSchema,
+  type PlotFormValues,
+} from "@/features/plots/schemas";
 import { recordStatusLabels, soilTypeLabels, waterSourceLabels } from "@/lib/enum-labels";
 import { recordStatuses, soilTypes, waterSources } from "@/lib/enums";
+import { formatArea } from "@/lib/format";
 
 /** Kết quả gửi form: có lỗi thì form hiện lỗi đó và giữ nguyên dữ liệu đã nhập (NFR-09). */
 export type PlotFormSubmit = (
@@ -20,6 +27,8 @@ export type PlotFormSubmit = (
 interface PlotFormProps {
   mode: "create" | "edit";
   defaultValues: PlotFormValues;
+  /** Hệ số sào của hộ (FR-HH-10): có thì cho chọn nhập diện tích theo sào, `null` thì chỉ nhập m². */
+  saoAreaM2: number | null;
   onSubmit: PlotFormSubmit;
   pending: boolean;
   backTo: string;
@@ -28,7 +37,7 @@ interface PlotFormProps {
 }
 
 /** Form tạo, sửa thửa đất (mẫu trang form): một cột, nhãn trên ô, ô bắt buộc có `*` đỏ, thanh nút dính đáy. */
-export function PlotForm({ mode, defaultValues, onSubmit, pending, backTo, notice }: PlotFormProps) {
+export function PlotForm({ mode, defaultValues, saoAreaM2, onSubmit, pending, backTo, notice }: PlotFormProps) {
   const [submitError, setSubmitError] = useState<unknown>(null);
   const form = useForm<PlotFormValues, unknown, PlotFormOutput>({
     resolver: zodResolver(plotFormSchema(mode)),
@@ -37,6 +46,10 @@ export function PlotForm({ mode, defaultValues, onSubmit, pending, backTo, notic
   // Theo dõi để hiện ô ghi chú khi chọn "Khác".
   const soilType = useWatch({ control: form.control, name: "soilType" });
   const waterSource = useWatch({ control: form.control, name: "waterSource" });
+  // Theo dõi để hiện diện tích đổi sang đơn vị còn lại ngay dưới ô.
+  const areaText = useWatch({ control: form.control, name: "areaM2" });
+  const areaUnit = useWatch({ control: form.control, name: "areaUnit" });
+  const areaHint = areaConversionHint(areaText, areaUnit, saoAreaM2);
 
   async function submit(values: PlotFormOutput) {
     setSubmitError(null);
@@ -83,8 +96,22 @@ export function PlotForm({ mode, defaultValues, onSubmit, pending, backTo, notic
                   required
                   aria-invalid={fieldState.invalid}
                 />
-                <span className="shrink-0 text-sm text-muted-foreground">m²</span>
+                {saoAreaM2 === null ? (
+                  <span className="shrink-0 text-sm text-muted-foreground">m²</span>
+                ) : (
+                  <Controller
+                    name="areaUnit"
+                    control={form.control}
+                    render={({ field: unitField }) => (
+                      <NativeSelect {...unitField} aria-label="Đơn vị diện tích" className="w-24 shrink-0">
+                        <NativeSelectOption value="m2">m²</NativeSelectOption>
+                        <NativeSelectOption value="sao">sào</NativeSelectOption>
+                      </NativeSelect>
+                    )}
+                  />
+                )}
               </div>
+              {areaHint !== null && <FieldDescription>{areaHint}</FieldDescription>}
               <FieldError errors={[fieldState.error]} />
             </Field>
           )}
@@ -235,4 +262,19 @@ function RequiredMark() {
       *
     </span>
   );
+}
+
+/**
+ * Diện tích đổi sang đơn vị còn lại để người dùng soát lại (FR-HH-10): nhập sào thì hiện số m² sẽ lưu, nhập m² thì hiện số sào.
+ * Hộ không có hệ số sào hoặc ô chưa phải số thì không hiện.
+ */
+function areaConversionHint(text: string, unit: AreaInputUnit, saoAreaM2: number | null): string | null {
+  if (saoAreaM2 === null) {
+    return null;
+  }
+  const areaM2 = areaInputToM2(text, unit, saoAreaM2);
+  if (areaM2 === null || areaM2 <= 0) {
+    return null;
+  }
+  return unit === "sao" ? `= ${formatArea(areaM2)}` : `= ${formatArea(areaM2, { saoAreaM2 })}`;
 }
