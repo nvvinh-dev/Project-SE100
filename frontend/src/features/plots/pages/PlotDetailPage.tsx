@@ -15,18 +15,19 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { PlotSeasonsSection } from "@/features/plots/components/PlotSeasonsSection";
-import { usePlot } from "@/features/plots/queries";
+import { usePlot, useSaoAreaM2 } from "@/features/plots/queries";
+import { formatPlotArea } from "@/features/plots/schemas";
 import type { PlotResponse } from "@/features/plots/types";
 import { ApiError } from "@/lib/api-error";
 import { ACCESS, canAccess } from "@/lib/auth/access";
 import { useCurrentUser } from "@/lib/auth/use-current-user";
 import { soilTypeLabels, waterSourceLabels } from "@/lib/enum-labels";
-import { formatArea } from "@/lib/format";
 
 /** `/plots/:id`: chi tiết thửa đất (mẫu trang chi tiết) và danh sách mùa vụ trên thửa (FR-PLOT-04). */
 export function PlotDetailPage() {
   const { id = "" } = useParams();
   const plot = usePlot(id);
+  const saoAreaM2 = useSaoAreaM2();
   const { data: user } = useCurrentUser();
   const canEdit = user !== undefined && canAccess(user, ACCESS.owner);
 
@@ -80,7 +81,7 @@ export function PlotDetailPage() {
           </div>
         )}
         <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
-          <InfoRow label="Diện tích">{data.areaM2 === null ? "—" : formatArea(data.areaM2)}</InfoRow>
+          <InfoRow label="Diện tích">{data.areaM2 === null ? "—" : formatPlotArea(data.areaM2, saoAreaM2)}</InfoRow>
           <InfoRow label="Vị trí">{data.locationDescription ?? "—"}</InfoRow>
           <InfoRow label="Loại đất">{soilTypeText(data)}</InfoRow>
           <InfoRow label="Nguồn nước">{waterSourceText(data)}</InfoRow>

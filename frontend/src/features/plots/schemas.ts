@@ -4,7 +4,7 @@ import type { CreatePlotRequest, PlotResponse, UpdatePlotRequest } from "@/featu
 import { ApiError } from "@/lib/api-error";
 import { recordStatuses, soilTypes, waterSources } from "@/lib/enums";
 import { setFieldErrors } from "@/lib/form-errors";
-import { parseDecimalInput } from "@/lib/format";
+import { formatArea, parseDecimalInput } from "@/lib/format";
 
 // Kiểm tra sớm trên form để báo lỗi ngay dưới ô; backend vẫn kiểm tra lại. Giới hạn theo cột trong database.
 
@@ -12,6 +12,10 @@ const CODE_MAX = 20;
 const OTHER_MAX = 200;
 // Cột numeric(18,2): tối đa 16 chữ số phần nguyên, 2 chữ số sau dấu phẩy.
 const AREA_PATTERN = /^\d{1,16}(?:[.,]\d{1,2})?$/;
+
+/** Đơn vị nhập diện tích trên form; database chỉ lưu m² (FR-HH-10). */
+export const areaInputUnits = ["m2", "sao"] as const;
+export type AreaInputUnit = (typeof areaInputUnits)[number];
 
 // Ô chọn giữ chuỗi ("" khi chưa chọn); kiểm tra thuộc enum rồi thu hẹp kiểu ở đầu ra.
 function oneOf<T extends string>(values: readonly T[], error: string) {
@@ -39,6 +43,8 @@ export function plotFormSchema(mode: "create" | "edit") {
       })
       .refine((text) => (parseDecimalInput(text) ?? 0) > 0, { error: "Diện tích phải lớn hơn 0.", abort: true })
       .refine((text) => AREA_PATTERN.test(text), { error: "Diện tích tối đa 2 chữ số sau dấu phẩy." }),
+    // Chỉ chọn được "sao" khi hộ đã khai báo hệ số sào.
+    areaUnit: z.enum(areaInputUnits),
     locationDescription: z.string().trim(),
     soilType: oneOf(soilTypes, "Vui lòng chọn loại đất."),
     soilTypeOther: z.string().trim().max(OTHER_MAX, { error: "Ghi chú loại đất tối đa 200 ký tự." }),
@@ -58,6 +64,7 @@ export type PlotFormOutput = z.output<ReturnType<typeof plotFormSchema>>;
 export const emptyPlotFormValues: PlotFormValues = {
   code: "",
   areaM2: "",
+  areaUnit: "m2",
   locationDescription: "",
   soilType: "",
   soilTypeOther: "",
@@ -72,6 +79,7 @@ export function plotToFormValues(plot: PlotResponse): PlotFormValues {
   return {
     code: plot.code,
     areaM2: plot.areaM2 === null ? "" : String(plot.areaM2).replace(".", ","),
+    areaUnit: "m2",
     locationDescription: plot.locationDescription ?? "",
     soilType: plot.soilType ?? "",
     soilTypeOther: plot.soilTypeOther ?? "",
@@ -87,11 +95,31 @@ function emptyToNull(text: string): string | null {
   return text === "" ? null : text;
 }
 
-export function toCreatePlotRequest(values: PlotFormOutput): CreatePlotRequest {
+/**
+ * Diện tích người dùng nhập đổi ra m² để gửi (FR-HH-10): theo sào thì nhân hệ số, làm tròn 2 chữ số lẻ như cột
+ * `numeric(18,2)`. Trả `null` khi ô không phải số, hoặc nhập theo sào mà hộ không có hệ số.
+ */
+export function areaInputToM2(text: string, unit: AreaInputUnit, saoAreaM2: number | null): number | null {
+  const value = parseDecimalInput(text);
+  if (value === null) {
+    return null;
+  }
+  if (unit === "m2") {
+    return value;
+  }
+  return saoAreaM2 === null ? null : Math.round(value * saoAreaM2 * 100) / 100;
+}
+
+/** Diện tích thửa để hiển thị: `1.500 m²`, hộ có hệ số sào thì thêm `(4,17 sào)` bên cạnh (FR-HH-10). */
+export function formatPlotArea(areaM2: number, saoAreaM2: number | null): string {
+  return saoAreaM2 === null ? formatArea(areaM2) : `${formatArea(areaM2)} (${formatArea(areaM2, { saoAreaM2 })})`;
+}
+
+export function toCreatePlotRequest(values: PlotFormOutput, saoAreaM2: number | null): CreatePlotRequest {
   return {
     code: emptyToNull(values.code),
-    // Schema đã bảo đảm diện tích là số hợp lệ.
-    areaM2: parseDecimalInput(values.areaM2) ?? 0,
+    // Schema đã bảo đảm diện tích là số hợp lệ; form chỉ cho chọn sào khi hộ có hệ số.
+    areaM2: areaInputToM2(values.areaM2, values.areaUnit, saoAreaM2) ?? 0,
     locationDescription: emptyToNull(values.locationDescription),
     soilType: values.soilType,
     soilTypeOther: values.soilType === "Other" ? emptyToNull(values.soilTypeOther) : null,
@@ -101,8 +129,8 @@ export function toCreatePlotRequest(values: PlotFormOutput): CreatePlotRequest {
   };
 }
 
-export function toUpdatePlotRequest(values: PlotFormOutput, version: number): UpdatePlotRequest {
-  return { ...toCreatePlotRequest(values), code: values.code, status: values.status, version };
+export function toUpdatePlotRequest(values: PlotFormOutput, saoAreaM2: number | null, version: number): UpdatePlotRequest {
+  return { ...toCreatePlotRequest(values, saoAreaM2), code: values.code, status: values.status, version };
 }
 
 const formFields = [

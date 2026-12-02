@@ -12,6 +12,8 @@ const moneyFormat = new Intl.NumberFormat("vi-VN", { style: "currency", currency
 const quantityFormat = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 3 });
 const areaM2Format = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 });
 const areaHaFormat = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 4 });
+// Sào chỉ để người dùng hình dung, số liệu gốc vẫn là m² nên 2 chữ số lẻ là đủ.
+const areaSaoFormat = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 });
 const dateTimeFormat = new Intl.DateTimeFormat("vi-VN", {
   timeZone: VIETNAM_TIME_ZONE,
   day: "2-digit",
@@ -36,10 +38,16 @@ export function formatQuantity(value: number, unit: Unit): string {
   return `${quantityFormat.format(value)}${NBSP}${unitLabels[unit]}`;
 }
 
-/** Diện tích lưu bằng m²: `1500` → `1.500 m²`; báo cáo năng suất dùng `"ha"`: `0,15 ha`. */
-export function formatArea(areaM2: number, unit: "m2" | "ha" = "m2"): string {
+/**
+ * Diện tích lưu bằng m²: `1500` → `1.500 m²`; báo cáo năng suất dùng `"ha"`: `0,15 ha`;
+ * theo sào của hộ (FR-HH-10) truyền hệ số "1 sào = bao nhiêu m²": `(1500, { saoAreaM2: 360 })` → `4,17 sào`.
+ */
+export function formatArea(areaM2: number, unit: "m2" | "ha" | { saoAreaM2: number } = "m2"): string {
   if (unit === "ha") {
     return `${areaHaFormat.format(areaM2 / SQUARE_METERS_PER_HECTARE)}${NBSP}ha`;
+  }
+  if (typeof unit === "object") {
+    return `${areaSaoFormat.format(areaM2 / unit.saoAreaM2)}${NBSP}sào`;
   }
   return `${areaM2Format.format(areaM2)}${NBSP}m²`;
 }
