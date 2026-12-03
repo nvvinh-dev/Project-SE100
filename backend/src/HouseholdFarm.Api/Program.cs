@@ -140,6 +140,8 @@ builder.Services.AddSingleton<IAIClient, GeminiAIClient>();
 builder.Services.AddScoped<IAIUsageService, AIUsageService>();
 builder.Services.AddScoped<AssistantToolbox>();
 builder.Services.AddScoped<IAIAssistantService, AIAssistantService>();
+builder.Services.AddScoped<IAISeasonSummaryService, AISeasonSummaryService>();
+builder.Services.AddScoped<IAITaskEntryDraftService, AITaskEntryDraftService>();
 
 builder.Services.AddScoped<DevDataSeeder>();
 

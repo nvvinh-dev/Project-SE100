@@ -1,3 +1,5 @@
+using HouseholdFarm.Api.Domain.Enums;
+
 namespace HouseholdFarm.Api.Features.Ai;
 
 /// <summary>Số lượt AI của hộ trong ngày hôm nay theo giờ Việt Nam (BR-AI-04).</summary>
@@ -13,3 +15,57 @@ public sealed record AskAssistantRequest(string Question, IReadOnlyList<Assistan
 /// <param name="Answer">Câu trả lời do AI tạo.</param>
 /// <param name="Quota">Số lượt sau khi đã tính lượt này.</param>
 public sealed record AskAssistantResponse(string Answer, AIQuotaResponse Quota);
+
+/// <summary>Yêu cầu AI viết tóm tắt cho một mùa vụ đã chốt (FR-AI-01).</summary>
+public sealed record CreateSeasonSummaryRequest(Guid SeasonId);
+
+/// <summary>Lấy bản tóm tắt mới nhất của một mùa vụ (BR-AI-05).</summary>
+public sealed record SeasonSummaryQuery
+{
+    public Guid SeasonId { get; init; }
+}
+
+/// <param name="Content">Nội dung do AI tạo.</param>
+/// <param name="Model">Tên mô hình AI đã dùng.</param>
+/// <param name="CreatedBeforeLastClose">
+/// Bản này tạo trước lần chốt gần nhất (mùa vụ đã được mở lại rồi chốt lại), số liệu có thể đã thay đổi (BR-AI-05).
+/// </param>
+public sealed record SeasonSummaryResponse(
+    Guid Id,
+    Guid SeasonId,
+    string Content,
+    string Model,
+    DateTime CreatedAt,
+    bool CreatedBeforeLastClose);
+
+/// <param name="Summary">Bản tóm tắt vừa tạo.</param>
+/// <param name="Quota">Số lượt sau khi đã tính lượt này.</param>
+public sealed record CreateSeasonSummaryResponse(SeasonSummaryResponse Summary, AIQuotaResponse Quota);
+
+/// <param name="FarmTaskId">Công việc đang ghi kết quả.</param>
+/// <param name="Text">Câu mô tả việc đã làm, ví dụ "hôm nay bón 5kg NPK cho thửa A".</param>
+public sealed record CreateTaskEntryDraftRequest(Guid FarmTaskId, string Text);
+
+/// <summary>Một dòng vật tư trong bản nháp kết quả công việc.</summary>
+/// <param name="SupplyId">Vật tư của hộ khớp với tên AI đọc được; <c>null</c> khi không khớp, người dùng tự chọn.</param>
+/// <param name="ReadName">Tên vật tư AI đọc được trong câu.</param>
+/// <param name="ActualQuantity">Lượng theo đơn vị của vật tư; <c>null</c> khi câu không nêu hoặc nêu khác đơn vị.</param>
+public sealed record TaskEntryDraftSupply(
+    Guid? SupplyId,
+    string? SupplyName,
+    Unit? Unit,
+    string ReadName,
+    decimal? ActualQuantity);
+
+/// <summary>
+/// Bản nháp (<c>AIDraft</c>) kết quả công việc tách từ câu tự nhiên (FR-AI-03). Chưa có gì được lưu: người dùng xem, sửa rồi lưu
+/// qua API ghi kết quả công việc như nhập tay (BR-AI-03).
+/// </summary>
+/// <param name="Quota">Số lượt sau khi đã tính lượt này.</param>
+public sealed record TaskEntryDraftResponse(
+    DateOnly? PerformedDate,
+    int? ActualDurationMinutes,
+    string? AbnormalNote,
+    string? FieldNote,
+    IReadOnlyList<TaskEntryDraftSupply> Supplies,
+    AIQuotaResponse Quota);

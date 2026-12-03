@@ -32,3 +32,32 @@ public sealed class AskAssistantRequestValidator : AbstractValidator<AskAssistan
         });
     }
 }
+
+public sealed class CreateSeasonSummaryRequestValidator : AbstractValidator<CreateSeasonSummaryRequest>
+{
+    public CreateSeasonSummaryRequestValidator()
+    {
+        RuleFor(x => x.SeasonId).NotEmpty().WithMessage("Chọn mùa vụ.");
+    }
+}
+
+public sealed class SeasonSummaryQueryValidator : AbstractValidator<SeasonSummaryQuery>
+{
+    public SeasonSummaryQueryValidator()
+    {
+        RuleFor(x => x.SeasonId).NotEmpty().WithMessage("Chọn mùa vụ.");
+    }
+}
+
+public sealed class CreateTaskEntryDraftRequestValidator : AbstractValidator<CreateTaskEntryDraftRequest>
+{
+    public const int TextMaxLength = 500;
+
+    public CreateTaskEntryDraftRequestValidator()
+    {
+        RuleFor(x => x.FarmTaskId).NotEmpty().WithMessage("Chọn công việc.");
+        RuleFor(x => x.Text)
+            .Must(t => !string.IsNullOrWhiteSpace(t)).WithMessage("Nhập câu mô tả việc đã làm.")
+            .MaximumLength(TextMaxLength).WithMessage($"Câu mô tả tối đa {TextMaxLength} ký tự.");
+    }
+}
