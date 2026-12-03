@@ -39,7 +39,8 @@ export function PlotSeasonsSection({ plotId, canCreate }: PlotSeasonsSectionProp
         <ErrorAlert error={seasons.error} onRetry={() => void seasons.refetch()} />
       ) : seasons.data.items.length === 0 ? (
         <EmptyState
-          message="Chưa có mùa vụ nào trên thửa này."
+          // Thành viên hộ chỉ thấy mùa vụ được phân công (BR-GEN-02): thửa vẫn có thể có mùa vụ mà người này không thấy.
+          message={canCreate ? "Chưa có mùa vụ nào trên thửa này." : "Chưa được phân công mùa vụ nào trên thửa này."}
           action={
             canCreate ? (
               <Link to={`/seasons/new?plotId=${plotId}`} className={buttonVariants()}>
