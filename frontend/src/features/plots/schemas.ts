@@ -110,6 +110,17 @@ export function areaInputToM2(text: string, unit: AreaInputUnit, saoAreaM2: numb
   return saoAreaM2 === null ? null : Math.round(value * saoAreaM2 * 100) / 100;
 }
 
+/**
+ * Chữ cho ô diện tích theo đơn vị đang chọn từ số m² (FR-HH-10), dùng khi đổi đơn vị: 2 chữ số lẻ, dấu phẩy thập phân.
+ * Theo sào mà hộ không có hệ số thì `null`.
+ */
+export function areaM2ToInput(areaM2: number, unit: AreaInputUnit, saoAreaM2: number | null): string | null {
+  if (unit === "m2") {
+    return String(areaM2).replace(".", ",");
+  }
+  return saoAreaM2 === null ? null : String(Math.round((areaM2 / saoAreaM2) * 100) / 100).replace(".", ",");
+}
+
 /** Diện tích thửa để hiển thị: `1.500 m²`, hộ có hệ số sào thì thêm `(4,17 sào)` bên cạnh (FR-HH-10). */
 export function formatPlotArea(areaM2: number, saoAreaM2: number | null): string {
   return saoAreaM2 === null ? formatArea(areaM2) : `${formatArea(areaM2)} (${formatArea(areaM2, { saoAreaM2 })})`;
