@@ -6,7 +6,6 @@ import {
   PlayIcon,
   PlusIcon,
   RotateCcwIcon,
-  SparklesIcon,
 } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
@@ -36,6 +35,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { SeasonSummaryCard } from "@/features/ai/components/SeasonSummaryCard";
 import { FarmTaskListSection } from "@/features/farm-tasks/components/FarmTaskListSection";
 import { HarvestListSection } from "@/features/harvests/components/HarvestListSection";
 import { SeasonNotesTab } from "@/features/seasons/components/SeasonNotesTab";
@@ -385,18 +385,8 @@ export function SeasonDetailPage() {
       {/* Nội dung Tab */}
       {activeTab === "overview" && (
         <div className="space-y-4">
-          {/* Placeholder tóm tắt mùa vụ bằng AI khi mùa vụ đã chốt (FR-AI-01) */}
-          {season.status === "Closed" && (
-            <div className="rounded-lg border border-dashed bg-card p-4 space-y-2">
-              <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                <SparklesIcon className="h-4 w-4 text-amber-500" />
-                <span>Tóm tắt mùa vụ bằng AI</span>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                Tính năng phân tích và tổng kết kinh nghiệm mùa vụ bằng AI đang được phát triển.
-              </p>
-            </div>
-          )}
+          {/* Khối "Tóm tắt bằng AI" khi mùa vụ đã chốt (FR-AI-01); khối tự ẩn với người không được xem tài chính */}
+          {season.status === "Closed" && <SeasonSummaryCard seasonId={season.id} />}
 
           {/* Hướng dẫn khi mùa vụ Planned */}
           {season.status === "Planned" && !season.isOutOfScope && (

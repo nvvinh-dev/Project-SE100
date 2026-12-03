@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { PlusIcon, SparklesIcon, Trash2Icon } from "lucide-react";
+import { PlusIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import { Controller, type Control, useFieldArray, useForm, useWatch } from "react-hook-form";
 import { Link, useNavigate, useParams } from "react-router";
@@ -24,6 +24,8 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/c
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
+import { TaskEntryDraftCard } from "@/features/ai/components/TaskEntryDraftCard";
+import type { TaskEntryDraftResponse } from "@/features/ai/types";
 import { useFarmTask, useRecordFarmTaskResult } from "@/features/farm-tasks/queries";
 import {
   applyRecordResultServerErrors,
@@ -253,6 +255,47 @@ function FarmTaskResultForm({ task, isWorker }: FarmTaskResultFormProps) {
     }
   }
 
+  // FR-AI-03: chỉ điền nháp vào form, người dùng xem, sửa rồi mới lưu; ô bản nháp để trống thì giữ giá trị đang có.
+  function applyAIDraft(draft: TaskEntryDraftResponse) {
+    const options = { shouldDirty: true, shouldValidate: true } as const;
+    if (draft.performedDate) {
+      form.setValue("performedDate", draft.performedDate, options);
+    }
+    if (draft.actualDurationMinutes !== null) {
+      form.setValue("actualDurationMinutes", String(draft.actualDurationMinutes), options);
+    }
+    if (draft.abnormalNote) {
+      form.setValue("abnormalNote", draft.abnormalNote, options);
+    }
+    if (draft.fieldNote) {
+      form.setValue("fieldNote", draft.fieldNote, options);
+    }
+    if (isWaitingForSupply) {
+      return;
+    }
+
+    for (const supply of draft.supplies) {
+      const quantity = supply.actualQuantity !== null ? String(supply.actualQuantity) : "";
+      const index = supply.supplyId
+        ? form.getValues("supplies").findIndex((row) => row.supplyId === supply.supplyId)
+        : -1;
+      if (index >= 0) {
+        if (quantity) {
+          form.setValue(`supplies.${index}.actualQuantity`, quantity, options);
+        }
+      } else {
+        // Vật tư không khớp thì thêm dòng trống để người dùng tự chọn.
+        append({
+          supplyId: supply.supplyId ?? "",
+          actualQuantity: quantity,
+          plannedQuantity: null,
+          initialActualQuantity: null,
+          initialStockTransactionId: null,
+        });
+      }
+    }
+  }
+
   const pageTitle = isAlreadyDone ? "Bổ sung kết quả" : "Ghi kết quả công việc";
 
   return (
@@ -263,17 +306,7 @@ function FarmTaskResultForm({ task, isWorker }: FarmTaskResultFormProps) {
         backTo={`/tasks/${task.id}`}
       />
 
-      {!isWorker && (
-        <div className="flex flex-col gap-2 rounded-lg border border-dashed p-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="text-sm text-muted-foreground">
-            Bạn có thể ghi kết quả thủ công bên dưới. Nhập nhanh bằng mô tả tiếng Việt sẽ mở khi kết nối trợ lý AI.
-          </div>
-          <Button type="button" variant="outline" className="min-h-11 shrink-0" disabled>
-            <SparklesIcon data-icon="inline-start" />
-            Nhập nhanh bằng câu tự nhiên
-          </Button>
-        </div>
-      )}
+      {!isWorker && <TaskEntryDraftCard farmTaskId={task.id} onApply={applyAIDraft} />}
 
       <form noValidate onSubmit={form.handleSubmit(handleFormSubmit)} className="flex flex-col gap-6">
         <FieldGroup>
