@@ -1,6 +1,13 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { getAdminAccount, getAdminAccounts, lockAccount, resetAccountPassword, unlockAccount } from "@/features/admin/api";
-import type { AdminAccountQuery, ResetAccountPasswordRequest } from "@/features/admin/types";
+import {
+  getAdminAccount,
+  getAdminAccounts,
+  lockAccount,
+  resetAccountPassword,
+  supportAccessHousehold,
+  unlockAccount,
+} from "@/features/admin/api";
+import type { AdminAccountQuery, ResetAccountPasswordRequest, SupportAccessRequest } from "@/features/admin/types";
 
 export const adminKeys = {
   all: ["admin"] as const,
@@ -39,4 +46,10 @@ export function useUnlockAccount(id: string) {
 
 export function useResetAccountPassword(id: string) {
   return useMutation({ mutationFn: (request: ResetAccountPasswordRequest) => resetAccountPassword(id, request) });
+}
+
+// Mutation, không phải query: mỗi lần xem là một lần truy cập mới, có lý do và ghi nhật ký (BR-USR-16), nên không lưu cache,
+// không tự tải lại.
+export function useSupportAccessHousehold(householdId: string) {
+  return useMutation({ mutationFn: (request: SupportAccessRequest) => supportAccessHousehold(householdId, request) });
 }

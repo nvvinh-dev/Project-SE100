@@ -1,4 +1,10 @@
-import type { AdminAccountQuery, AdminAccountResponse, ResetAccountPasswordRequest } from "@/features/admin/types";
+import type {
+  AdminAccountQuery,
+  AdminAccountResponse,
+  HouseholdSupportSummaryResponse,
+  ResetAccountPasswordRequest,
+  SupportAccessRequest,
+} from "@/features/admin/types";
 import { apiClient, type PageMeta, type ResponseEnvelope } from "@/lib/api-client";
 
 /** Một trang của danh sách: `items` là `data`, thông tin trang ở `meta`. */
@@ -31,5 +37,16 @@ export async function unlockAccount(id: string): Promise<AdminAccountResponse> {
 
 export async function resetAccountPassword(id: string, request: ResetAccountPasswordRequest): Promise<AdminAccountResponse> {
   const response = await apiClient.post<ResponseEnvelope<AdminAccountResponse>>(`/admin/accounts/${id}/reset-password`, request);
+  return response.data.data;
+}
+
+export async function supportAccessHousehold(
+  householdId: string,
+  request: SupportAccessRequest,
+): Promise<HouseholdSupportSummaryResponse> {
+  const response = await apiClient.post<ResponseEnvelope<HouseholdSupportSummaryResponse>>(
+    `/admin/households/${householdId}/support-access`,
+    request,
+  );
   return response.data.data;
 }

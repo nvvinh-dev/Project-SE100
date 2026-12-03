@@ -1,4 +1,4 @@
-import { KeyRoundIcon, LockIcon, LockOpenIcon } from "lucide-react";
+import { KeyRoundIcon, LifeBuoyIcon, LockIcon, LockOpenIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useParams } from "react-router";
 import { NotFoundPage } from "@/app/pages/NotFoundPage";
@@ -7,21 +7,29 @@ import { DateText } from "@/components/common/DateText";
 import { ErrorAlert } from "@/components/common/ErrorAlert";
 import { LoadingState } from "@/components/common/LoadingState";
 import { PageHeader } from "@/components/common/PageHeader";
+import { ReasonDialog } from "@/components/common/ReasonDialog";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { showSuccess } from "@/components/common/toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { useAdminAccount, useLockAccount, useResetAccountPassword, useUnlockAccount } from "@/features/admin/queries";
+import { SupportAccessSummary } from "@/features/admin/components/SupportAccessSummary";
+import {
+  useAdminAccount,
+  useLockAccount,
+  useResetAccountPassword,
+  useSupportAccessHousehold,
+  useUnlockAccount,
+} from "@/features/admin/queries";
 import type { AdminAccountResponse } from "@/features/admin/types";
 import { ResetPasswordDialog } from "@/features/households/components/ResetPasswordDialog";
 import { ApiError } from "@/lib/api-error";
 import { userRoleLabels } from "@/lib/enum-labels";
 
-type Dialog = "lock" | "unlock" | "reset-password" | null;
+type Dialog = "lock" | "unlock" | "reset-password" | "support-access" | null;
 
 /**
  * `/admin/accounts/:id`: chi tiết một tài khoản, chỉ Quản trị. Khóa, mở khóa (FR-ADM-02); đặt lại mật khẩu chỉ với tài khoản
- * Chủ hộ (FR-ADM-03).
+ * Chủ hộ (FR-ADM-03); truy cập hỗ trợ hộ của Chủ hộ, xem bản tóm tắt chỉ đọc ngay trên trang (FR-ADM-04).
  */
 export function AdminAccountDetailPage() {
   const { id = "" } = useParams();
@@ -49,6 +57,11 @@ function AccountDetail({ account }: { account: AdminAccountResponse }) {
   const lockAccount = useLockAccount(account.id);
   const unlockAccount = useUnlockAccount(account.id);
   const resetPassword = useResetAccountPassword(account.id);
+  const supportAccess = useSupportAccessHousehold(account.householdId);
+
+  function runSupportAccess(reason: string) {
+    supportAccess.mutate({ reason }, { onSuccess: () => setDialog(null) });
+  }
 
   function runLock(lock: boolean) {
     setActionError(null);
@@ -96,6 +109,20 @@ function AccountDetail({ account }: { account: AdminAccountResponse }) {
             Đặt lại mật khẩu
           </Button>
         )}
+        {/* FR-ADM-04: truy cập hỗ trợ từ tài khoản Chủ hộ của hộ cần hỗ trợ. */}
+        {account.role === "Owner" && (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              supportAccess.reset();
+              setDialog("support-access");
+            }}
+          >
+            <LifeBuoyIcon data-icon="inline-start" />
+            Truy cập hỗ trợ
+          </Button>
+        )}
         {account.isLocked ? (
           <Button type="button" variant="outline" onClick={() => setDialog("unlock")}>
             <LockOpenIcon data-icon="inline-start" />
@@ -136,6 +163,18 @@ function AccountDetail({ account }: { account: AdminAccountResponse }) {
         pending={resetPassword.isPending}
         successMessage="Đã đặt lại mật khẩu. Hãy báo mật khẩu mới cho Chủ hộ."
       />
+      <ReasonDialog
+        open={dialog === "support-access"}
+        onOpenChange={(open) => setDialog(open ? "support-access" : null)}
+        title={`Truy cập hỗ trợ hộ ${account.householdName}?`}
+        description="Bạn chỉ xem được bản tóm tắt, không sửa được dữ liệu. Lần xem và lý do được ghi vào nhật ký của hộ, Chủ hộ thấy được."
+        confirmLabel="Truy cập hỗ trợ"
+        onConfirm={runSupportAccess}
+        pending={supportAccess.isPending}
+        error={supportAccess.error}
+      />
+
+      {supportAccess.data && <SupportAccessSummary summary={supportAccess.data} />}
     </div>
   );
 }

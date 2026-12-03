@@ -26,3 +26,15 @@ public sealed class ResetAccountPasswordRequestValidator : AbstractValidator<Res
         RuleFor(r => r.NewPassword).MustBeValidPassword("Vui lòng nhập mật khẩu mới.");
     }
 }
+
+
+public sealed class SupportAccessRequestValidator : AbstractValidator<SupportAccessRequest>
+{
+    public SupportAccessRequestValidator()
+    {
+        // BR-GEN-06: lý do không rỗng sau khi bỏ khoảng trắng.
+        RuleFor(r => r.Reason)
+            .NotEmpty().WithMessage("Vui lòng nhập lý do truy cập hỗ trợ.")
+            .MaximumLength(500).WithMessage("Lý do tối đa 500 ký tự.");
+    }
+}

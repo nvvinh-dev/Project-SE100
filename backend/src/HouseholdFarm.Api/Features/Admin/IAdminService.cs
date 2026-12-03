@@ -3,7 +3,8 @@ using HouseholdFarm.Api.Common.Responses;
 namespace HouseholdFarm.Api.Features.Admin;
 
 /// <summary>
-/// Quản trị tài khoản toàn hệ thống (FR-ADM-01..03), chỉ Quản trị hệ thống. Chỉ đọc bảng tài khoản và hộ, không đọc bảng nghiệp vụ.
+/// Quản trị tài khoản toàn hệ thống (FR-ADM-01..03) và truy cập hỗ trợ một hộ (FR-ADM-04), chỉ Quản trị hệ thống.
+/// Bảng nghiệp vụ chỉ được đọc ở truy cập hỗ trợ, và không bao giờ bị sửa.
 /// </summary>
 /// <remarks>
 /// Chỉ áp dụng cho tài khoản thuộc hộ: tài khoản Quản trị hệ thống được xử lý như không tồn tại (BR-USR-06), nên Quản trị
@@ -30,4 +31,10 @@ public interface IAdminService
     /// Lỗi: <c>FORBIDDEN</c> (tài khoản không phải Chủ hộ), <c>NOT_FOUND</c>.
     /// </summary>
     Task<AdminAccountResponse> ResetPasswordAsync(Guid id, ResetAccountPasswordRequest request, CancellationToken ct);
+
+    /// <summary>
+    /// Truy cập hỗ trợ một hộ (FR-ADM-04): trả bản tóm tắt chỉ đọc, không có số liệu tiền, và ghi một dòng nhật ký
+    /// <c>Household.SupportAccess</c> kèm lý do vào hộ được xem (BR-USR-16). Lỗi: <c>FORBIDDEN</c>, <c>NOT_FOUND</c>.
+    /// </summary>
+    Task<HouseholdSupportSummaryResponse> SupportAccessAsync(Guid householdId, SupportAccessRequest request, CancellationToken ct);
 }
