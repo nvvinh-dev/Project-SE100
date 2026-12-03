@@ -42,7 +42,7 @@ export function PlotSeasonsSection({ plotId, canCreate }: PlotSeasonsSectionProp
           message="Chưa có mùa vụ nào trên thửa này."
           action={
             canCreate ? (
-              <Link to="/seasons/new" className={buttonVariants()}>
+              <Link to={`/seasons/new?plotId=${plotId}`} className={buttonVariants()}>
                 <PlusIcon data-icon="inline-start" />
                 Thêm mùa vụ
               </Link>
