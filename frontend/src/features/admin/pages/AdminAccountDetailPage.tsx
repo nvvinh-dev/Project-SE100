@@ -167,7 +167,7 @@ function AccountDetail({ account }: { account: AdminAccountResponse }) {
         open={dialog === "support-access"}
         onOpenChange={(open) => setDialog(open ? "support-access" : null)}
         title={`Truy cập hỗ trợ hộ ${account.householdName}?`}
-        description="Bạn chỉ xem được bản tóm tắt, không sửa được dữ liệu. Lần xem và lý do được ghi vào nhật ký của hộ, Chủ hộ thấy được."
+        description="Chỉ xem được bản tóm tắt, không sửa được dữ liệu. Lần xem và lý do được ghi vào nhật ký của hộ, Chủ hộ thấy được."
         confirmLabel="Truy cập hỗ trợ"
         onConfirm={runSupportAccess}
         pending={supportAccess.isPending}

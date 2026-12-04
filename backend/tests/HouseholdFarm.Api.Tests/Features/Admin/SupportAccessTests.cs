@@ -119,6 +119,23 @@ public class SupportAccessTests(ApiFactory factory) : IClassFixture<ApiFactory>
         await AuditLogAssertions.AssertNoneAsync(factory.Postgres, household.Household.Id, ct);
     }
 
+    [Fact(DisplayName = "BR-GEN-06: giới hạn 500 ký tự của lý do tính sau khi bỏ khoảng trắng hai đầu")]
+    public async Task SupportAccess_ReasonLength_CountsTrimmedText()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var household = await factory.CreateHouseholdAsync(ct);
+        var admin = await factory.CreateSystemAdminAsync(ct);
+        var client = factory.CreateClientFor(admin);
+
+        var padded = $"{new string(' ', 20)}{new string('a', 500)}{new string(' ', 20)}";
+        Assert.Equal(
+            HttpStatusCode.OK,
+            (await client.PostAsJsonAsync(PathOf(household.Household.Id), new { reason = padded }, ct)).StatusCode);
+
+        await (await client.PostAsJsonAsync(PathOf(household.Household.Id), new { reason = new string('a', 501) }, ct))
+            .AssertProblemAsync(HttpStatusCode.BadRequest, ErrorCodes.ValidationError, ct);
+    }
+
     [Fact(DisplayName = "BR-USR-16: bản tóm tắt không có giá, chi phí, doanh thu, công nợ, giá trị kho")]
     public async Task SupportAccess_ResponseHasNoMoneyFields()
     {

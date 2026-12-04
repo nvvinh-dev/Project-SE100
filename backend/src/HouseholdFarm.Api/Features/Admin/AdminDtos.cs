@@ -36,7 +36,6 @@ public sealed record AdminAccountQuery : PageQuery
 /// <summary>Quản trị đặt mật khẩu mới cho Chủ hộ quên mật khẩu (thao tác <c>ResetPassword</c>, FR-ADM-03).</summary>
 public sealed record ResetAccountPasswordRequest(string NewPassword);
 
-
 /// <summary>Quản trị truy cập hỗ trợ một hộ (thao tác <c>SupportAccess</c>, FR-ADM-04): lý do bắt buộc (BR-GEN-06).</summary>
 public sealed record SupportAccessRequest(string Reason);
 

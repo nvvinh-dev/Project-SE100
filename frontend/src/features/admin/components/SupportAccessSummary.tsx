@@ -4,7 +4,14 @@ import { DateText } from "@/components/common/DateText";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { Badge } from "@/components/ui/badge";
 import type { HouseholdSupportSummaryResponse } from "@/features/admin/types";
-import { cropGroupLabels, farmTaskStatusLabels, unitLabels, userRoleLabels } from "@/lib/enum-labels";
+import {
+  cropGroupLabels,
+  farmTaskStatusLabels,
+  soilTypeLabels,
+  unitLabels,
+  userRoleLabels,
+  waterSourceLabels,
+} from "@/lib/enum-labels";
 import { formatArea, formatPlotName, formatSeasonName } from "@/lib/format";
 
 /**
@@ -57,7 +64,9 @@ export function SupportAccessSummary({ summary }: { summary: HouseholdSupportSum
             <li key={plot.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
               <span className="min-w-0 break-words">
                 {formatPlotName(plot.code, plot.locationDescription)}
-                <span className="block text-sm text-muted-foreground">{formatArea(plot.areaM2)}</span>
+                <span className="block text-sm text-muted-foreground">
+                  {formatArea(plot.areaM2)} · {soilTypeLabels[plot.soilType]} · {waterSourceLabels[plot.waterSource]}
+                </span>
               </span>
               <StatusBadge kind="RecordStatus" value={plot.status} />
             </li>

@@ -27,7 +27,6 @@ public sealed class ResetAccountPasswordRequestValidator : AbstractValidator<Res
     }
 }
 
-
 public sealed class SupportAccessRequestValidator : AbstractValidator<SupportAccessRequest>
 {
     public SupportAccessRequestValidator()
@@ -35,6 +34,7 @@ public sealed class SupportAccessRequestValidator : AbstractValidator<SupportAcc
         // BR-GEN-06: lý do không rỗng sau khi bỏ khoảng trắng.
         RuleFor(r => r.Reason)
             .NotEmpty().WithMessage("Vui lòng nhập lý do truy cập hỗ trợ.")
-            .MaximumLength(500).WithMessage("Lý do tối đa 500 ký tự.");
+            // Nhật ký lưu lý do đã bỏ khoảng trắng hai đầu nên giới hạn tính trên chuỗi đó.
+            .Must(reason => reason is null || reason.Trim().Length <= 500).WithMessage("Lý do tối đa 500 ký tự.");
     }
 }
