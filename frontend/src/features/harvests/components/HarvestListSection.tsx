@@ -16,7 +16,7 @@ import type { HarvestRecordListItem, HarvestRecordQuery } from "@/features/harve
 import { SeasonSelect } from "@/features/seasons/components/SeasonSelect";
 import { qualityGradeLabels } from "@/lib/enum-labels";
 import { qualityGrades, type QualityGrade } from "@/lib/enums";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatSeasonName } from "@/lib/format";
 
 export interface HarvestFilterState {
   page?: number;
@@ -127,7 +127,7 @@ export function HarvestListSection({
       ? [
           {
             header: "Mùa vụ",
-            cell: (item: HarvestRecordListItem) => `${item.cropName} · ${item.plotCode}`,
+            cell: (item: HarvestRecordListItem) => formatSeasonName(item),
           },
         ]
       : []),
@@ -261,7 +261,7 @@ export function HarvestListSection({
               fixedSeasonId ? (
                 <QuantityText value={item.quantity} unit={item.yieldUnit} />
               ) : (
-                `${item.cropName} · ${item.plotCode}`
+                formatSeasonName(item)
               )
             }
             subtitle={(item) => (

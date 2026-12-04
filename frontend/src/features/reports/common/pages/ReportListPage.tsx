@@ -36,7 +36,7 @@ const reportCards = [
     description: "Xuất nhập tồn vật tư trong kỳ và đối chiếu xuất kho với công việc.",
     icon: PackageIcon,
     access: ACCESS.stockManager,
-    available: false,
+    available: true,
   },
   {
     type: "Finance" as const,
@@ -62,6 +62,7 @@ export function ReportListPage() {
       <PageHeader
         title="Báo cáo"
         description="Tổng hợp số liệu sản xuất, công việc, kho vật tư và tài chính theo bộ lọc thời gian."
+        backTo="/more"
       />
 
       {allowedReports.length === 0 ? (

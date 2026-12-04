@@ -92,6 +92,7 @@ public sealed record SeasonResponse(
     Guid Id,
     Guid PlotId,
     string PlotCode,
+    string? PlotLocationDescription,
     Guid CropId,
     string CropName,
     Unit YieldUnit,
@@ -126,6 +127,7 @@ public sealed record SeasonListItem(
     Guid Id,
     Guid PlotId,
     string PlotCode,
+    string? PlotLocationDescription,
     Guid CropId,
     string CropName,
     Unit YieldUnit,
@@ -172,6 +174,7 @@ public sealed record SeasonOptionItem(
     SeasonStatus Status,
     Guid PlotId,
     string PlotCode,
+    string? PlotLocationDescription,
     Guid CropId,
     string CropName,
     Unit YieldUnit,
@@ -207,12 +210,29 @@ public sealed record SeasonAssignmentResponse(
     DateTime CreatedAt);
 
 /// <summary>
+/// Mùa vụ đang được phân công của một thành viên (FR-HH-11, chỉ Chủ hộ).
+/// </summary>
+public sealed record UserSeasonAssignmentResponse(
+    Guid Id,
+    Guid SeasonId,
+    Guid PlotId,
+    string PlotCode,
+    string? PlotLocationDescription,
+    Guid CropId,
+    string CropName,
+    DateOnly StartDate,
+    DateOnly ExpectedHarvestDate,
+    SeasonStatus Status,
+    DateTime CreatedAt);
+
+/// <summary>
 /// Chi tiết mùa vụ đầy đủ (FR-SEA-12).
 /// </summary>
 public sealed record SeasonDetailResponse(
     Guid Id,
     Guid PlotId,
     string PlotCode,
+    string? PlotLocationDescription,
     Guid CropId,
     string CropName,
     Unit YieldUnit,

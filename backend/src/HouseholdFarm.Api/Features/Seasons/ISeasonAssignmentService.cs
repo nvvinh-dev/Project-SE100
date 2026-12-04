@@ -8,6 +8,11 @@ public interface ISeasonAssignmentService
     Task<IReadOnlyList<SeasonAssignmentResponse>> GetListAsync(Guid seasonId, CancellationToken ct);
 
     /// <summary>
+    /// Lấy danh sách mùa vụ (Planned, InProgress) mà một thành viên đang được phân công (FR-HH-11, chỉ Chủ hộ).
+    /// </summary>
+    Task<IReadOnlyList<UserSeasonAssignmentResponse>> GetByUserAsync(Guid userId, CancellationToken ct);
+
+    /// <summary>
     /// Phân công người vào mùa vụ (FR-SEA-06, BR-USR-10, BR-USR-11).
     /// </summary>
     Task<SeasonAssignmentResponse> AssignAsync(CreateSeasonAssignmentRequest request, CancellationToken ct);

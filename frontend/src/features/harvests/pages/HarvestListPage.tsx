@@ -47,6 +47,7 @@ export function HarvestListPage() {
     <div className="flex flex-col gap-4">
       <PageHeader
         title="Thu hoạch"
+        backTo="/more"
         action={
           <Link to={createHref} className={buttonVariants({ className: "min-h-11" })}>
             <PlusIcon data-icon="inline-start" />

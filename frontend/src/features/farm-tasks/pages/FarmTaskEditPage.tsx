@@ -14,6 +14,7 @@ import {
 } from "@/features/farm-tasks/schemas";
 import type { FarmTaskDetail, FarmTaskResponse } from "@/features/farm-tasks/types";
 import { ApiError } from "@/lib/api-error";
+import { formatSeasonName } from "@/lib/format";
 
 function isEditableDetail(task: FarmTaskDetail): task is FarmTaskResponse {
   return "createdById" in task;
@@ -77,7 +78,7 @@ export function FarmTaskEditPage() {
         key={`${id}:${formKey}`}
         mode="edit"
         defaultValues={farmTaskToFormValues(task)}
-        seasonFallbackLabel={`${task.plotCode} · ${task.cropName}`}
+        seasonFallbackLabel={formatSeasonName(task)}
         onSubmit={handleSubmit}
         pending={updateMutation.isPending}
         backTo={backTo}

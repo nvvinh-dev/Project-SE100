@@ -1,5 +1,6 @@
 import type { UseFormSetError } from "react-hook-form";
 import { z } from "zod";
+import { hoursInputToMinutes, minutesToHoursInput } from "@/features/farm-tasks/task-format";
 import type {
   FarmTaskActualSupplyInput,
   FarmTaskDetail,
@@ -11,7 +12,6 @@ import { setFieldErrors } from "@/lib/form-errors";
 import { parseDecimalInput } from "@/lib/format";
 
 const QUANTITY_PATTERN = /^\d{1,15}(?:[.,]\d{1,3})?$/;
-const POSITIVE_INT_PATTERN = /^\d+$/;
 
 const actualSupplyRowSchema = z.object({
   supplyId: z.string().trim().min(1, { error: "Vui lòng chọn vật tư." }),
@@ -57,10 +57,10 @@ export function recordResultFormSchema(isWorker: boolean) {
       }
 
       if (data.actualDurationMinutes.length > 0) {
-        if (!POSITIVE_INT_PATTERN.test(data.actualDurationMinutes) || Number(data.actualDurationMinutes) <= 0) {
+        if (hoursInputToMinutes(data.actualDurationMinutes) === null) {
           ctx.addIssue({
             code: "custom",
-            message: "Thời lượng thực tế phải là số nguyên dương (phút).",
+            message: "Thời lượng thực tế phải lớn hơn 0 (giờ), ví dụ 1 hoặc 1,5.",
             path: ["actualDurationMinutes"],
           });
         }
@@ -145,7 +145,7 @@ export function farmTaskToResultFormValues(task: FarmTaskDetail, isWorker: boole
   return {
     status: "Done",
     performedDate: task.performedDate ?? todayInVietnam(),
-    actualDurationMinutes: task.actualDurationMinutes !== null ? String(task.actualDurationMinutes) : "",
+    actualDurationMinutes: minutesToHoursInput(task.actualDurationMinutes),
     abnormalNote: task.abnormalNote ?? "",
     fieldNote: task.fieldNote ?? "",
     supplies,
@@ -205,7 +205,7 @@ export function toRecordFarmTaskResultRequest(
   return {
     status: isWorker ? "Done" : values.status,
     performedDate: isNotDone ? null : values.performedDate || null,
-    actualDurationMinutes: values.actualDurationMinutes ? Number(values.actualDurationMinutes) : null,
+    actualDurationMinutes: values.actualDurationMinutes ? hoursInputToMinutes(values.actualDurationMinutes) : null,
     abnormalNote: values.abnormalNote || null,
     fieldNote: values.fieldNote || null,
     supplies,

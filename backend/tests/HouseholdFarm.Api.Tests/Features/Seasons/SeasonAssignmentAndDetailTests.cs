@@ -417,4 +417,56 @@ public class SeasonAssignmentAndDetailTests(ApiFactory factory) : IClassFixture<
             ct);
         await response.AssertProblemAsync(HttpStatusCode.NotFound, ErrorCodes.NotFound, ct);
     }
+
+    [Fact(DisplayName = "FR-HH-11: Chủ hộ xem danh sách mùa vụ Planned và InProgress được phân công của một thành viên")]
+    public async Task GetAssignmentsByUser_OwnerSeesPlannedAndInProgressOnly_NonOwnerForbidden()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var household = await factory.CreateHouseholdAsync(ct);
+        var otherHousehold = await factory.CreateHouseholdAsync(ct);
+
+        var plot1 = await TestData.CreatePlotAsync(factory.Postgres, household, "TD011", ct);
+        await using (var db = factory.Postgres.CreateDbContext(TestCurrentUser.For(household.Owner)))
+        {
+            var entity = await db.Plots.SingleAsync(p => p.Id == plot1.Id, ct);
+            entity.LocationDescription = "Bãi bồi ven sông";
+            await db.SaveChangesAsync(ct);
+        }
+
+        var plot2 = await TestData.CreatePlotAsync(factory.Postgres, household, "TD012", ct);
+        var plot3 = await TestData.CreatePlotAsync(factory.Postgres, household, "TD013", ct);
+
+        var seasonInProgress = await TestData.CreateSeasonAsync(factory.Postgres, household, plot1, SeasonStatus.InProgress, ct);
+        var seasonPlanned = await TestData.CreateSeasonAsync(factory.Postgres, household, plot2, SeasonStatus.Planned, ct);
+        var seasonClosed = await TestData.CreateSeasonAsync(factory.Postgres, household, plot3, SeasonStatus.Closed, ct);
+
+        await TestData.AssignMemberAsync(factory.Postgres, household, seasonInProgress, household.Member, ct);
+        await TestData.AssignMemberAsync(factory.Postgres, household, seasonPlanned, household.Member, ct);
+        await TestData.AssignMemberAsync(factory.Postgres, household, seasonClosed, household.Member, ct);
+
+        var ownerClient = factory.CreateClientFor(household.Owner);
+        var response = await ownerClient.GetAsync($"{AssignmentsPath}?userId={household.Member.Id}", ct);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var items = (await response.ReadJsonAsync(ct)).GetProperty("data").EnumerateArray().ToList();
+        Assert.Equal(2, items.Count);
+        Assert.Equal(seasonInProgress.Id, items[0].GetProperty("seasonId").GetGuid());
+        Assert.Equal("InProgress", items[0].GetProperty("status").GetString());
+        Assert.Equal("Bãi bồi ven sông", items[0].GetProperty("plotLocationDescription").GetString());
+        Assert.Equal(seasonPlanned.Id, items[1].GetProperty("seasonId").GetGuid());
+        Assert.Equal("Planned", items[1].GetProperty("status").GetString());
+
+        // Thành viên hộ và Nhân công gọi -> FORBIDDEN
+        var memberClient = factory.CreateClientFor(household.Member);
+        var memberRes = await memberClient.GetAsync($"{AssignmentsPath}?userId={household.Member.Id}", ct);
+        await memberRes.AssertProblemAsync(HttpStatusCode.Forbidden, ErrorCodes.Forbidden, ct);
+
+        // User thuộc hộ khác -> NOT_FOUND
+        var otherUserRes = await ownerClient.GetAsync($"{AssignmentsPath}?userId={otherHousehold.Member.Id}", ct);
+        await otherUserRes.AssertProblemAsync(HttpStatusCode.NotFound, ErrorCodes.NotFound, ct);
+
+        // Thiếu cả seasonId lẫn userId -> VALIDATION_ERROR
+        var missingRes = await ownerClient.GetAsync(AssignmentsPath, ct);
+        await missingRes.AssertProblemAsync(HttpStatusCode.BadRequest, ErrorCodes.ValidationError, ct);
+    }
 }

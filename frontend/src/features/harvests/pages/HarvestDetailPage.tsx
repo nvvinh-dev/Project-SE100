@@ -1,4 +1,4 @@
-import { BanIcon, EllipsisVerticalIcon, PencilIcon } from "lucide-react";
+import { BanIcon, EllipsisVerticalIcon, PencilIcon, ShoppingBagIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Link, useParams } from "react-router";
 import { NotFoundPage } from "@/app/pages/NotFoundPage";
@@ -10,7 +10,7 @@ import { QuantityText } from "@/components/common/QuantityText";
 import { ReasonDialog } from "@/components/common/ReasonDialog";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { showSuccess } from "@/components/common/toast";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -20,12 +20,15 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useHarvest, useVoidHarvest } from "@/features/harvests/queries";
 import { ApiError } from "@/lib/api-error";
+import { ACCESS, canAccess } from "@/lib/auth/access";
+import { useCurrentUser } from "@/lib/auth/use-current-user";
 import { qualityGradeLabels, salesChannelLabels } from "@/lib/enum-labels";
-import { formatDate, formatQuantity } from "@/lib/format";
+import { formatDate, formatQuantity, formatSeasonName } from "@/lib/format";
 
 /** `/harvests/:id`: chi tiết phiếu thu hoạch kèm thao tác đính chính, hủy phiếu (FR-HAR-03, FR-HAR-04). */
 export function HarvestDetailPage() {
   const { id = "" } = useParams();
+  const { data: user } = useCurrentUser();
   const harvest = useHarvest(id);
   const voidHarvest = useVoidHarvest(id);
   const [voidOpen, setVoidOpen] = useState(false);
@@ -45,6 +48,7 @@ export function HarvestDetailPage() {
 
   const data = harvest.data;
   const isVoided = Boolean(data.voidedAt);
+  const canSell = Boolean(user && canAccess(user, ACCESS.financeManager) && !isVoided && data.seasonStatus === "InProgress");
 
   function openVoid() {
     setVoidError(null);
@@ -66,7 +70,7 @@ export function HarvestDetailPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title={`${data.cropName} · ${data.plotCode}`}
+        title={formatSeasonName(data)}
         description={
           <span className="inline-flex items-center gap-2">
             <QuantityText value={data.quantity} unit={data.yieldUnit} />
@@ -76,27 +80,40 @@ export function HarvestDetailPage() {
         }
         backTo="/harvests"
         action={
-          data.canModify && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" aria-label="Thao tác khác">
-                  <EllipsisVerticalIcon />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem asChild className="min-h-11">
-                  <Link to={`/harvests/${data.id}/correct`}>
-                    <PencilIcon />
-                    Điều chỉnh phiếu
-                  </Link>
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem variant="destructive" className="min-h-11" onSelect={openVoid}>
-                  <BanIcon />
-                  Hủy phiếu thu
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+          (canSell || data.canModify) && (
+            <div className="flex items-center gap-2">
+              {canSell && (
+                <Link
+                  to={`/sales/new?seasonId=${data.seasonId}&grade=${data.qualityGrade}`}
+                  className={buttonVariants({ className: "min-h-11 bg-green-700 hover:bg-green-800 text-white" })}
+                >
+                  <ShoppingBagIcon data-icon="inline-start" />
+                  Bán
+                </Link>
+              )}
+              {data.canModify && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" size="icon" aria-label="Thao tác khác">
+                      <EllipsisVerticalIcon />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem asChild className="min-h-11">
+                      <Link to={`/harvests/${data.id}/correct`}>
+                        <PencilIcon />
+                        Điều chỉnh phiếu
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem variant="destructive" className="min-h-11" onSelect={openVoid}>
+                      <BanIcon />
+                      Hủy phiếu thu
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
+            </div>
           )
         }
       />
@@ -125,7 +142,7 @@ export function HarvestDetailPage() {
           </InfoRow>
           <InfoRow label="Mùa vụ">
             <Link to={`/seasons/${data.seasonId}`} className="text-primary underline-offset-4 hover:underline">
-              {data.cropName} · {data.plotCode} · {formatDate(data.seasonStartDate)}
+              {formatSeasonName({ ...data, startDate: data.seasonStartDate }, { withStartDate: true })}
             </Link>
           </InfoRow>
           <InfoRow label="Ghi chú" wide>

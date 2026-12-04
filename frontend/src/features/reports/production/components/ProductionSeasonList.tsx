@@ -5,7 +5,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ReportSeasonStatusBadge } from "@/features/reports/common/components/ReportSeasonStatusBadge";
 import type { ProductionSeasonItem } from "@/features/reports/production/types";
 import { unitLabels } from "@/lib/enum-labels";
-import { formatArea } from "@/lib/format";
+import { formatArea, formatSeasonName } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 const percentFormat = new Intl.NumberFormat("vi-VN", {
@@ -20,7 +20,7 @@ function formatDeviation(value: number) {
 }
 
 function seasonTitle(item: ProductionSeasonItem) {
-  return `${item.season.cropName} · ${item.season.plotCode}`;
+  return formatSeasonName(item.season);
 }
 
 /**

@@ -25,12 +25,13 @@ import { ACCESS, canAccess } from "@/lib/auth/access";
 import { useCurrentUser } from "@/lib/auth/use-current-user";
 import { produceAdjustmentReasonLabels, qualityGradeLabels } from "@/lib/enum-labels";
 import { qualityGrades, type QualityGrade, type SeasonStatus, type Unit } from "@/lib/enums";
-import { formatQuantity } from "@/lib/format";
+import { formatQuantity, formatSeasonName } from "@/lib/format";
 
 interface SeasonStockGroup {
   seasonId: string;
   cropName: string;
   plotCode: string;
+  plotLocationDescription?: string | null;
   seasonStartDate: string;
   seasonStatus: SeasonStatus;
   yieldUnit: Unit;
@@ -105,6 +106,7 @@ export function ProduceStockPage() {
           seasonId: item.seasonId,
           cropName: item.cropName,
           plotCode: item.plotCode,
+          plotLocationDescription: item.plotLocationDescription,
           seasonStartDate: item.seasonStartDate,
           seasonStatus: item.seasonStatus,
           yieldUnit: item.yieldUnit,
@@ -142,6 +144,7 @@ export function ProduceStockPage() {
       <PageHeader
         title="Tồn nông sản"
         description="Sản lượng còn lại sau khi trừ lượng đã bán và điều chỉnh giảm."
+        backTo="/more"
         action={
           isOwner ? (
             <Button asChild size="sm">
@@ -204,7 +207,7 @@ export function ProduceStockPage() {
                     to={`/seasons/${group.seasonId}`}
                     className="font-semibold hover:underline"
                   >
-                    {group.cropName} · {group.plotCode}
+                    {formatSeasonName(group)}
                   </Link>
                   <p className="text-xs text-muted-foreground">
                     Bắt đầu <DateText value={group.seasonStartDate} />
@@ -285,7 +288,7 @@ export function ProduceStockPage() {
                       <div className="flex min-w-0 flex-1 flex-col gap-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-medium">
-                            {adj.cropName} · {adj.plotCode}
+                            {formatSeasonName(adj)}
                           </span>
                           <StatusBadge kind="QualityGrade" value={adj.qualityGrade} />
                           {adj.voidedAt && <StatusBadge kind="Voided" />}

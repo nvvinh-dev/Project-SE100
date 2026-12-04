@@ -18,7 +18,7 @@ import {
 } from "@/features/harvests/schemas";
 import { ApiError } from "@/lib/api-error";
 import { setFieldErrors } from "@/lib/form-errors";
-import { formatDate } from "@/lib/format";
+import { formatSeasonName } from "@/lib/format";
 
 interface PendingCorrection {
   values: HarvestFormOutput;
@@ -89,7 +89,10 @@ export function HarvestCorrectPage() {
     setFormKey((key) => key + 1);
   }
 
-  const seasonLabel = `${harvest.data.cropName} · ${harvest.data.plotCode} · ${formatDate(harvest.data.seasonStartDate)}`;
+  const seasonLabel = formatSeasonName(
+    { ...harvest.data, startDate: harvest.data.seasonStartDate },
+    { withStartDate: true },
+  );
 
   return (
     <div className="flex flex-col gap-6">

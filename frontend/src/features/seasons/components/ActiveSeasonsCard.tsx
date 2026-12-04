@@ -5,7 +5,8 @@ import { LoadingState } from "@/components/common/LoadingState";
 import { QuantityText } from "@/components/common/QuantityText";
 import { buttonVariants } from "@/components/ui/button";
 import { useSeasons } from "@/features/seasons/queries";
-import { computeYieldProgressPercent, formatYieldDeviation } from "@/features/seasons/utils";
+import { computeYieldProgressPercent, formatSeasonYieldProgressLabel } from "@/features/seasons/utils";
+import { formatSeasonName } from "@/lib/format";
 
 /** Thẻ "Mùa vụ đang canh tác" cho trang Hôm nay (FR-HAR-02), sẵn sàng ghép ở CHUNG-02. */
 export function ActiveSeasonsCard() {
@@ -49,6 +50,12 @@ export function ActiveSeasonsCard() {
         <ul className="divide-y">
           {items.map((season) => {
             const progressPercent = computeYieldProgressPercent(season.harvestedYield, season.targetYield);
+            const progressLabel = formatSeasonYieldProgressLabel(
+              season.status,
+              season.harvestedYield,
+              season.targetYield,
+              season.yieldDeviation,
+            );
 
             return (
               <li key={season.id}>
@@ -57,9 +64,7 @@ export function ActiveSeasonsCard() {
                   className="flex min-h-11 flex-col gap-1.5 py-2.5 text-sm hover:underline"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-medium">
-                      {season.cropName} · {season.plotCode}
-                    </span>
+                    <span className="font-medium">{formatSeasonName(season)}</span>
                     <span className="text-xs text-muted-foreground">
                       {season.completedTasksCount}/{season.totalTasksCount} việc
                     </span>
@@ -71,9 +76,7 @@ export function ActiveSeasonsCard() {
                     <span>
                       <QuantityText value={season.harvestedYield} unit={season.yieldUnit} /> /{" "}
                       <QuantityText value={season.targetYield} unit={season.yieldUnit} />
-                      {season.harvestedYield > 0 && season.targetYield > 0 && (
-                        <span className="ml-1">({formatYieldDeviation(season.yieldDeviation)})</span>
-                      )}
+                      {progressLabel && <span className="ml-1">({progressLabel})</span>}
                     </span>
                   </div>
                   <div className="h-1.5 w-full overflow-hidden rounded-full bg-secondary">
