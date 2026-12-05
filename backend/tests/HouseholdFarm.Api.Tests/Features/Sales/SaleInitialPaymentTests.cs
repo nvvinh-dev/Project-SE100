@@ -68,7 +68,9 @@ public class SaleInitialPaymentTests(ApiFactory factory) : IClassFixture<ApiFact
         var response = await factory.CreateClientFor(household.Owner)
             .PostAsJsonAsync(SalesPath, WithInitialPayment(Create(season.Id), 1_200_000.01m), ct);
 
-        await response.AssertProblemAsync(HttpStatusCode.UnprocessableEntity, ErrorCodes.PaymentExceedsOutstanding, ct);
+        var body = await response.AssertProblemAsync(HttpStatusCode.UnprocessableEntity, ErrorCodes.PaymentExceedsOutstanding, ct);
+        // Số tiền trong câu lỗi viết kiểu Việt Nam (dấu chấm ngăn hàng nghìn), không theo ngôn ngữ của máy chủ.
+        Assert.Equal("Số tiền khách trả ngay 1.200.000 ₫ vượt thành tiền 1.200.000 ₫.", body.GetProperty("detail").GetString());
         await using var db = factory.Postgres.CreateDbContext();
         Assert.False(await db.Sales.IgnoreQueryFilters().AnyAsync(s => s.SeasonId == season.Id, ct));
         Assert.False(await db.Payments.IgnoreQueryFilters().AnyAsync(p => p.HouseholdId == household.Household.Id, ct));
