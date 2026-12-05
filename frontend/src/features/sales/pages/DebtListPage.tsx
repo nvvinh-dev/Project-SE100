@@ -15,7 +15,7 @@ export function DebtListPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader title="Công nợ" />
+      <PageHeader title="Công nợ" backTo="/more" />
 
       {debts.isPending ? (
         <LoadingState variant="list" />

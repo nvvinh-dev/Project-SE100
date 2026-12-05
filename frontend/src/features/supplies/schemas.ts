@@ -1,6 +1,7 @@
 import type { UseFormSetError } from "react-hook-form";
 import { z } from "zod";
 import type {
+  CreateStockInLinesRequest,
   CreateStockTransactionRequest,
   CreateSupplyRequest,
   SupplyResponse,
@@ -10,6 +11,7 @@ import { ApiError } from "@/lib/api-error";
 import { recordStatuses, supplyGroups, units } from "@/lib/enums";
 import { setFieldErrors } from "@/lib/form-errors";
 import { parseDecimalInput } from "@/lib/format";
+import { newRequestId } from "@/lib/request-id";
 
 // Kiểm tra sớm trên form để báo lỗi ngay dưới ô; backend vẫn kiểm tra lại. Giới hạn theo cột trong database.
 
@@ -166,7 +168,9 @@ const transactionDate = z
   .min(1, { error: "Vui lòng chọn ngày.", abort: true })
   .refine((date) => date <= todayInVietnam(), { error: "Ngày không được sau hôm nay." });
 
-export const stockInFormSchema = z.object({
+const stockInLineSchema = z.object({
+  // Sinh một lần khi thêm dòng, gửi lại vẫn dùng đúng giá trị này (BR-GEN-10).
+  requestId: z.string(),
   supplyId: z.string().min(1, { error: "Vui lòng chọn vật tư." }),
   quantity: positiveQuantity,
   unitCost: z
@@ -176,25 +180,51 @@ export const stockInFormSchema = z.object({
     .refine((text) => parseDecimalInput(text) !== null, { error: "Đơn giá phải là số, ví dụ 20000.", abort: true })
     .refine((text) => (parseDecimalInput(text) ?? 0) >= 0, { error: "Đơn giá nhập không được âm.", abort: true })
     .refine((text) => PRICE_PATTERN.test(text), { error: "Đơn giá tối đa 4 chữ số sau dấu phẩy." }),
-  transactionDate,
   note: z.string().trim(),
+});
+
+/** Nhập kho nhiều dòng chung ngày nhập (FR-SUP-11); một dòng cũng gửi dạng nhiều dòng. */
+export const stockInFormSchema = z.object({
+  transactionDate,
+  lines: z
+    .array(stockInLineSchema)
+    .min(1, { error: "Vui lòng thêm ít nhất một dòng vật tư." })
+    // BR-SUP-13: không trùng vật tư trong một lần gửi; báo ở dòng lặp lại sau.
+    .superRefine((lines, context) => {
+      const seen = new Set<string>();
+      lines.forEach((line, index) => {
+        if (line.supplyId !== "" && seen.has(line.supplyId)) {
+          context.addIssue({
+            code: "custom",
+            path: [index, "supplyId"],
+            message: "Vật tư này đã có ở dòng khác. Gộp số lượng vào một dòng.",
+          });
+        }
+        seen.add(line.supplyId);
+      });
+    }),
 });
 
 export type StockInFormValues = z.input<typeof stockInFormSchema>;
 export type StockInFormOutput = z.output<typeof stockInFormSchema>;
+export type StockInLineValues = StockInFormValues["lines"][number];
 
-export function toStockInRequest(values: StockInFormOutput, requestId: string): CreateStockTransactionRequest {
+export function emptyStockInLine(supplyId = ""): StockInLineValues {
+  return { requestId: newRequestId(), supplyId, quantity: "", unitCost: "", note: "" };
+}
+
+export function toStockInLinesRequest(values: StockInFormOutput): CreateStockInLinesRequest {
   return {
     type: "In",
-    supplyId: values.supplyId,
-    // Schema đã bảo đảm hai ô số hợp lệ.
-    quantity: parseDecimalInput(values.quantity) ?? 0,
-    unitCost: parseDecimalInput(values.unitCost) ?? 0,
     transactionDate: values.transactionDate,
-    seasonId: null,
-    reason: null,
-    note: emptyToNull(values.note),
-    requestId,
+    lines: values.lines.map((line) => ({
+      requestId: line.requestId,
+      supplyId: line.supplyId,
+      // Schema đã bảo đảm hai ô số hợp lệ.
+      quantity: parseDecimalInput(line.quantity) ?? 0,
+      unitCost: parseDecimalInput(line.unitCost) ?? 0,
+      note: emptyToNull(line.note),
+    })),
   };
 }
 

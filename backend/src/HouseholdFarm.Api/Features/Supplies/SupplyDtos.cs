@@ -168,6 +168,10 @@ public sealed record VoidStockTransactionRequest(string Reason);
 /// <param name="SeasonId">Bắt buộc với <c>Out</c>, để trống với loại khác.</param>
 /// <param name="Reason">Bắt buộc với <c>Adjustment</c>.</param>
 /// <param name="RequestId">Sinh một lần khi mở form, chống tạo trùng khi gửi lại (BR-GEN-10).</param>
+/// <param name="Lines">
+/// Nhập kho nhiều dòng (FR-SUP-11, BR-SUP-13), chỉ với <c>In</c>: gửi <c>transactionDate</c> chung và mảng dòng, để trống
+/// <c>supplyId</c>, <c>quantity</c>, <c>unitCost</c>, <c>note</c>, <c>requestId</c> ở ngoài. Phản hồi là danh sách giao dịch đã tạo.
+/// </param>
 public sealed record CreateStockTransactionRequest(
     StockTransactionType? Type,
     Guid SupplyId,
@@ -177,4 +181,14 @@ public sealed record CreateStockTransactionRequest(
     Guid? SeasonId,
     string? Reason,
     string? Note,
-    Guid RequestId);
+    Guid RequestId,
+    IReadOnlyList<StockInLineRequest>? Lines = null);
+
+/// <summary>Một dòng của lần nhập kho nhiều dòng (BR-SUP-13); mỗi dòng tạo một giao dịch <c>In</c>.</summary>
+/// <param name="RequestId">Mỗi dòng một mã riêng, sinh một lần khi thêm dòng (BR-GEN-10).</param>
+public sealed record StockInLineRequest(
+    Guid RequestId,
+    Guid SupplyId,
+    decimal Quantity,
+    decimal? UnitCost,
+    string? Note);

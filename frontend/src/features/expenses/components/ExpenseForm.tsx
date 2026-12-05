@@ -3,6 +3,7 @@ import { type ReactNode, useCallback, useState } from "react";
 import { Controller, useForm, type UseFormSetError, useWatch } from "react-hook-form";
 import { ErrorAlert } from "@/components/common/ErrorAlert";
 import { FormActionBar } from "@/components/common/FormActionBar";
+import { MoneyInput } from "@/components/common/MoneyInput";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -185,17 +186,7 @@ export function ExpenseForm({ mode, defaultValues, onSubmit, pending, backTo, su
                 Số tiền
                 <RequiredMark />
               </FieldLabel>
-              <div className="flex items-center gap-2">
-                <Input
-                  {...field}
-                  id="expense-amount"
-                  inputMode="decimal"
-                  autoComplete="off"
-                  required
-                  aria-invalid={fieldState.invalid}
-                />
-                <span className="shrink-0 text-sm text-muted-foreground">₫</span>
-              </div>
+              <MoneyInput {...field} id="expense-amount" required aria-invalid={fieldState.invalid} />
               <FieldError errors={[fieldState.error]} />
             </Field>
           )}

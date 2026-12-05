@@ -2,6 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { type ReactNode, useState } from "react";
 import { Controller, useForm, type UseFormSetError, useWatch } from "react-hook-form";
 import { ErrorAlert } from "@/components/common/ErrorAlert";
+import { MoneyInput } from "@/components/common/MoneyInput";
 import { FormActionBar } from "@/components/common/FormActionBar";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -165,16 +166,7 @@ export function SupplyForm({ mode, defaultValues, unitLocked = false, onSubmit, 
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
               <FieldLabel htmlFor="supply-reference-price">Giá nhập tham khảo</FieldLabel>
-              <div className="flex items-center gap-2">
-                <Input
-                  {...field}
-                  id="supply-reference-price"
-                  inputMode="decimal"
-                  autoComplete="off"
-                  aria-invalid={fieldState.invalid}
-                />
-                <span className="shrink-0 text-sm text-muted-foreground">₫</span>
-              </div>
+              <MoneyInput {...field} id="supply-reference-price" aria-invalid={fieldState.invalid} />
               <FieldDescription>Chỉ để gợi ý khi nhập kho, không dùng để tính chi phí.</FieldDescription>
               <FieldError errors={[fieldState.error]} />
             </Field>

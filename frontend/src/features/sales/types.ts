@@ -119,6 +119,13 @@ export interface CreateSaleRequest {
   saleDate: string;
   note: string | null;
   harvestRecordIds: string[];
+  /** Khách trả ngay (FR-SAL-10, BR-SAL-08): tạo kèm lần thanh toán đầu, ngày thanh toán là ngày bán. */
+  initialPayment?: InitialPaymentRequest;
+}
+
+export interface InitialPaymentRequest {
+  amount: number;
+  note: string | null;
 }
 
 /** Điều chỉnh giao dịch bán (BR-SAL-03): không đổi mùa vụ; `harvestRecordIds` thay toàn bộ liên kết cũ. */

@@ -1,4 +1,5 @@
 import type {
+  CreateStockInLinesRequest,
   CreateStockTransactionRequest,
   CreateSupplyRequest,
   StockTransactionListItem,
@@ -49,6 +50,18 @@ export interface StockTransactionResult {
 export async function createStockTransaction(request: CreateStockTransactionRequest): Promise<StockTransactionResult> {
   const response = await apiClient.post<ResponseEnvelope<StockTransactionResponse>>("/stock-transactions", request);
   return { transaction: response.data.data, warnings: response.data.warnings };
+}
+
+/** Kết quả nhập kho nhiều dòng: các giao dịch theo đúng thứ tự dòng đã gửi. */
+export interface StockInLinesResult {
+  transactions: StockTransactionResponse[];
+  warnings: ResponseWarning[];
+}
+
+/** Cùng endpoint tạo giao dịch kho; gửi `lines` thì backend trả danh sách giao dịch (BR-SUP-13). */
+export async function createStockInLines(request: CreateStockInLinesRequest): Promise<StockInLinesResult> {
+  const response = await apiClient.post<ResponseEnvelope<StockTransactionResponse[]>>("/stock-transactions", request);
+  return { transactions: response.data.data, warnings: response.data.warnings };
 }
 
 /** Một trang của lịch sử giao dịch kho. */

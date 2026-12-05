@@ -12,6 +12,7 @@ namespace HouseholdFarm.Api.Features.Sales;
 /// <param name="ChannelOther">Ghi chú kênh bán, chỉ dùng khi <c>channel = Other</c>.</param>
 /// <param name="Quantity">Theo đơn vị sản lượng của cây trong mùa vụ.</param>
 /// <param name="HarvestRecordIds">Phiếu thu hoạch liên kết (không bắt buộc, BR-SAL-05).</param>
+/// <param name="InitialPayment">Khách trả ngay (không bắt buộc, BR-SAL-08).</param>
 public sealed record CreateSaleRequest(
     Guid RequestId,
     Guid? SeasonId,
@@ -23,7 +24,15 @@ public sealed record CreateSaleRequest(
     decimal UnitPrice,
     DateOnly? SaleDate,
     string? Note,
-    IReadOnlyList<Guid>? HarvestRecordIds);
+    IReadOnlyList<Guid>? HarvestRecordIds,
+    InitialPaymentRequest? InitialPayment = null);
+
+/// <summary>
+/// Lần thanh toán đầu gửi kèm khi tạo giao dịch bán (FR-SAL-10, BR-SAL-08). Ngày thanh toán là ngày bán. Không có
+/// <c>requestId</c> riêng: gửi lại cùng <c>requestId</c> của giao dịch bán thì không tạo thêm thanh toán.
+/// </summary>
+/// <param name="Amount">Lớn hơn 0, không vượt doanh thu của giao dịch bán.</param>
+public sealed record InitialPaymentRequest(decimal Amount, string? Note);
 
 /// <summary>Điều chỉnh giao dịch bán ghi nhầm (FR-SAL-05); chỉ sửa được các trường ở BR-SAL-03, không đổi mùa vụ.</summary>
 /// <param name="HarvestRecordIds">

@@ -4,10 +4,11 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ReportSeasonStatusBadge } from "@/features/reports/common/components/ReportSeasonStatusBadge";
 import type { FinanceSeasonItem } from "@/features/reports/finance/types";
 import { unitLabels } from "@/lib/enum-labels";
+import { formatSeasonName } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 function seasonTitle(item: FinanceSeasonItem) {
-  return `${item.season.cropName} · ${item.season.plotCode}`;
+  return formatSeasonName(item.season);
 }
 
 function ProfitText({ item }: { item: FinanceSeasonItem }) {

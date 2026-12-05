@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using HouseholdFarm.Api.Domain.Enums;
 using HouseholdFarm.Api.Features.Reports.Common;
 
@@ -49,6 +50,10 @@ public sealed record FinanceReportQuery : ReportFilter;
 /// <param name="ProvisionalProfit">Tổng lợi nhuận tạm tính của các mùa vụ chưa chốt (FR-RPT-FIN-04).</param>
 /// <param name="CashFlow">Dòng tiền trong kỳ, chỉ lọc theo thời gian (BR-RPT-07).</param>
 /// <param name="Monthly">Doanh thu và chi phí theo từng tháng trong kỳ (FR-RPT-FIN-06).</param>
+/// <param name="StockValue">
+/// Giá trị vật tư còn trong kho tại thời điểm xem, không theo bộ lọc (FR-RPT-FIN-07, BR-RPT-14). Chỉ trả khi người xem
+/// được xem giá trị kho (Chủ hộ, Thành viên hộ có quyền Quản lý kho); thiếu quyền thì không có trường này.
+/// </param>
 public sealed record FinanceReportResponse(
     IReadOnlyList<FinanceSupplyCostItem> SupplyCosts,
     IReadOnlyList<FinanceExpenseCostItem> ExpenseCosts,
@@ -61,7 +66,8 @@ public sealed record FinanceReportResponse(
     decimal ClosedProfit,
     decimal ProvisionalProfit,
     FinanceCashFlow CashFlow,
-    IReadOnlyList<FinanceMonthItem> Monthly);
+    IReadOnlyList<FinanceMonthItem> Monthly,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? StockValue = null);
 
 public sealed record FinanceSupplyCostItem(SupplyGroup Group, decimal Amount);
 

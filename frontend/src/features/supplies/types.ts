@@ -96,6 +96,21 @@ export interface CreateStockTransactionRequest {
   requestId: string;
 }
 
+/** Nhập kho nhiều dòng chung ngày nhập (FR-SUP-11, BR-SUP-13): mỗi dòng tạo một giao dịch `In`, lưu tất cả hoặc không dòng nào. */
+export interface CreateStockInLinesRequest {
+  type: "In";
+  transactionDate: string;
+  lines: StockInLineRequest[];
+}
+
+export interface StockInLineRequest {
+  requestId: string;
+  supplyId: string;
+  quantity: number;
+  unitCost: number;
+  note: string | null;
+}
+
 /** Một dòng của lịch sử giao dịch kho. `quantity` có dấu như trong database. */
 export interface StockTransactionListItem {
   id: string;
