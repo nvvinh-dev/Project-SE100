@@ -70,6 +70,7 @@ public sealed class SeasonService(
                 s.Id,
                 s.PlotId,
                 PlotCode = s.Plot.Code,
+                PlotLocationDescription = s.Plot.LocationDescription,
                 s.CropId,
                 CropName = s.Crop.Name,
                 s.Crop.YieldUnit,
@@ -116,6 +117,7 @@ public sealed class SeasonService(
                 s.Id,
                 s.PlotId,
                 s.PlotCode,
+                s.PlotLocationDescription,
                 s.CropId,
                 s.CropName,
                 s.YieldUnit,
@@ -183,6 +185,7 @@ public sealed class SeasonService(
                 s.Status,
                 s.PlotId,
                 PlotCode = s.Plot.Code,
+                PlotLocationDescription = s.Plot.LocationDescription,
                 s.CropId,
                 CropName = s.Crop.Name,
                 s.Crop.YieldUnit,
@@ -191,17 +194,23 @@ public sealed class SeasonService(
             })
             .ToListAsync(ct);
 
-        return items.Select(s => new SeasonOptionItem(
-            s.Id,
-            $"{s.CropName} · {s.PlotCode} · {s.StartDate:dd/MM/yyyy}",
-            s.Status,
-            s.PlotId,
-            s.PlotCode,
-            s.CropId,
-            s.CropName,
-            s.YieldUnit,
-            s.StartDate,
-            s.ExpectedHarvestDate)).ToList();
+        return items.Select(s =>
+        {
+            var location = s.PlotLocationDescription?.Trim();
+            var plotDisplay = string.IsNullOrEmpty(location) ? s.PlotCode : $"{s.PlotCode} ({location})";
+            return new SeasonOptionItem(
+                s.Id,
+                $"{s.CropName} · {plotDisplay} · {s.StartDate:dd/MM/yyyy}",
+                s.Status,
+                s.PlotId,
+                s.PlotCode,
+                s.PlotLocationDescription,
+                s.CropId,
+                s.CropName,
+                s.YieldUnit,
+                s.StartDate,
+                s.ExpectedHarvestDate);
+        }).ToList();
     }
 
     private static IOrderedQueryable<Season> Sort(IQueryable<Season> seasons, string? sort)
@@ -354,6 +363,7 @@ public sealed class SeasonService(
                 s.Id,
                 s.PlotId,
                 s.Plot.Code,
+                s.Plot.LocationDescription,
                 s.CropId,
                 s.Crop.Name,
                 s.Crop.YieldUnit,
@@ -563,6 +573,7 @@ public sealed class SeasonService(
             season.Id,
             season.PlotId,
             season.Plot.Code,
+            season.Plot.LocationDescription,
             season.CropId,
             season.Crop.Name,
             season.Crop.YieldUnit,
@@ -902,6 +913,7 @@ public sealed class SeasonService(
         season.Id,
         season.Plot.Id,
         season.Plot.Code,
+        season.Plot.LocationDescription,
         season.Crop.Id,
         season.Crop.Name,
         season.Crop.YieldUnit,

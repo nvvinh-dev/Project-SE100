@@ -1,6 +1,7 @@
 using HouseholdFarm.Api.Common.Auditing;
 using HouseholdFarm.Api.Common.Auth;
 using HouseholdFarm.Api.Common.Errors;
+using HouseholdFarm.Api.Common.Persistence;
 using HouseholdFarm.Api.Data;
 using HouseholdFarm.Api.Domain.Entities;
 using HouseholdFarm.Api.Domain.Enums;
@@ -36,6 +37,42 @@ public sealed class SeasonAssignmentService(
                 a.User.FullName,
                 a.User.Role,
                 a.User.PhoneNumber ?? string.Empty,
+                a.CreatedAt))
+            .ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<UserSeasonAssignmentResponse>> GetByUserAsync(Guid userId, CancellationToken ct)
+    {
+        // FR-HH-11: chỉ Chủ hộ được xem danh sách mùa vụ được phân công của một thành viên.
+        currentUser.EnsureOwner();
+
+        var userExists = await db.Users
+            .AsNoTracking()
+            .InCurrentHousehold(currentUser)
+            .AnyAsync(u => u.Id == userId, ct);
+        if (!userExists)
+        {
+            throw AppException.NotFound("thành viên");
+        }
+
+        return await db.SeasonAssignments
+            .AsNoTracking()
+            .Where(a => a.UserId == userId
+                        && (a.Season.Status == SeasonStatus.Planned || a.Season.Status == SeasonStatus.InProgress))
+            .OrderBy(a => a.Season.Status == SeasonStatus.InProgress ? 0 : 1)
+            .ThenByDescending(a => a.Season.StartDate)
+            .ThenBy(a => a.SeasonId)
+            .Select(a => new UserSeasonAssignmentResponse(
+                a.Id,
+                a.SeasonId,
+                a.Season.PlotId,
+                a.Season.Plot.Code,
+                a.Season.Plot.LocationDescription,
+                a.Season.CropId,
+                a.Season.Crop.Name,
+                a.Season.StartDate,
+                a.Season.ExpectedHarvestDate,
+                a.Season.Status,
                 a.CreatedAt))
             .ToListAsync(ct);
     }

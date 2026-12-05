@@ -96,7 +96,8 @@ public static class ReportSeasonQueryExtensions
             season.StartDate,
             season.ExpectedHarvestDate,
             season.Status,
-            IsProvisionalStatus(season.Status));
+            IsProvisionalStatus(season.Status),
+            season.Plot.LocationDescription);
 
     /// <summary>
     /// Tách riêng mùa vụ <c>Cancelled</c> khỏi danh sách mùa vụ chính theo BR-RPT-03.

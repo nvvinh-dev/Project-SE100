@@ -41,7 +41,8 @@ public sealed record ReportSeasonSummaryDto(
     DateOnly StartDate,
     DateOnly ExpectedHarvestDate,
     SeasonStatus Status,
-    bool IsProvisional);
+    bool IsProvisional,
+    string? PlotLocationDescription = null);
 
 public enum ReportColumnType
 {

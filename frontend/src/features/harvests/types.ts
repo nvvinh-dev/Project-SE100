@@ -36,6 +36,7 @@ export interface HarvestRecordResponse {
   seasonId: string;
   cropName: string;
   plotCode: string;
+  plotLocationDescription?: string | null;
   seasonStartDate: string;
   seasonStatus: SeasonStatus;
   yieldUnit: Unit;
@@ -56,6 +57,7 @@ export interface HarvestRecordListItem {
   seasonId: string;
   cropName: string;
   plotCode: string;
+  plotLocationDescription?: string | null;
   seasonStartDate: string;
   yieldUnit: Unit;
   harvestDate: string;
@@ -82,6 +84,7 @@ export interface ProduceStockOverviewItem {
   seasonId: string;
   cropName: string;
   plotCode: string;
+  plotLocationDescription?: string | null;
   seasonStartDate: string;
   seasonStatus: SeasonStatus;
   yieldUnit: Unit;
@@ -112,6 +115,7 @@ export interface ProduceStockAdjustmentResponse {
   seasonId: string;
   cropName: string;
   plotCode: string;
+  plotLocationDescription?: string | null;
   seasonStartDate: string;
   seasonStatus: SeasonStatus;
   yieldUnit: Unit;

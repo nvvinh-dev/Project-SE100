@@ -476,4 +476,140 @@ public class FarmTaskRecordResultTests(ApiFactory factory) : IClassFixture<ApiFa
             ct);
         await workerSupplementRes.AssertProblemAsync(HttpStatusCode.Forbidden, ErrorCodes.Forbidden, ct);
     }
+
+    [Fact(DisplayName = "BR-USR-14: Nhân công đọc chi tiết và danh sách công việc được giao thấy vị trí thửa")]
+    public async Task Worker_ReadAssignedTask_SeesPlotLocationDescription()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var household = await factory.CreateHouseholdAsync(ct);
+        var plot = await TestData.CreatePlotAsync(factory.Postgres, household, "TD009", ct);
+        await using (var db = factory.Postgres.CreateDbContext(TestCurrentUser.For(household.Owner)))
+        {
+            var entity = await db.Plots.SingleAsync(p => p.Id == plot.Id, ct);
+            entity.LocationDescription = "Ruộng sau nhà";
+            await db.SaveChangesAsync(ct);
+        }
+
+        var season = await TestData.CreateSeasonAsync(factory.Postgres, household, plot, SeasonStatus.InProgress, ct);
+        await TestData.AssignMemberAsync(factory.Postgres, household, season, household.Worker, ct);
+        var task = await FarmTaskTestData.CreateTaskAsync(
+            factory.Postgres, household, season, new DateOnly(2026, 10, 10), ct,
+            assignee: household.Worker,
+            createdBy: household.Owner);
+
+        var workerClient = factory.CreateClientFor(household.Worker);
+
+        var detailRes = await workerClient.GetAsync($"{TasksPath}/{task.Id}", ct);
+        Assert.Equal(HttpStatusCode.OK, detailRes.StatusCode);
+        var detailData = (await detailRes.ReadJsonAsync(ct)).GetProperty("data");
+        Assert.Equal("TD009", detailData.GetProperty("plotCode").GetString());
+        Assert.Equal("Ruộng sau nhà", detailData.GetProperty("plotLocationDescription").GetString());
+        Assert.False(detailData.TryGetProperty("createdById", out _));
+
+        var listRes = await workerClient.GetAsync(TasksPath, ct);
+        Assert.Equal(HttpStatusCode.OK, listRes.StatusCode);
+        var listItems = (await listRes.ReadJsonAsync(ct)).GetProperty("data");
+        Assert.Equal(1, listItems.GetArrayLength());
+        Assert.Equal("Ruộng sau nhà", listItems[0].GetProperty("plotLocationDescription").GetString());
+    }
+
+    [Fact(DisplayName = "FR-TSK-12, BR-TSK-13: Lọc việc xong chưa ghi vật tư theo phạm vi và tự ẩn khi đã ghi đủ")]
+    public async Task GetList_UnrecordedSupply_FiltersByRuleAndPermissionScope()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var household = await factory.CreateHouseholdAsync(ct);
+        var plot = await TestData.CreatePlotAsync(factory.Postgres, household, "TD010", ct);
+        var season = await TestData.CreateSeasonAsync(factory.Postgres, household, plot, SeasonStatus.InProgress, ct);
+        await TestData.AssignMemberAsync(factory.Postgres, household, season, household.Member, ct);
+        await TestData.AssignMemberAsync(factory.Postgres, household, season, household.Worker, ct);
+
+        var supply = await SupplyTestData.CreateSupplyAsync(
+            factory.Postgres, household, "VT010", ct, name: "Phân Ure", minStockLevel: 5m);
+        await SupplyTestData.CreateTransactionAsync(
+            factory.Postgres, household, supply, StockTransactionType.In, 50m, ct, unitCost: 15_000m);
+
+        // Việc 1: Chủ hộ tạo, giao cho Nhân công, có vật tư dự kiến
+        var ownerCreatedTask = await FarmTaskTestData.CreateTaskAsync(
+            factory.Postgres, household, season, new DateOnly(2026, 10, 10), ct,
+            assignee: household.Worker,
+            createdBy: household.Owner,
+            supplies: (supply, 10m, null, null));
+
+        // Việc 2: Thành viên hộ tạo, giao cho Nhân công, có vật tư dự kiến
+        var memberCreatedTask = await FarmTaskTestData.CreateTaskAsync(
+            factory.Postgres, household, season, new DateOnly(2026, 10, 11), ct,
+            assignee: household.Worker,
+            createdBy: household.Member,
+            supplies: (supply, 5m, null, null));
+
+        // Nhân công báo Done cả hai việc
+        var workerClient = factory.CreateClientFor(household.Worker);
+        foreach (var task in new[] { ownerCreatedTask, memberCreatedTask })
+        {
+            var doneRes = await workerClient.PostAsJsonAsync(
+                $"{TasksPath}/{task.Id}/record-result",
+                new RecordFarmTaskResultRequest(
+                    FarmTaskStatus.Done,
+                    new DateOnly(2026, 10, 11),
+                    60,
+                    null,
+                    "Xong",
+                    null,
+                    null,
+                    task.Version),
+                FarmTaskTestData.JsonOptions,
+                ct);
+            Assert.Equal(HttpStatusCode.OK, doneRes.StatusCode);
+        }
+
+        // Chủ hộ thấy cả 2 việc chưa ghi vật tư
+        var ownerClient = factory.CreateClientFor(household.Owner);
+        var ownerListRes = await ownerClient.GetAsync($"{TasksPath}?unrecordedSupply=true", ct);
+        Assert.Equal(HttpStatusCode.OK, ownerListRes.StatusCode);
+        var ownerItems = (await ownerListRes.ReadJsonAsync(ct)).GetProperty("data").EnumerateArray().ToList();
+        Assert.Equal(2, ownerItems.Count);
+        Assert.All(ownerItems, item =>
+        {
+            Assert.True(item.GetProperty("hasUnrecordedSupplyUsage").GetBoolean());
+            Assert.Equal("Phân Ure", item.GetProperty("unrecordedSupplyNames")[0].GetString());
+        });
+
+        // Thành viên hộ chỉ thấy việc do mình tạo, không thấy việc Chủ hộ tạo cho Nhân công
+        var memberClient = factory.CreateClientFor(household.Member);
+        var memberListRes = await memberClient.GetAsync($"{TasksPath}?unrecordedSupply=true", ct);
+        Assert.Equal(HttpStatusCode.OK, memberListRes.StatusCode);
+        var memberItems = (await memberListRes.ReadJsonAsync(ct)).GetProperty("data").EnumerateArray().ToList();
+        Assert.Single(memberItems);
+        Assert.Equal(memberCreatedTask.Id, memberItems[0].GetProperty("id").GetGuid());
+
+        // Nhân công gọi ?unrecordedSupply=true trả danh sách rỗng
+        var workerListRes = await workerClient.GetAsync($"{TasksPath}?unrecordedSupply=true", ct);
+        Assert.Equal(HttpStatusCode.OK, workerListRes.StatusCode);
+        Assert.Equal(0, (await workerListRes.ReadJsonAsync(ct)).GetProperty("data").GetArrayLength());
+
+        // Chủ hộ ghi vật tư thực dùng cho việc 1 -> việc 1 ra khỏi danh sách
+        var detail1 = (await (await ownerClient.GetAsync($"{TasksPath}/{ownerCreatedTask.Id}", ct)).ReadJsonAsync(ct))
+            .GetProperty("data");
+        var version1 = detail1.GetProperty("version").GetUInt32();
+        var recordSupplyRes = await ownerClient.PostAsJsonAsync(
+            $"{TasksPath}/{ownerCreatedTask.Id}/record-result",
+            new RecordFarmTaskResultRequest(
+                FarmTaskStatus.Done,
+                new DateOnly(2026, 10, 11),
+                60,
+                null,
+                "Đã bổ sung vật tư",
+                [new FarmTaskActualSupplyInput(supply.Id, 10m)],
+                null,
+                version1),
+            FarmTaskTestData.JsonOptions,
+            ct);
+        Assert.Equal(HttpStatusCode.OK, recordSupplyRes.StatusCode);
+
+        var ownerAfterRes = await ownerClient.GetAsync($"{TasksPath}?unrecordedSupply=true", ct);
+        Assert.Equal(HttpStatusCode.OK, ownerAfterRes.StatusCode);
+        var ownerAfterItems = (await ownerAfterRes.ReadJsonAsync(ct)).GetProperty("data").EnumerateArray().ToList();
+        Assert.Single(ownerAfterItems);
+        Assert.Equal(memberCreatedTask.Id, ownerAfterItems[0].GetProperty("id").GetGuid());
+    }
 }

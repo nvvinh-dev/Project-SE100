@@ -1,7 +1,8 @@
-import { useState } from "react";
-import { Link } from "react-router";
-import { Input } from "@/components/ui/input";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { PlusIcon } from "lucide-react";
+import { useMemo } from "react";
+import { Link, useNavigate } from "react-router";
+import { Combobox, type ComboboxOption } from "@/components/common/Combobox";
+import { buttonVariants } from "@/components/ui/button";
 import { useActiveCrops } from "@/features/seasons/queries";
 import type { CropOptionItem } from "@/features/seasons/types";
 import { unitLabels } from "@/lib/enum-labels";
@@ -15,7 +16,7 @@ interface CropSelectProps {
   selectedCropFallback?: { id: string; name: string; yieldUnit: string };
 }
 
-/** Ô chọn cây trồng (FR-SEA-01, FR-SEA-02): chỉ chọn cây Active, hướng dẫn tạo khi rỗng. */
+/** Ô chọn cây trồng dùng Combobox (FR-SEA-01, FR-SEA-02): chỉ chọn cây Active, có lối tạo mới khi rỗng. */
 export function CropSelect({
   id,
   value,
@@ -24,17 +25,22 @@ export function CropSelect({
   invalid = false,
   selectedCropFallback,
 }: CropSelectProps) {
-  const [search, setSearch] = useState("");
+  const navigate = useNavigate();
   const cropsQuery = useActiveCrops();
-  const allCrops = cropsQuery.data ?? [];
-  const filteredCrops = search.trim()
-    ? allCrops.filter((crop) => crop.name.toLowerCase().includes(search.trim().toLowerCase()))
-    : allCrops;
-  const showFallback =
-    selectedCropFallback !== undefined &&
-    selectedCropFallback.id === value &&
-    !allCrops.some((crop) => crop.id === value);
-  const isEmpty = !cropsQuery.isPending && allCrops.length === 0 && !showFallback;
+  const allCrops = useMemo(() => cropsQuery.data ?? [], [cropsQuery.data]);
+
+  const options = useMemo<ComboboxOption[]>(
+    () =>
+      allCrops.map((crop) => ({
+        value: crop.id,
+        label: `${crop.name} (${unitLabels[crop.yieldUnit] ?? crop.yieldUnit})`,
+      })),
+    [allCrops],
+  );
+
+  const selectedLabel =
+    selectedCropFallback && selectedCropFallback.id === value ? selectedCropFallback.name : undefined;
+  const isEmpty = !cropsQuery.isPending && allCrops.length === 0 && !selectedLabel;
 
   function handleChange(cropId: string) {
     const found = allCrops.find((c) => c.id === cropId);
@@ -43,45 +49,31 @@ export function CropSelect({
 
   return (
     <div className="flex flex-col gap-2">
-      {!disabled && allCrops.length > 5 && (
-        <Input
-          type="search"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder="Tìm cây trồng theo tên..."
-          aria-label="Tìm cây trồng"
-        />
-      )}
-      <NativeSelect
+      <Combobox
         id={id}
-        className="w-full"
         value={value}
-        onChange={(event) => handleChange(event.target.value)}
+        onChange={handleChange}
+        options={options}
+        selectedLabel={selectedLabel}
+        placeholder="Chọn cây trồng"
+        searchPlaceholder="Tìm cây trồng theo tên..."
+        emptyText={isEmpty ? "Chưa có cây trồng nào." : "Không tìm thấy cây trồng phù hợp."}
+        loading={cropsQuery.isPending}
+        createAction={{
+          label: "Thêm cây trồng",
+          onSelect: () => void navigate("/crops/new"),
+        }}
         disabled={disabled}
-        required
-        aria-invalid={invalid}
-      >
-        <NativeSelectOption value="" disabled>
-          Chọn cây trồng
-        </NativeSelectOption>
-        {showFallback && (
-          <NativeSelectOption value={selectedCropFallback.id}>
-            {selectedCropFallback.name}
-          </NativeSelectOption>
-        )}
-        {filteredCrops.map((crop) => (
-          <NativeSelectOption key={crop.id} value={crop.id}>
-            {crop.name} ({unitLabels[crop.yieldUnit] ?? crop.yieldUnit})
-          </NativeSelectOption>
-        ))}
-      </NativeSelect>
+        invalid={invalid}
+      />
       {isEmpty && (
-        <p className="text-sm text-muted-foreground">
-          Chưa có cây trồng đang sử dụng.{" "}
-          <Link to="/crops/new" className="text-primary underline hover:text-primary/80">
-            Thêm cây trồng mới
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-dashed p-2.5 text-sm">
+          <span className="text-muted-foreground">Chưa có cây trồng nào.</span>
+          <Link to="/crops/new" className={buttonVariants({ variant: "outline", size: "sm", className: "min-h-9" })}>
+            <PlusIcon data-icon="inline-start" />
+            Thêm cây trồng
           </Link>
-        </p>
+        </div>
       )}
     </div>
   );

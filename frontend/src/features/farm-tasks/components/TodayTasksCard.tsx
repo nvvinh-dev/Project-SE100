@@ -6,6 +6,7 @@ import { StatusBadge } from "@/components/common/StatusBadge";
 import { buttonVariants } from "@/components/ui/button";
 import { useFarmTaskReminders } from "@/features/farm-tasks/queries";
 import { formatFarmTaskTitle } from "@/features/farm-tasks/task-format";
+import { formatSeasonName } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 /** Thẻ "Việc cần làm" cho trang Hôm nay (FR-TSK-08), sẵn sàng ghép ở CHUNG-02. */
@@ -114,7 +115,7 @@ export function TodayTasksCard() {
                     >
                       <div className="flex flex-col">
                         <span className="font-medium">
-                          {formatFarmTaskTitle(item)} · {item.plotCode} · {item.cropName}
+                          {formatFarmTaskTitle(item)} · {formatSeasonName(item)}
                         </span>
                         <span className="text-xs text-muted-foreground">
                           {item.assigneeName ?? "Chưa giao người"} · <DateText value={item.scheduledDate} />
