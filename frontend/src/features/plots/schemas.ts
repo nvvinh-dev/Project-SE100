@@ -13,6 +13,12 @@ const OTHER_MAX = 200;
 // Cột numeric(18,2): tối đa 16 chữ số phần nguyên, 2 chữ số sau dấu phẩy.
 const AREA_PATTERN = /^\d{1,16}(?:[.,]\d{1,2})?$/;
 
+/** Chữ trong ô diện tích đúng định dạng lưu được: số dương, tối đa 2 chữ số sau dấu phẩy. */
+export function isValidAreaInput(text: string): boolean {
+  const trimmed = text.trim();
+  return AREA_PATTERN.test(trimmed) && (parseDecimalInput(trimmed) ?? 0) > 0;
+}
+
 /** Đơn vị nhập diện tích trên form; database chỉ lưu m² (FR-HH-10). */
 export const areaInputUnits = ["m2", "sao"] as const;
 export type AreaInputUnit = (typeof areaInputUnits)[number];

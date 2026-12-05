@@ -11,6 +11,7 @@ import {
   areaInputToM2,
   type AreaInputUnit,
   areaM2ToInput,
+  isValidAreaInput,
   type PlotFormOutput,
   plotFormSchema,
   type PlotFormValues,
@@ -64,10 +65,12 @@ export function PlotForm({ mode, defaultValues, saoAreaM2, onSubmit, pending, ba
 
   function changeAreaUnit(unit: AreaInputUnit) {
     const { areaM2: text, areaUnit: from } = form.getValues();
-    const areaM2 = exactAreaM2(text, from);
+    // Chỉ quy đổi số hợp lệ: số sai định dạng (ví dụ 3 chữ số lẻ) mà quy đổi thì ô đổi sang số hợp lệ nhưng lúc lưu vẫn gửi số
+    // sai, lỗi lại hiện dưới ô đang ghi đơn vị khác.
+    const areaM2 = isValidAreaInput(text) ? exactAreaM2(text, from) : null;
     const converted = areaM2 === null ? null : areaM2ToInput(areaM2, unit, saoAreaM2);
     form.setValue("areaUnit", unit);
-    // Ô chưa phải số thì chỉ đổi đơn vị, giữ nguyên chữ đang gõ.
+    // Ô chưa phải số hợp lệ thì chỉ đổi đơn vị, giữ nguyên chữ đang gõ để kiểm tra báo lỗi đúng chữ đó.
     if (areaM2 !== null && converted !== null) {
       form.setValue("areaM2", converted, { shouldValidate: form.formState.isSubmitted });
       setConvertedArea({ text: converted, unit, areaM2 });
