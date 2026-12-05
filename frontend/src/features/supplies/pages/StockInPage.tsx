@@ -93,7 +93,13 @@ export function StockInPage() {
           ))}
         </ol>
 
-        <FieldError errors={[form.formState.errors.lines?.root ?? form.formState.errors.lines]} />
+        {/* Lỗi theo dòng nằm trong mảng `errors.lines[i]`; ở đây chỉ hiện lỗi của cả danh sách (chưa có dòng nào). */}
+        <FieldError
+          errors={[
+            form.formState.errors.lines?.root ??
+              (form.formState.errors.lines?.message ? form.formState.errors.lines : undefined),
+          ]}
+        />
 
         {/* BR-SUP-13: một lần mua ở đại lý ghi một lần; mỗi dòng một vật tư. */}
         <Button

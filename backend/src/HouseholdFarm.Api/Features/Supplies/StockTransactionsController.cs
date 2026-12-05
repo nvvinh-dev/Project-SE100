@@ -22,7 +22,9 @@ public sealed class StockTransactionsController(IStockTransactionService stockTr
 
     // Có "lines" là nhập kho nhiều dòng (BR-SUP-13): vẫn một endpoint, phản hồi là danh sách giao dịch đã tạo.
     [HttpPost]
-    public async Task<ActionResult<StockTransactionResponse>> CreateAsync(
+    [ProducesResponseType(typeof(StockTransactionResponse), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(IReadOnlyList<StockTransactionResponse>), StatusCodes.Status201Created)]
+    public async Task<ActionResult> CreateAsync(
         CreateStockTransactionRequest request,
         CancellationToken ct)
     {

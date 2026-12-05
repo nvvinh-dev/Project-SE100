@@ -31,6 +31,8 @@ export function SupplySelect({ id, value, onChange, status, invalid = false, emp
   const items = supplies.data?.items ?? [];
   // Kho chưa có vật tư nào (không phải do đang tìm): Chủ hộ có lối tạo vật tư ngay từ ô chọn.
   const storeIsEmpty = supplies.isSuccess && items.length === 0 && search.trim() === "";
+  // Form nhập, xuất chỉ lấy vật tư đang sử dụng: hộ có vật tư nhưng đều ngừng sử dụng cũng rơi vào đây.
+  const emptyStoreText = status === "Active" ? "Chưa có vật tư đang sử dụng." : "Chưa có vật tư nào.";
   const canCreate = emptyLabel === undefined && user !== undefined && canAccess(user, ACCESS.owner);
 
   const options: ComboboxOption[] = items.map((supply) => ({
@@ -52,7 +54,7 @@ export function SupplySelect({ id, value, onChange, status, invalid = false, emp
       selectedLabel={selected.data ? `${selected.data.name} (${selected.data.code})` : undefined}
       placeholder={emptyLabel ?? "Chọn vật tư"}
       searchPlaceholder="Gõ mã hoặc tên vật tư"
-      emptyText={storeIsEmpty ? "Chưa có vật tư nào." : "Không có vật tư phù hợp."}
+      emptyText={storeIsEmpty ? emptyStoreText : "Không có vật tư phù hợp."}
       onSearchChange={setSearch}
       loading={supplies.isPending}
       createAction={

@@ -81,6 +81,14 @@ export function SaleForm({
   const revenue = previewRevenue(quantityText, unitPriceText);
   const unitLabel = yieldUnit ? unitLabels[yieldUnit] : "đơn vị";
 
+  // Số tiền khách trả gợi ý bằng thành tiền và đi theo số lượng, đơn giá cho tới khi người dùng tự sửa ô;
+  // setValue không đánh dấu ô đã sửa nên số gợi ý vẫn cập nhật tiếp.
+  useEffect(() => {
+    if (mode === "create" && payNow && !form.getFieldState("initialPaymentAmount").isDirty) {
+      form.setValue("initialPaymentAmount", revenue === null ? "" : String(revenue).replace(".", ","));
+    }
+  }, [mode, payNow, revenue, form]);
+
   // Ô chọn mùa vụ gọi lại hàm này trong effect khi nhận `?seasonId=`, nên giữ nguyên tham chiếu giữa các lần render.
   const selectSeason = useCallback(
     (id: string, option?: { yieldUnit: Unit }) => {
@@ -298,10 +306,6 @@ export function SaleForm({
                   checked={field.value}
                   onChange={(event) => {
                     field.onChange(event.target.checked);
-                    // Gợi ý sẵn bằng thành tiền; người dùng sửa được thành số nhỏ hơn.
-                    if (event.target.checked && form.getValues("initialPaymentAmount") === "" && revenue !== null) {
-                      form.setValue("initialPaymentAmount", String(revenue).replace(".", ","));
-                    }
                     if (!event.target.checked) {
                       form.clearErrors("initialPaymentAmount");
                     }

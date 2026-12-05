@@ -29,8 +29,13 @@ export function SaleCreatePage() {
     } catch (error) {
       // INSUFFICIENT_PRODUCE_STOCK, CATALOG_INACTIVE, SEASON_INVALID_STATE và lỗi mạng hiện nguyên văn trên form,
       // giữ dữ liệu đã nhập để bấm lưu lại.
-      // Backend báo lỗi số tiền khách trả ngay ở trường lồng `initialPayment.amount` (BR-SAL-08).
-      const [initialPaymentMessage] = error instanceof ApiError ? (error.fieldErrors["initialPayment.amount"] ?? []) : [];
+      // Backend báo lỗi số tiền khách trả ngay ở trường lồng `initialPayment.amount` (BR-SAL-08), hoặc
+      // PAYMENT_EXCEEDS_OUTSTANDING khi thành tiền phía máy chủ lệch do làm tròn: cả hai gắn vào ô "Số tiền khách trả".
+      const initialPaymentMessage =
+        error instanceof ApiError
+          ? (error.fieldErrors["initialPayment.amount"]?.[0] ??
+            (error.code === "PAYMENT_EXCEEDS_OUTSTANDING" ? error.message : undefined))
+          : undefined;
       if (initialPaymentMessage) {
         setError("initialPaymentAmount", { type: "server", message: initialPaymentMessage });
       }
