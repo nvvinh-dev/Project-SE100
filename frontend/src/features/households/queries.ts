@@ -8,6 +8,7 @@ import {
   getHouseholdSettings,
   getMember,
   getMembers,
+  getMemberSeasonAssignments,
   lockMember,
   resetMemberPassword,
   unlockMember,
@@ -34,6 +35,7 @@ export const memberKeys = {
   all: ["members"] as const,
   list: (query: MemberQuery) => [...memberKeys.all, "list", query] as const,
   detail: (id: string) => [...memberKeys.all, "detail", id] as const,
+  seasonAssignments: (id: string) => [...memberKeys.all, "seasonAssignments", id] as const,
 };
 
 export function useHousehold() {
@@ -76,6 +78,10 @@ export function useMembers(query: MemberQuery) {
 
 export function useMember(id: string) {
   return useQuery({ queryKey: memberKeys.detail(id), queryFn: () => getMember(id) });
+}
+
+export function useMemberSeasonAssignments(id: string) {
+  return useQuery({ queryKey: memberKeys.seasonAssignments(id), queryFn: () => getMemberSeasonAssignments(id) });
 }
 
 // Người trong hộ còn hiện ở trang phân công của mùa vụ: đổi người thì làm mới cả phần đó.

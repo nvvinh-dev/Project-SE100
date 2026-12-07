@@ -20,6 +20,7 @@ import {
 import { MemberInfoForm } from "@/features/households/components/MemberInfoForm";
 import { MemberPermissionsSection } from "@/features/households/components/MemberPermissionsSection";
 import { MemberRoleSection } from "@/features/households/components/MemberRoleSection";
+import { MemberSeasonsSection } from "@/features/households/components/MemberSeasonsSection";
 import { ResetPasswordDialog } from "@/features/households/components/ResetPasswordDialog";
 import { useLockMember, useMember, useResetMemberPassword, useUnlockMember } from "@/features/households/queries";
 import type { MemberResponse } from "@/features/households/types";
@@ -30,7 +31,7 @@ type Dialog = "lock" | "unlock" | "reset-password" | null;
 
 /**
  * `/members/:id`: chi tiết một người trong hộ, chỉ Chủ hộ (mẫu trang chi tiết). Sửa thông tin, đổi vai trò, quyền bổ sung
- * ngay trên trang; đặt lại mật khẩu, khóa, mở khóa trong menu ⋯.
+ * ngay trên trang; đặt lại mật khẩu, khóa, mở khóa trong menu ⋯; xem mùa vụ được phân công (FR-HH-11).
  */
 export function MemberDetailPage() {
   const { id = "" } = useParams();
@@ -143,6 +144,8 @@ function MemberDetail({ member, onReload }: { member: MemberResponse; onReload: 
             <h2 className="font-semibold">Quyền bổ sung</h2>
             <MemberPermissionsSection member={member} onReload={onReload} />
           </section>
+
+          <MemberSeasonsSection memberId={member.id} />
         </>
       )}
 

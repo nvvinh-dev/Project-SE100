@@ -8,6 +8,7 @@ import type {
   MemberListItem,
   MemberQuery,
   MemberResponse,
+  MemberSeasonAssignmentItem,
   ResetMemberPasswordRequest,
   UpdateHouseholdRequest,
   UpdateMemberRequest,
@@ -84,5 +85,13 @@ export async function unlockMember(id: string): Promise<MemberResponse> {
 
 export async function resetMemberPassword(id: string, request: ResetMemberPasswordRequest): Promise<MemberResponse> {
   const response = await apiClient.post<ResponseEnvelope<MemberResponse>>(`/members/${id}/reset-password`, request);
+  return response.data.data;
+}
+
+// Mùa vụ đang được phân công của một thành viên, chỉ Chủ hộ (FR-HH-11).
+export async function getMemberSeasonAssignments(userId: string): Promise<MemberSeasonAssignmentItem[]> {
+  const response = await apiClient.get<ResponseEnvelope<MemberSeasonAssignmentItem[]>>("/season-assignments", {
+    params: { userId },
+  });
   return response.data.data;
 }
