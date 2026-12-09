@@ -1,5 +1,7 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text.Json;
 using HouseholdFarm.Api.Data;
 using HouseholdFarm.Api.Data.Seed;
 using HouseholdFarm.Api.Domain.Entities;
@@ -17,8 +19,7 @@ namespace HouseholdFarm.Api.Tests.Data;
 /// <summary>Dữ liệu mẫu chạy bằng <c>--seed</c>, trên database riêng chưa có hộ nào.</summary>
 public class DevDataSeederTests(PostgresFixture postgres)
 {
-    [Fact(DisplayName = "Dữ liệu mẫu: tạo Quản trị hệ thống, hộ A và B đủ bốn tài khoản, thửa đất; tài khoản đăng nhập được bằng mật khẩu mẫu")]
-    public async Task Seed_EmptyDatabase_CreatesAdminHouseholdsAndPlots()
+    [Fact(DisplayName = "Dữ liệu mẫu: tạo Quản trị hệ thống, hộ A và B đủ bốn tài khoản, thửa đất; tài khoản đăng nhập được bằng mật khẩu mẫu")]    public async Task Seed_EmptyDatabase_CreatesAdminHouseholdsAndPlots()
     {
         var ct = TestContext.Current.CancellationToken;
         await using var factory = await EmptyDatabaseFactory.CreateAsync(postgres, ct);
@@ -64,14 +65,13 @@ public class DevDataSeederTests(PostgresFixture postgres)
         var ct = TestContext.Current.CancellationToken;
         await using var factory = await EmptyDatabaseFactory.CreateAsync(postgres, ct);
         Assert.True(await SeedAsync(factory, ct));
+        var before = await CountRowsAsync(factory, ct);
 
         Assert.False(await SeedAsync(factory, ct));
 
-        await using var scope = factory.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        Assert.Equal(2, await db.Households.CountAsync(ct));
-        Assert.Equal(9, await db.Users.CountAsync(ct));
-        Assert.Equal(4, await db.Plots.IgnoreQueryFilters().CountAsync(ct));
+        Assert.Equal(before, await CountRowsAsync(factory, ct));
+        Assert.Equal(2, before.Households);
+        Assert.Equal(9, before.Users);
     }
 
     [Fact(DisplayName = "Dữ liệu mẫu: tài khoản mẫu đăng nhập được qua API, số điện thoại nhập có khoảng trắng, dấu chấm (BR-USR-01)")]
@@ -125,7 +125,112 @@ public class DevDataSeederTests(PostgresFixture postgres)
         Assert.Equal(HttpStatusCode.OK, owner.StatusCode);
     }
 
+    [Fact(DisplayName = "Dữ liệu mẫu: hộ A đủ tình huống demo, các giá trị tính đọc qua API; hộ B không thấy dữ liệu của hộ A")]
+    public async Task Seed_EmptyDatabase_HouseholdAHasDemoScenarios()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var factory = await EmptyDatabaseFactory.CreateAsync(postgres, ct);
+        Assert.True(await SeedAsync(factory, ct));
+        var ownerA = await LoginAsync(factory, "0900000010", ct);
+
+        // Mùa vụ đủ 4 trạng thái; ít nhất 2 mùa đã chốt cùng cây trên cùng thửa để so sánh mùa trước.
+        var seasons = await GetItemsAsync(ownerA, "/api/seasons?pageSize=100", ct);
+        Assert.Equal(
+            ["Cancelled", "Closed", "InProgress", "Planned"],
+            seasons.Select(s => s.GetProperty("status").GetString()).Distinct().Order());
+        var closed = seasons.Where(s => s.GetProperty("status").GetString() == "Closed").ToList();
+        Assert.Contains(
+            closed.GroupBy(s => (s.GetProperty("plotId").GetGuid(), s.GetProperty("cropId").GetGuid())),
+            g => g.Count() >= 2);
+
+        // Công việc đủ trạng thái, có việc trễ hạn, nhóm việc lặp, việc xong chưa ghi vật tư.
+        var tasks = await GetItemsAsync(ownerA, "/api/farm-tasks?pageSize=100", ct);
+        Assert.Equal(
+            ["Cancelled", "Done", "Pending", "WaitingForSupply"],
+            tasks.Select(t => t.GetProperty("status").GetString()).Distinct().Order());
+        Assert.Contains(tasks, t => t.GetProperty("isOverdue").GetBoolean());
+        Assert.Contains(tasks, t => t.GetProperty("hasUnrecordedSupplyUsage").GetBoolean());
+        Assert.Contains(
+            tasks.Where(t => t.GetProperty("recurrenceGroupId").ValueKind != JsonValueKind.Null)
+                .GroupBy(t => t.GetProperty("recurrenceGroupId").GetGuid()),
+            g => g.Count() >= 2);
+
+        // Kho: vật tư dưới ngưỡng; giao dịch nhập, xuất, điều chỉnh.
+        var supplies = await GetItemsAsync(ownerA, "/api/supplies?pageSize=100", ct);
+        Assert.Contains(
+            supplies,
+            s => s.GetProperty("stockQuantity").GetDecimal() < s.GetProperty("minStockLevel").GetDecimal());
+        Assert.All(supplies, s => Assert.True(s.GetProperty("stockQuantity").GetDecimal() >= 0));
+        var transactions = await GetItemsAsync(ownerA, "/api/stock-transactions?pageSize=100", ct);
+        Assert.Equal(
+            ["Adjustment", "In", "Out"],
+            transactions.Select(t => t.GetProperty("type").GetString()).Distinct().Order());
+
+        // Thu hoạch đủ ba loại chất lượng, có điều chỉnh tồn nông sản.
+        var harvests = await GetItemsAsync(ownerA, "/api/harvest-records?pageSize=100", ct);
+        Assert.Equal(
+            ["Grade1", "Grade2", "Grade3"],
+            harvests.Select(h => h.GetProperty("qualityGrade").GetString()).Distinct().Order());
+        Assert.NotEmpty(await GetItemsAsync(ownerA, "/api/produce-stock-adjustments?pageSize=100", ct));
+
+        // Bán hàng đủ ba trạng thái thanh toán; chi phí nhiều nhóm, có chi phí chung và khoản đã hủy.
+        var sales = await GetItemsAsync(ownerA, "/api/sales?pageSize=100", ct);
+        Assert.Equal(
+            ["Paid", "PartiallyPaid", "Unpaid"],
+            sales.Select(s => s.GetProperty("paymentStatus").GetString()).Distinct().Order());
+        var expenses = await GetItemsAsync(ownerA, "/api/expenses?pageSize=100", ct);
+        Assert.True(expenses.Select(e => e.GetProperty("category").GetString()).Distinct().Count() >= 3);
+        Assert.Contains(expenses, e => e.GetProperty("seasonId").ValueKind == JsonValueKind.Null);
+
+        // Tạo qua service thật nên thao tác nhạy cảm có nhật ký.
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var actions = await db.AuditLogs.IgnoreQueryFilters().Select(a => a.Action).Distinct().ToListAsync(ct);
+            Assert.Contains("Season.Close", actions);
+            Assert.Contains("StockTransaction.StockOut", actions);
+            Assert.Contains("Payment.Create", actions);
+            Assert.Contains("Expense.Void", actions);
+        }
+
+        var ownerB = await LoginAsync(factory, "0900000020", ct);
+        Assert.Empty(await GetItemsAsync(ownerB, "/api/seasons?pageSize=100", ct));
+        Assert.Single(await GetItemsAsync(ownerB, "/api/plots?pageSize=100", ct));
+    }
+
     private const string LoginPath = "/api/auth/login";
+
+    private static async Task<HttpClient> LoginAsync(EmptyDatabaseFactory factory, string phone, CancellationToken ct)
+    {
+        var client = factory.CreateClient();
+        var login = await client.PostAsJsonAsync(LoginPath, new { phone, password = DevDataSeeder.Password }, ct);
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        var token = (await login.ReadJsonAsync(ct)).GetProperty("data").GetProperty("accessToken").GetString();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return client;
+    }
+
+    private static async Task<List<JsonElement>> GetItemsAsync(HttpClient client, string path, CancellationToken ct)
+    {
+        var response = await client.GetAsync(path, ct);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return (await response.ReadJsonAsync(ct)).GetProperty("data").EnumerateArray().ToList();
+    }
+
+    private static async Task<RowCounts> CountRowsAsync(EmptyDatabaseFactory factory, CancellationToken ct)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        return new RowCounts(
+            await db.Households.CountAsync(ct),
+            await db.Users.CountAsync(ct),
+            await db.Plots.IgnoreQueryFilters().CountAsync(ct),
+            await db.Seasons.IgnoreQueryFilters().CountAsync(ct),
+            await db.StockTransactions.IgnoreQueryFilters().CountAsync(ct),
+            await db.Sales.IgnoreQueryFilters().CountAsync(ct));
+    }
+
+    private sealed record RowCounts(int Households, int Users, int Plots, int Seasons, int StockTransactions, int Sales);
 
     private static async Task<bool> SeedAsync(EmptyDatabaseFactory factory, CancellationToken ct)
     {
