@@ -9,6 +9,7 @@ import { PlotForm, type PlotFormSubmit } from "@/features/plots/components/PlotF
 import { usePlot, useSaoAreaM2, useUpdatePlot } from "@/features/plots/queries";
 import { plotToFormValues, setPlotFieldErrors, toUpdatePlotRequest } from "@/features/plots/schemas";
 import { ApiError } from "@/lib/api-error";
+import { formatPlotName } from "@/lib/format";
 
 /** `/plots/:id/edit`: sửa thửa đất, kể cả đổi tình trạng sử dụng (Chủ hộ). */
 export function PlotEditPage() {
@@ -39,7 +40,7 @@ export function PlotEditPage() {
     setConflict(null);
     try {
       const saved = await updatePlot.mutateAsync(toUpdatePlotRequest(values, saoAreaM2, plot.data.version ?? 0));
-      showSuccess(`Đã lưu thửa đất ${saved.code}.`);
+      showSuccess(`Đã lưu thửa đất ${formatPlotName(saved.code, saved.locationDescription)}.`);
       void navigate(backTo, { replace: true });
     } catch (error) {
       if (error instanceof ApiError && error.code === "CONCURRENCY_CONFLICT") {
@@ -61,7 +62,7 @@ export function PlotEditPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title={`Sửa thửa đất ${plot.data.code}`} backTo={backTo} />
+      <PageHeader title={`Sửa thửa đất ${formatPlotName(plot.data.code, plot.data.locationDescription)}`} backTo={backTo} />
       <PlotForm
         // Dựng lại form khi đổi sang thửa khác (cùng route, khác :id) hoặc sau khi tải lại bản mới.
         key={`${id}:${formKey}`}

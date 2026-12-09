@@ -3,6 +3,7 @@ import { Loader2Icon } from "lucide-react";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { ErrorAlert } from "@/components/common/ErrorAlert";
+import { PasswordInput } from "@/components/common/PasswordInput";
 import { showSuccess } from "@/components/common/toast";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,7 +15,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
 import { type ResetPasswordFormValues, resetPasswordFormSchema } from "@/features/households/schemas";
 import { setFieldErrors } from "@/lib/form-errors";
 
@@ -100,10 +100,9 @@ function ResetPasswordForm({ pending, onCancel, onSubmit }: ResetPasswordFormPro
         render={({ field, fieldState }) => (
           <Field data-invalid={fieldState.invalid}>
             <FieldLabel htmlFor="reset-new-password">Mật khẩu mới</FieldLabel>
-            <Input
+            <PasswordInput
               {...field}
               id="reset-new-password"
-              type="password"
               autoComplete="new-password"
               aria-invalid={fieldState.invalid}
             />

@@ -301,12 +301,18 @@ function RequiredMark() {
 }
 
 /**
- * Diện tích đổi sang đơn vị còn lại để người dùng soát lại (FR-HH-10): nhập sào thì hiện số m² sẽ lưu, nhập m² thì hiện số sào.
- * Hộ không có hệ số sào hoặc ô chưa phải số thì không hiện.
+ * Dòng quy đổi dưới ô diện tích để người dùng soát lại: luôn có số ha (người dùng quen nghĩ theo ha hơn m²);
+ * hộ có hệ số sào (FR-HH-10) thì thêm đơn vị còn lại: nhập sào hiện số m² sẽ lưu, nhập m² hiện số sào.
+ * Ô chưa phải số thì không hiện.
  */
 function areaConversionHint(areaM2: number | null, unit: AreaInputUnit, saoAreaM2: number | null): string | null {
-  if (saoAreaM2 === null || areaM2 === null || areaM2 <= 0) {
+  if (areaM2 === null || areaM2 <= 0) {
     return null;
   }
-  return unit === "sao" ? `= ${formatArea(areaM2)}` : `= ${formatArea(areaM2, { saoAreaM2 })}`;
+  const hectare = `≈ ${formatArea(areaM2, "ha")}`;
+  if (saoAreaM2 === null) {
+    return hectare;
+  }
+  const other = unit === "sao" ? formatArea(areaM2) : formatArea(areaM2, { saoAreaM2 });
+  return `= ${other} · ${hectare}`;
 }

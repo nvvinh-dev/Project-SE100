@@ -4,6 +4,7 @@ import { type ReactNode, useState } from "react";
 import { Controller, type ControllerFieldState, type ControllerRenderProps, useForm } from "react-hook-form";
 import { Link, useNavigate } from "react-router";
 import { ErrorAlert } from "@/components/common/ErrorAlert";
+import { PasswordInput } from "@/components/common/PasswordInput";
 import { showSuccess } from "@/components/common/toast";
 import { Button } from "@/components/ui/button";
 import {
@@ -134,10 +135,9 @@ export function RegisterPage() {
               "Mật khẩu",
               true,
               (field, fieldState, id) => (
-                <Input
+                <PasswordInput
                   {...field}
                   id={id}
-                  type="password"
                   autoComplete="new-password"
                   required
                   aria-invalid={fieldState.invalid}

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { Link, useLocation } from "react-router";
 import { ErrorAlert } from "@/components/common/ErrorAlert";
+import { PasswordInput } from "@/components/common/PasswordInput";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -80,10 +81,9 @@ export function LoginPage() {
                   Mật khẩu
                   <span aria-hidden className="text-destructive">*</span>
                 </FieldLabel>
-                <Input
+                <PasswordInput
                   {...field}
                   id="login-password"
-                  type="password"
                   autoComplete="current-password"
                   required
                   aria-invalid={fieldState.invalid}
@@ -101,6 +101,11 @@ export function LoginPage() {
           Đăng nhập
         </Button>
       </form>
+
+      {/* Không có quên mật khẩu tự phục vụ vì hệ thống không gửi email, tin nhắn (FR-HH-09, FR-ADM-03). */}
+      <p className="text-center text-sm text-muted-foreground">
+        Quên mật khẩu? Nhờ Chủ hộ đặt lại mật khẩu. Chủ hộ liên hệ Quản trị hệ thống.
+      </p>
 
       <p className="text-center text-sm text-muted-foreground">
         Chưa có tài khoản?{" "}
