@@ -25,6 +25,8 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/c
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
+import { type TaskEntryDraftApplyResult, TaskEntryDraftCard } from "@/features/ai/components/TaskEntryDraftCard";
+import type { TaskEntryDraftResponse } from "@/features/ai/types";
 import { useFarmTask, useRecordFarmTaskResult } from "@/features/farm-tasks/queries";
 import {
   applyRecordResultServerErrors,
@@ -35,7 +37,7 @@ import {
   type RecordResultFormValues,
   toRecordFarmTaskResultRequest,
 } from "@/features/farm-tasks/result-schemas";
-import { formatDurationMinutes, formatFarmTaskTitle } from "@/features/farm-tasks/task-format";
+import { formatDurationMinutes, formatFarmTaskTitle, minutesToHoursInput } from "@/features/farm-tasks/task-format";
 import type { FarmTaskDetail, FarmTaskResponse } from "@/features/farm-tasks/types";
 import { SupplySelect } from "@/features/supplies/components/SupplySelect";
 import { useSupply } from "@/features/supplies/queries";
@@ -263,6 +265,56 @@ function FarmTaskResultForm({ task, isWorker }: FarmTaskResultFormProps) {
     }
   }
 
+  // FR-AI-03: chỉ điền nháp vào form, người dùng xem, sửa rồi mới lưu; ô bản nháp để trống thì giữ giá trị đang có.
+  function applyAIDraft(draft: TaskEntryDraftResponse): TaskEntryDraftApplyResult {
+    const options = { shouldDirty: true, shouldValidate: true } as const;
+    if (draft.performedDate) {
+      form.setValue("performedDate", draft.performedDate, options);
+    }
+    if (draft.actualDurationMinutes !== null) {
+      form.setValue("actualDurationMinutes", minutesToHoursInput(draft.actualDurationMinutes), options);
+    }
+    if (draft.abnormalNote) {
+      form.setValue("abnormalNote", draft.abnormalNote, options);
+    }
+    if (draft.fieldNote) {
+      form.setValue("fieldNote", draft.fieldNote, options);
+    }
+    // Trạng thái chưa hoàn thành thì form ẩn khối vật tư.
+    if (isWaitingForSupply) {
+      return { suppliesSkipped: draft.supplies.length > 0 };
+    }
+
+    // Điền lại thì bỏ các dòng chưa chọn vật tư của lần trước, để không chồng thêm dòng trống.
+    const blankRows = form.getValues("supplies").flatMap((row, index) => (row.supplyId === "" ? [index] : []));
+    if (blankRows.length > 0) {
+      remove(blankRows);
+    }
+
+    for (const supply of draft.supplies) {
+      const quantity = supply.actualQuantity !== null ? String(supply.actualQuantity).replace(".", ",") : "";
+      const index = supply.supplyId
+        ? form.getValues("supplies").findIndex((row) => row.supplyId === supply.supplyId)
+        : -1;
+      if (index >= 0) {
+        if (quantity) {
+          form.setValue(`supplies.${index}.actualQuantity`, quantity, options);
+        }
+      } else {
+        // Vật tư không khớp thì thêm dòng trống để người dùng tự chọn.
+        append({
+          supplyId: supply.supplyId ?? "",
+          actualQuantity: quantity,
+          plannedQuantity: null,
+          initialActualQuantity: null,
+          initialStockTransactionId: null,
+        });
+      }
+    }
+
+    return { suppliesSkipped: false };
+  }
+
   const pageTitle = isAlreadyDone ? "Bổ sung kết quả" : "Ghi kết quả công việc";
 
   return (
@@ -272,6 +324,8 @@ function FarmTaskResultForm({ task, isWorker }: FarmTaskResultFormProps) {
         description={`${formatFarmTaskTitle(task)} · ${formatSeasonName(task)}`}
         backTo={`/tasks/${task.id}`}
       />
+
+      {!isWorker && <TaskEntryDraftCard farmTaskId={task.id} onApply={applyAIDraft} />}
 
       <form noValidate onSubmit={form.handleSubmit(handleFormSubmit)} className="flex flex-col gap-6">
         <FieldGroup>
