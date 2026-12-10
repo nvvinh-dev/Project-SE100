@@ -61,7 +61,7 @@ export function StockTransactionList({ items, showSupply = true }: StockTransact
 
   function action(item: StockTransactionListItem) {
     if (item.voidedAt) {
-      return <StatusBadge kind="Voided" />;
+      return <StatusBadge kind="Voided" record="StockTransaction" />;
     }
     if (item.isFromFarmTask) {
       return <span className="text-sm whitespace-nowrap text-muted-foreground">Sửa qua công việc</span>;

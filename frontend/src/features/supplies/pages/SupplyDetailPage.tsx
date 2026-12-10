@@ -6,7 +6,7 @@ import { ErrorAlert } from "@/components/common/ErrorAlert";
 import { LoadingState } from "@/components/common/LoadingState";
 import { MoneyText } from "@/components/common/MoneyText";
 import { PageHeader } from "@/components/common/PageHeader";
-import { PermissionGate } from "@/components/common/PermissionGate";
+import { PermissionGate, PermissionHint } from "@/components/common/PermissionGate";
 import { QuantityText } from "@/components/common/QuantityText";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { Button } from "@/components/ui/button";
@@ -20,7 +20,7 @@ import { StockLevelBadge } from "@/features/supplies/components/StockLevelBadge"
 import { SupplyStockHistory } from "@/features/supplies/components/SupplyStockHistory";
 import { useSupply } from "@/features/supplies/queries";
 import { ApiError } from "@/lib/api-error";
-import { ACCESS, canAccess } from "@/lib/auth/access";
+import { ACCESS, canAccess, missingPermissionFor } from "@/lib/auth/access";
 import { useCurrentUser } from "@/lib/auth/use-current-user";
 import { supplyGroupLabels } from "@/lib/enum-labels";
 
@@ -31,6 +31,7 @@ export function SupplyDetailPage() {
   const { data: user } = useCurrentUser();
   const canEdit = user !== undefined && canAccess(user, ACCESS.owner);
   const canSeePrices = user !== undefined && canAccess(user, ACCESS.stockManager);
+  const missingStock = user !== undefined ? missingPermissionFor(user, ACCESS.stockManager) : null;
 
   if (supply.isPending) {
     return <LoadingState variant="detail" />;
@@ -54,8 +55,8 @@ export function SupplyDetailPage() {
         description={data.code}
         backTo="/supplies"
         action={
-          // Thao tác phụ nằm trong menu ⋯; thao tác không được phép thì ẩn hẳn.
-          <PermissionGate allowed={canEdit || canSeePrices}>
+          // Thao tác phụ nằm trong menu ⋯; thiếu quyền bổ sung thì hiện mờ kèm lý do, bị chặn vì vai trò thì ẩn.
+          <PermissionGate allowed={canEdit || canSeePrices || missingStock !== null}>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" size="icon" aria-label="Thao tác khác">
@@ -79,6 +80,19 @@ export function SupplyDetailPage() {
                     </DropdownMenuItem>
                   </>
                 )}
+                {missingStock && (
+                  <>
+                    <DropdownMenuItem disabled className="min-h-11">
+                      <PackageMinusIcon />
+                      Xuất kho
+                    </DropdownMenuItem>
+                    <DropdownMenuItem disabled className="min-h-11">
+                      <ArrowUpDownIcon />
+                      Điều chỉnh tồn
+                    </DropdownMenuItem>
+                    <PermissionHint permission={missingStock} className="px-2 pb-1" />
+                  </>
+                )}
                 {canEdit && (
                   <DropdownMenuItem asChild className="min-h-11">
                     <Link to={`/supplies/${data.id}/edit`}>
@@ -95,13 +109,15 @@ export function SupplyDetailPage() {
 
       {/* Nhập kho là thao tác hay dùng nhất ở trang này nên làm nút chính ở đầu trang (tối đa một nút chính);
           vật tư ngừng sử dụng không nhập được (BR-GEN-13). */}
-      {canSeePrices && data.status === "Active" && (
-        <Button asChild className="min-h-11 sm:self-start">
-          <Link to={`/stock/in?supplyId=${data.id}`}>
-            <PackagePlusIcon data-icon="inline-start" />
-            Nhập kho
-          </Link>
-        </Button>
+      {data.status === "Active" && (
+        <PermissionGate allowed={canSeePrices} missingPermission={missingStock} className="sm:self-start">
+          <Button asChild className="min-h-11 sm:self-start">
+            <Link to={`/stock/in?supplyId=${data.id}`}>
+              <PackagePlusIcon data-icon="inline-start" />
+              Nhập kho
+            </Link>
+          </Button>
+        </PermissionGate>
       )}
 
       <section className="flex flex-col gap-4 rounded-lg border p-4">

@@ -2,18 +2,21 @@ import { toast } from "sonner";
 import type { ResponseWarning } from "@/lib/api-client";
 import { getErrorMessage } from "@/lib/api-error";
 
-// Thành công, cảnh báo tự tắt; lỗi để người dùng tự tắt để kịp đọc hết câu.
+// Chỉ thông báo thành công tự tắt. Cảnh báo, lỗi để người dùng tự tắt: cảnh báo thường báo điều ảnh hưởng tới số liệu
+// (tồn âm, vượt mục tiêu...) nên phải kịp đọc hết câu.
 const SUCCESS_DURATION_MS = 3_000;
-const WARNING_DURATION_MS = 6_000;
 
 /** Thông báo ngắn nền xanh, ví dụ "Đã lưu thửa đất.". */
 export function showSuccess(message: string) {
   toast.success(message, { duration: SUCCESS_DURATION_MS });
 }
 
-/** Thông báo ngắn nền vàng cam. */
+/** Thông báo ngắn nền vàng cam; người dùng tự tắt. */
 export function showWarning(message: string) {
-  toast.warning(message, { duration: WARNING_DURATION_MS });
+  toast.warning(message, {
+    duration: Number.POSITIVE_INFINITY,
+    closeButton: true,
+  });
 }
 
 /** Hiện từng `warnings` của phản hồi thành công, mỗi cảnh báo một thông báo. */

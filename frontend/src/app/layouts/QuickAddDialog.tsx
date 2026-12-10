@@ -1,13 +1,14 @@
 import { ChevronRightIcon } from "lucide-react";
 import { Link, useMatch } from "react-router";
-import type { NavItem } from "@/app/navigation";
+import type { UserNavItem } from "@/app/navigation";
+import { PermissionHint } from "@/components/common/PermissionGate";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 interface QuickAddDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Các nút người dùng được thấy, đã lọc theo quyền. */
-  items: readonly NavItem[];
+  /** Các nút người dùng được thấy, đã lọc theo quyền; nút chỉ thiếu quyền bổ sung thì hiện mờ kèm lý do. */
+  items: readonly UserNavItem[];
 }
 
 // Các nút ghi dữ liệu thuộc một mùa vụ: mở bảng từ trang mùa vụ thì chọn sẵn mùa vụ đó, khỏi chọn lại.
@@ -37,6 +38,15 @@ export function QuickAddDialog({ open, onOpenChange, items }: QuickAddDialogProp
           <ul className="flex flex-col gap-2">
             {items.map((item) => (
               <li key={item.to}>
+                {item.missingPermission ? (
+                  <div aria-disabled className="flex min-h-14 items-center gap-3 rounded-lg border px-4 py-2">
+                    <item.icon className="size-5 text-muted-foreground opacity-50" aria-hidden />
+                    <span className="flex flex-1 flex-col">
+                      <span className="font-medium opacity-50">{item.label}</span>
+                      <PermissionHint permission={item.missingPermission} />
+                    </span>
+                  </div>
+                ) : (
                 <Link
                   to={withSeason(item.to, seasonId)}
                   onClick={() => onOpenChange(false)}
@@ -46,6 +56,7 @@ export function QuickAddDialog({ open, onOpenChange, items }: QuickAddDialogProp
                   <span className="flex-1">{item.label}</span>
                   <ChevronRightIcon className="size-4 text-muted-foreground" aria-hidden />
                 </Link>
+                )}
               </li>
             ))}
           </ul>

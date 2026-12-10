@@ -6,6 +6,7 @@ import { DateText } from "@/components/common/DateText";
 import { ErrorAlert } from "@/components/common/ErrorAlert";
 import { LoadingState } from "@/components/common/LoadingState";
 import { PageHeader } from "@/components/common/PageHeader";
+import { PermissionGate } from "@/components/common/PermissionGate";
 import { QuantityText } from "@/components/common/QuantityText";
 import { ReasonDialog } from "@/components/common/ReasonDialog";
 import { StatusBadge } from "@/components/common/StatusBadge";
@@ -20,7 +21,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useHarvest, useVoidHarvest } from "@/features/harvests/queries";
 import { ApiError } from "@/lib/api-error";
-import { ACCESS, canAccess } from "@/lib/auth/access";
+import { ACCESS, canAccess, missingPermissionFor } from "@/lib/auth/access";
 import { useCurrentUser } from "@/lib/auth/use-current-user";
 import { qualityGradeLabels, salesChannelLabels } from "@/lib/enum-labels";
 import { formatDate, formatQuantity, formatSeasonName } from "@/lib/format";
@@ -48,7 +49,10 @@ export function HarvestDetailPage() {
 
   const data = harvest.data;
   const isVoided = Boolean(data.voidedAt);
-  const canSell = Boolean(user && canAccess(user, ACCESS.financeManager) && !isVoided && data.seasonStatus === "InProgress");
+  const sellable = !isVoided && data.seasonStatus === "InProgress";
+  const canSell = Boolean(user && canAccess(user, ACCESS.financeManager) && sellable);
+  // Thành viên hộ chỉ thiếu quyền Quản lý tài chính thì nút "Bán" hiện mờ kèm lý do thay vì ẩn.
+  const missingFinance = user && sellable ? missingPermissionFor(user, ACCESS.financeManager) : null;
 
   function openVoid() {
     setVoidError(null);
@@ -80,49 +84,49 @@ export function HarvestDetailPage() {
         }
         backTo="/harvests"
         action={
-          (canSell || data.canModify) && (
-            <div className="flex items-center gap-2">
-              {canSell && (
-                <Link
-                  to={`/sales/new?seasonId=${data.seasonId}&grade=${data.qualityGrade}`}
-                  className={buttonVariants({ className: "min-h-11 bg-green-700 hover:bg-green-800 text-white" })}
-                >
-                  <ShoppingBagIcon data-icon="inline-start" />
-                  Bán
-                </Link>
-              )}
-              {data.canModify && (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon" aria-label="Thao tác khác">
-                      <EllipsisVerticalIcon />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuItem asChild className="min-h-11">
-                      <Link to={`/harvests/${data.id}/correct`}>
-                        <PencilIcon />
-                        Điều chỉnh phiếu
-                      </Link>
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem variant="destructive" className="min-h-11" onSelect={openVoid}>
-                      <BanIcon />
-                      Hủy phiếu thu
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              )}
-            </div>
+          data.canModify && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" aria-label="Thao tác khác">
+                  <EllipsisVerticalIcon />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem asChild className="min-h-11">
+                  <Link to={`/harvests/${data.id}/correct`}>
+                    <PencilIcon />
+                    Điều chỉnh phiếu
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem variant="destructive" className="min-h-11" onSelect={openVoid}>
+                  <BanIcon />
+                  Hủy phiếu thu
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           )
         }
       />
+
+      {/* Nút chính dưới tiêu đề như trang vật tư: để trong thanh tiêu đề thì dòng giải thích quyền làm tiêu đề vỡ dòng ở 360px. */}
+      {(canSell || missingFinance) && (
+        <PermissionGate allowed={canSell} missingPermission={missingFinance} className="sm:self-start">
+          <Link
+            to={`/sales/new?seasonId=${data.seasonId}&grade=${data.qualityGrade}`}
+            className={buttonVariants({ className: "min-h-11 bg-green-700 text-white hover:bg-green-800 sm:self-start" })}
+          >
+            <ShoppingBagIcon data-icon="inline-start" />
+            Bán
+          </Link>
+        </PermissionGate>
+      )}
 
       <section className="flex flex-col gap-4 rounded-lg border p-4">
         {isVoided && (
           <div className="flex flex-col gap-1">
             <div>
-              <StatusBadge kind="Voided" />
+              <StatusBadge kind="Voided" record="HarvestRecord" />
             </div>
             {data.voidReason && <p className="text-sm text-muted-foreground">Lý do hủy: {data.voidReason}</p>}
           </div>

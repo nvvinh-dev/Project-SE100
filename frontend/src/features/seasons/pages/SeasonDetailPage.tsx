@@ -16,6 +16,7 @@ import { ErrorAlert } from "@/components/common/ErrorAlert";
 import { LoadingState } from "@/components/common/LoadingState";
 import { MoneyText } from "@/components/common/MoneyText";
 import { PageHeader } from "@/components/common/PageHeader";
+import { PermissionHint } from "@/components/common/PermissionGate";
 import { QuantityText } from "@/components/common/QuantityText";
 import { ReasonDialog } from "@/components/common/ReasonDialog";
 import { StatusBadge } from "@/components/common/StatusBadge";
@@ -208,6 +209,9 @@ export function SeasonDetailPage() {
     season.yieldDeviation,
   );
   const canHarvest = !season.isOutOfScope && season.status === "InProgress";
+  // Thành viên hộ được phân công mà chỉ thiếu quyền Chốt mùa vụ thì thấy mục "Chốt mùa vụ" mờ kèm lý do thay vì không thấy.
+  const missingClosePermission =
+    !season.canClose && canHarvest && user?.role === "Member" && !user.canCloseSeason ? "CloseSeason" : null;
 
   return (
     <div className="space-y-4 pb-12">
@@ -245,6 +249,13 @@ export function SeasonDetailPage() {
                   <DropdownMenuItem disabled={closing} onClick={() => void handleClose(false)}>
                     Chốt mùa vụ
                   </DropdownMenuItem>
+                </>
+              )}
+              {missingClosePermission && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem disabled>Chốt mùa vụ</DropdownMenuItem>
+                  <PermissionHint permission={missingClosePermission} className="px-2 pb-1" />
                 </>
               )}
               {season.canReopen && (

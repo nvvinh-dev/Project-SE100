@@ -104,7 +104,7 @@ export function ExpenseDetailPage() {
         {isVoided && (
           <div className="flex flex-col gap-1">
             <div>
-              <StatusBadge kind="Voided" />
+              <StatusBadge kind="Voided" record="Expense" />
             </div>
             {data.voidReason && <p className="text-sm text-muted-foreground">Lý do hủy: {data.voidReason}</p>}
           </div>
