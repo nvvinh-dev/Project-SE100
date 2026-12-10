@@ -79,15 +79,14 @@ export function ProduceStockAdjustPage() {
   const earlyExceedsStock =
     availableStock !== undefined && parsedQuantity !== null && parsedQuantity > availableStock;
 
-  const formatAvailable = (qty: number) =>
-    yieldUnit ? formatQuantity(qty, yieldUnit) : qty.toLocaleString("vi-VN", { maximumFractionDigits: 3 });
+  const availableText = currentStockRow ? formatQuantity(currentStockRow.quantity, currentStockRow.yieldUnit) : "";
 
   async function submit(values: ProduceStockAdjustmentFormOutput) {
     setSubmitError(null);
     if (availableStock !== undefined && (parseDecimalInput(values.quantity) ?? 0) > availableStock) {
       form.setError("quantity", {
         type: "manual",
-        message: `Lượng điều chỉnh vượt tồn hiện có (${formatAvailable(availableStock)}).`,
+        message: `Lượng điều chỉnh vượt tồn hiện có (${availableText}).`,
       });
       return;
     }
@@ -182,7 +181,7 @@ export function ProduceStockAdjustPage() {
                 fieldState.error ??
                 (earlyExceedsStock && availableStock !== undefined
                   ? {
-                      message: `Lượng điều chỉnh vượt tồn hiện có (${formatAvailable(availableStock)}).`,
+                      message: `Lượng điều chỉnh vượt tồn hiện có (${availableText}).`,
                     }
                   : undefined);
               return (

@@ -19,6 +19,7 @@ import {
 import { useProductionReport } from "@/features/reports/production/queries";
 import type { PreviousSeasonCompareBy } from "@/features/reports/production/types";
 import { ACCESS } from "@/lib/auth/access";
+import { seasonStatusLabels } from "@/lib/enum-labels";
 import { formatArea, parseDecimalInput } from "@/lib/format";
 
 function OverviewTile({ label, value, subtext }: { label: string; value: string | number; subtext?: string }) {
@@ -157,9 +158,9 @@ export function ProductionReportPage() {
       ) : (
         <div className="flex flex-col gap-4">
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <OverviewTile label="Đang canh tác" value={report.data.overview.inProgressCount} />
-            <OverviewTile label="Đã chốt" value={report.data.overview.closedCount} />
-            <OverviewTile label="Lên kế hoạch" value={report.data.overview.plannedCount} />
+            <OverviewTile label={seasonStatusLabels.InProgress} value={report.data.overview.inProgressCount} />
+            <OverviewTile label={seasonStatusLabels.Closed} value={report.data.overview.closedCount} />
+            <OverviewTile label={seasonStatusLabels.Planned} value={report.data.overview.plannedCount} />
             <OverviewTile
               label="Tổng diện tích gieo trồng"
               value={formatArea(report.data.overview.totalCultivatedAreaM2)}

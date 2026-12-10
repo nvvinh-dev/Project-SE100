@@ -346,7 +346,7 @@ public class SeasonListTests(ApiFactory factory) : IClassFixture<ApiFactory>
                     QualityGrade = QualityGrade.Grade1,
                     Quantity = 999m,
                     RequestId = Guid.CreateVersion7(),
-                    VoidedAt = DateTime.UtcNow,
+                    VoidedAt = TimeProvider.System.GetUtcNow().UtcDateTime,
                     VoidReason = "Ghi nhầm",
                 });
 

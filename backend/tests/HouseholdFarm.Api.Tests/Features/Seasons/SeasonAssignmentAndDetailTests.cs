@@ -157,7 +157,7 @@ public class SeasonAssignmentAndDetailTests(ApiFactory factory) : IClassFixture<
             SeasonId = season.Id,
             AssigneeId = household.Member.Id,
             Type = FarmTaskType.Watering,
-            ScheduledDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1)),
+            ScheduledDate = DateOnly.FromDateTime(TimeProvider.System.GetUtcNow().UtcDateTime.AddDays(1)),
             Status = FarmTaskStatus.Pending,
         };
         db.FarmTasks.Add(task);

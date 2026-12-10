@@ -498,7 +498,7 @@ public class SeasonTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
         await using var db = factory.Postgres.CreateDbContext(TestCurrentUser.For(household.Owner));
         var user = TestCurrentUser.For(household.Owner);
-        var clock = TestClock.At(DateTimeOffset.UtcNow);
+        var clock = TestClock.At(TimeProvider.System.GetUtcNow());
         var audit = new DummyAuditLogger();
         var produceStock = new ProduceStockService(db, user);
         var finance = new SeasonFinanceService(db, user);

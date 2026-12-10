@@ -95,7 +95,8 @@ public sealed class SeasonAssignmentService(
         }
 
         var user = await db.Users
-            .FirstOrDefaultAsync(u => u.Id == request.UserId && u.HouseholdId == currentUser.HouseholdId, ct)
+            .InCurrentHousehold(currentUser)
+            .FirstOrDefaultAsync(u => u.Id == request.UserId, ct)
             ?? throw AppException.NotFound("thành viên");
 
         // BR-USR-10: Chủ hộ không cần phân công vì thấy toàn bộ dữ liệu hộ

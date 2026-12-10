@@ -14,6 +14,7 @@ import { StatusBadge } from "@/components/common/StatusBadge";
 import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { useCrops } from "@/features/crops/queries";
 import { usePlots } from "@/features/plots/queries";
 import { useSeasons } from "@/features/seasons/queries";
 import type { SeasonQuery } from "@/features/seasons/types";
@@ -35,16 +36,10 @@ export function SeasonListPage() {
   // Danh sách thửa đất để hiển thị ô lọc
   const plots = usePlots({ page: 1, pageSize: PAGE_SIZE_OPTIONS });
 
-  // Trích xuất danh sách cây trồng từ dữ liệu mùa vụ để lọc khi chưa có API danh mục cây trồng
-  // TODO(CROP): Thay bằng useCrops() khi module Crops hoàn thiện API danh mục cây trồng để không phụ thuộc vào 100 mùa vụ đầu tiên.
-  const allSeasonsForCrops = useSeasons({ page: 1, pageSize: PAGE_SIZE_OPTIONS });
-  const cropMap = new Map<string, string>();
-  for (const item of allSeasonsForCrops.data?.items ?? []) {
-    if (!cropMap.has(item.cropId)) {
-      cropMap.set(item.cropId, item.cropName);
-    }
-  }
-  const cropOptions = Array.from(cropMap.entries()).map(([id, name]) => ({ id, name }));
+  // Lấy cả cây ngừng sử dụng: mùa vụ cũ vẫn gắn với các cây đó.
+  const crops = useCrops({ page: 1, pageSize: PAGE_SIZE_OPTIONS });
+  const cropOptions = crops.data?.items.map((crop) => ({ id: crop.id, name: crop.name })) ?? [];
+  const cropMap = new Map(cropOptions.map((crop) => [crop.id, crop.name]));
 
   const { data: user } = useCurrentUser();
   const canCreate = user !== undefined && canAccess(user, ACCESS.owner);

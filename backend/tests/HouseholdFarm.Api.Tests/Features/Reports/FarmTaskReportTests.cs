@@ -187,7 +187,7 @@ public class FarmTaskReportTests(ApiFactory factory) : IClassFixture<ApiFactory>
             Type = FarmTaskType.Watering,
             ScheduledDate = scheduledDate,
             Status = status,
-            CompletedAt = status == FarmTaskStatus.Done ? DateTime.UtcNow : null,
-            CancelledAt = status == FarmTaskStatus.Cancelled ? DateTime.UtcNow : null,
+            CompletedAt = status == FarmTaskStatus.Done ? TimeProvider.System.GetUtcNow().UtcDateTime : null,
+            CancelledAt = status == FarmTaskStatus.Cancelled ? TimeProvider.System.GetUtcNow().UtcDateTime : null,
         };
 }

@@ -21,7 +21,7 @@ public class ProduceStockServiceTests(ApiFactory factory) : IClassFixture<ApiFac
         {
             db.HarvestRecords.AddRange(
                 new HarvestRecord { SeasonId = season.Id, HarvestDate = new DateOnly(2026, 10, 2), QualityGrade = QualityGrade.Grade1, Quantity = 1000m, RequestId = Guid.CreateVersion7() },
-                new HarvestRecord { SeasonId = season.Id, HarvestDate = new DateOnly(2026, 10, 3), QualityGrade = QualityGrade.Grade1, Quantity = 200m, RequestId = Guid.CreateVersion7(), VoidedAt = DateTime.UtcNow, VoidReason = "Hủy" },
+                new HarvestRecord { SeasonId = season.Id, HarvestDate = new DateOnly(2026, 10, 3), QualityGrade = QualityGrade.Grade1, Quantity = 200m, RequestId = Guid.CreateVersion7(), VoidedAt = TimeProvider.System.GetUtcNow().UtcDateTime, VoidReason = "Hủy" },
                 new HarvestRecord { SeasonId = season.Id, HarvestDate = new DateOnly(2026, 10, 4), QualityGrade = QualityGrade.Grade2, Quantity = 300m, RequestId = Guid.CreateVersion7() });
             db.Sales.Add(new Sale
             {
@@ -154,7 +154,7 @@ public class ProduceStockServiceTests(ApiFactory factory) : IClassFixture<ApiFac
             var valid = new HarvestRecord { SeasonId = season.Id, HarvestDate = new DateOnly(2026, 10, 2), QualityGrade = QualityGrade.Grade1, Quantity = 100m, RequestId = Guid.CreateVersion7() };
             var wrongGrade = new HarvestRecord { SeasonId = season.Id, HarvestDate = new DateOnly(2026, 10, 2), QualityGrade = QualityGrade.Grade2, Quantity = 100m, RequestId = Guid.CreateVersion7() };
             var wrongSeason = new HarvestRecord { SeasonId = season2.Id, HarvestDate = new DateOnly(2026, 10, 2), QualityGrade = QualityGrade.Grade1, Quantity = 100m, RequestId = Guid.CreateVersion7() };
-            var voided = new HarvestRecord { SeasonId = season.Id, HarvestDate = new DateOnly(2026, 10, 2), QualityGrade = QualityGrade.Grade1, Quantity = 100m, RequestId = Guid.CreateVersion7(), VoidedAt = DateTime.UtcNow, VoidReason = "Hủy" };
+            var voided = new HarvestRecord { SeasonId = season.Id, HarvestDate = new DateOnly(2026, 10, 2), QualityGrade = QualityGrade.Grade1, Quantity = 100m, RequestId = Guid.CreateVersion7(), VoidedAt = TimeProvider.System.GetUtcNow().UtcDateTime, VoidReason = "Hủy" };
             db.HarvestRecords.AddRange(valid, wrongGrade, wrongSeason, voided);
             await db.SaveChangesAsync(ct);
 

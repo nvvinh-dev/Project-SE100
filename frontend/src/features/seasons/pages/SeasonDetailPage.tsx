@@ -51,7 +51,7 @@ import {
 import { ApiError, type ConfirmationItem, getConfirmationItems } from "@/lib/api-error";
 import { ACCESS, canAccess } from "@/lib/auth/access";
 import { useCurrentUser } from "@/lib/auth/use-current-user";
-import { userRoleLabels } from "@/lib/enum-labels";
+import { qualityGradeLabels, userRoleLabels } from "@/lib/enum-labels";
 import { formatSeasonName } from "@/lib/format";
 
 type TabKey = "overview" | "tasks" | "harvests" | "finance" | "notes";
@@ -530,11 +530,7 @@ export function SeasonDetailPage() {
                       className="flex items-center justify-between rounded-md bg-muted/40 p-2.5 text-sm"
                     >
                       <span>
-                        {stock.grade === "Grade1"
-                          ? "Loại 1"
-                          : stock.grade === "Grade2"
-                            ? "Loại 2"
-                            : "Loại 3"}
+                        {qualityGradeLabels[stock.grade]}
                       </span>
                       <div className="flex items-center gap-3">
                         <span className="font-semibold">
