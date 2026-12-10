@@ -96,7 +96,7 @@ public class ProductionReportTests(ApiFactory factory) : IClassFixture<ApiFactor
                     QualityGrade = QualityGrade.Grade1,
                     Quantity = 500m,
                     RequestId = Guid.CreateVersion7(),
-                    VoidedAt = DateTime.UtcNow,
+                    VoidedAt = TimeProvider.System.GetUtcNow().UtcDateTime,
                     VoidReason = "Ghi nhầm",
                 });
             db.StockTransactions.Add(new StockTransaction

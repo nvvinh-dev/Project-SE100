@@ -127,7 +127,7 @@ public class SessionTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var cookie = AuthApi.ReadRefreshCookie(response)!;
         Assert.Equal(string.Empty, cookie.Value.Value);
         Assert.Equal(RefreshTokenCookie.Path, cookie.Path.Value);
-        Assert.True(cookie.Expires < DateTimeOffset.UtcNow);
+        Assert.True(cookie.Expires < TimeProvider.System.GetUtcNow());
 
         // Kiểm tra thiết bị khác trước: gửi lại token đã thu hồi sẽ thu hồi mọi phiên theo BR-USR-05.
         Assert.Equal(HttpStatusCode.OK, (await AuthApi.RefreshAsync(factory, laptop.RefreshToken, ct)).StatusCode);
