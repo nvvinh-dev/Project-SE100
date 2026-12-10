@@ -1,4 +1,5 @@
 using HouseholdFarm.Api.Domain.Enums;
+using Microsoft.EntityFrameworkCore;
 using HouseholdFarm.Api.Features.Crops;
 using HouseholdFarm.Api.Features.Expenses;
 using HouseholdFarm.Api.Features.FarmTasks;
@@ -115,6 +116,7 @@ public sealed partial class DevDataSeeder
             new CreateSeasonNoteRequest(rice1, "Rầy nâu xuất hiện khoảng ngày thứ 50, phun sớm nên thiệt hại ít. Vụ sau nên thăm đồng kỹ từ tuần thứ 6."),
             notes.CreateAsync, ct);
         await seasons.CloseAsync(rice1, new CloseSeasonRequest(Confirmed: true), ct);
+        await BackdateSeasonAsync(rice1, startedDay: -330, closedDay: -232);
 
         // Vụ lúa thứ hai trên TD001, đã chốt: còn công nợ, có lần thu tiền sau khi chốt.
         await StockInAsync(riceSeed, 100m, 24000m, -205);
@@ -145,6 +147,7 @@ public sealed partial class DevDataSeeder
             new CreateSeasonNoteRequest(rice2, "Năng suất cao hơn vụ trước nhờ bón thêm NPK; thương lái còn nợ một phần tiền lúa loại 1."),
             notes.CreateAsync, ct);
         await seasons.CloseAsync(rice2, new CloseSeasonRequest(Confirmed: true), ct);
+        await BackdateSeasonAsync(rice2, startedDay: -200, closedDay: -102);
         // BR-SAL-06: mùa vụ đã chốt vẫn ghi được thanh toán.
         await PaymentAsync(rice2Debt, 2000000m, -60);
 
@@ -164,6 +167,7 @@ public sealed partial class DevDataSeeder
         await StockInAsync(cucumberSeed, 10m, 30000m, -52);
         var cucumber1 = await NewSeasonAsync(td004.Id, cucumber.Id, -50, 10, 600m);
         await seasons.StartAsync(cucumber1, ct);
+        await BackdateSeasonAsync(cucumber1, startedDay: -50);
         await Assign(cucumber1, users.FullMember.Id);
         await Assign(cucumber1, users.Worker.Id);
         await DoneTaskAsync(cucumber1, FarmTaskType.Sowing, -50, 120, users.Owner.Id, null, (cucumberSeed, 4m));
@@ -187,6 +191,7 @@ public sealed partial class DevDataSeeder
 
         var rice3 = await NewSeasonAsync(td001.Id, rice.Id, -45, 45, 1350m);
         await seasons.StartAsync(rice3, ct);
+        await BackdateSeasonAsync(rice3, startedDay: -45);
         await Assign(rice3, users.Member.Id);
         await Assign(rice3, users.Worker.Id);
         await ExpenseAsync(rice3, ExpenseCategory.Labor, 1700000m, -42, "Thuê người cấy");
@@ -219,6 +224,7 @@ public sealed partial class DevDataSeeder
         // Vụ dưa leo trên TD002 bị hủy khi còn lên kế hoạch.
         var cancelled = await NewSeasonAsync(td002.Id, cucumber.Id, -90, -40, 700m);
         await seasons.CancelAsync(cancelled, new CancelSeasonRequest("Mưa lớn kéo dài, ruộng ngập không xuống giống được", Confirmed: true), ct);
+        await BackdateSeasonAsync(cancelled, cancelledDay: -92);
 
         // Vụ ớt trên TD002 lên kế hoạch, có vật tư dự kiến và việc làm đất.
         var chili1 = await NewSeasonAsync(td002.Id, chili.Id, 15, 105, 900m);
@@ -246,6 +252,22 @@ public sealed partial class DevDataSeeder
         async Task<Guid> NewSeasonAsync(Guid plotId, Guid cropId, int startDay, int harvestDay, decimal targetYield) =>
             (await CallAsync(
                 new CreateSeasonRequest(plotId, cropId, Day(startDay), Day(harvestDay), targetYield), seasons.CreateAsync, ct)).Id;
+
+        // Service ghi thời điểm bắt đầu, chốt, hủy là lúc chạy seed; báo cáo lọc mùa vụ theo closed_at, cancelled_at (BR-RPT-13)
+        // nên phải lùi về đúng ngày của từng vụ, nếu không mọi vụ cũ đều rơi vào kỳ báo cáo hiện tại.
+        Task BackdateSeasonAsync(Guid seasonId, int? startedDay = null, int? closedDay = null, int? cancelledDay = null)
+        {
+            DateTime? At(int? day) => day is { } d ? clock.StartOfDayUtc(Day(d)).AddHours(10) : null;
+            var startedAt = At(startedDay);
+            var closedAt = At(closedDay);
+            var cancelledAt = At(cancelledDay);
+            return db.Seasons
+                .Where(s => s.Id == seasonId)
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(x => x.StartedAt, x => startedAt ?? x.StartedAt)
+                    .SetProperty(x => x.ClosedAt, x => closedAt ?? x.ClosedAt)
+                    .SetProperty(x => x.CancelledAt, x => cancelledAt ?? x.CancelledAt), ct);
+        }
 
         Task<SeasonAssignmentResponse> Assign(Guid seasonId, Guid userId) =>
             CallAsync(new CreateSeasonAssignmentRequest(seasonId, userId), assignments.AssignAsync, ct);

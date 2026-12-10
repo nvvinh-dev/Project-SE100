@@ -108,7 +108,7 @@ Tên, số điện thoại đều là giả.
 | `0900000022` | Thành viên hộ, không có quyền bổ sung | Hộ mẫu B |
 | `0900000023` | Nhân công | Hộ mẫu B |
 
-Hộ A có thửa `TD001`, `TD002` đang sử dụng và `TD003` ngừng sử dụng; hộ B có thửa `TD001`.
+Hộ A có thửa `TD001`, `TD002`, `TD004` đang sử dụng và `TD003` ngừng sử dụng; hộ B có thửa `TD001`.
 
 ## Build, test, chạy backend
 

@@ -143,6 +143,17 @@ public class DevDataSeederTests(PostgresFixture postgres)
             closed.GroupBy(s => (s.GetProperty("plotId").GetGuid(), s.GetProperty("cropId").GetGuid())),
             g => g.Count() >= 2);
 
+        // Thời điểm chốt, hủy theo ngày của từng vụ, không phải lúc chạy seed, để báo cáo lọc theo kỳ đúng (BR-RPT-13).
+        foreach (var season in seasons.Where(s => s.GetProperty("status").GetString() is "Closed" or "Cancelled"))
+        {
+            var response = await ownerA.GetAsync($"/api/seasons/{season.GetProperty("id").GetGuid()}", ct);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            var detail = (await response.ReadJsonAsync(ct)).GetProperty("data");
+            var endedAt = detail.GetProperty(season.GetProperty("status").GetString() == "Closed" ? "closedAt" : "cancelledAt").GetDateTime();
+            var expectedHarvestDate = DateOnly.Parse(detail.GetProperty("expectedHarvestDate").GetString()!);
+            Assert.True(DateOnly.FromDateTime(endedAt) <= expectedHarvestDate.AddDays(30));
+        }
+
         // Công việc đủ trạng thái, có việc trễ hạn, nhóm việc lặp, việc xong chưa ghi vật tư.
         var tasks = await GetItemsAsync(ownerA, "/api/farm-tasks?pageSize=100", ct);
         Assert.Equal(
