@@ -2,7 +2,7 @@ import type { UseFormSetError } from "react-hook-form";
 import { z } from "zod";
 import type { CreateCropRequest, CropResponse, UpdateCropRequest } from "@/features/crops/types";
 import { ApiError } from "@/lib/api-error";
-import { cropGroups, recordStatuses, units } from "@/lib/enums";
+import { cropGroups, recordStatuses, type Unit, units } from "@/lib/enums";
 import { setFieldErrors } from "@/lib/form-errors";
 
 // Kiểm tra sớm trên form để báo lỗi ngay dưới ô; backend vẫn kiểm tra lại. Giới hạn theo cột trong database.
@@ -13,6 +13,17 @@ const OTHER_MAX = 200;
 // Ô chọn giữ chuỗi ("" khi chưa chọn); kiểm tra thuộc enum rồi thu hẹp kiểu ở đầu ra.
 function oneOf<T extends string>(values: readonly T[], error: string) {
   return z.string().refine((value): value is T => (values as readonly string[]).includes(value), { error });
+}
+
+// Đơn vị hợp với nông sản; enum Unit dùng chung với vật tư nên có cả g, ml, lít, chai, gói không hợp để đo sản lượng.
+const cropYieldUnits: readonly Unit[] = ["Kilogram", "Quintal", "Ton", "Bag", "Plant", "Fruit", "Bunch"];
+
+/**
+ * Các đơn vị cho chọn ở ô "Đơn vị sản lượng". Cây đã lưu với đơn vị ngoài danh sách vẫn có đơn vị đó trong ô,
+ * để form sửa hiện đúng và lưu không bị đổi đơn vị ngầm. Giữ thứ tự của enum.
+ */
+export function yieldUnitOptions(current: string): readonly Unit[] {
+  return units.filter((unit) => cropYieldUnits.includes(unit) || unit === current);
 }
 
 /** Form tạo và sửa cây trồng dùng chung; form tạo không hiện ô trạng thái (cây mới luôn đang sử dụng). */

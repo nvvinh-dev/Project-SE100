@@ -5,22 +5,39 @@ import { useNavigate } from "react-router";
 import { ErrorAlert } from "@/components/common/ErrorAlert";
 import { FormActionBar } from "@/components/common/FormActionBar";
 import { PageHeader } from "@/components/common/PageHeader";
+import { PasswordInput } from "@/components/common/PasswordInput";
 import { showSuccess } from "@/components/common/toast";
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
+import {
+  Field,
+  FieldContent,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+  FieldLegend,
+  FieldSet,
+  FieldTitle,
+} from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { useCreateMember } from "@/features/households/queries";
 import {
   type CreateMemberFormOutput,
   createMemberFormSchema,
   type CreateMemberFormValues,
 } from "@/features/households/schemas";
-import { memberRoles } from "@/features/households/types";
+import { type MemberRole, memberRoles } from "@/features/households/types";
 import { userRoleLabels } from "@/lib/enum-labels";
 import { setFieldErrors } from "@/lib/form-errors";
 import { normalizePhone } from "@/lib/phone";
 
 const emptyValues: CreateMemberFormValues = { fullName: "", phone: "", role: "", initialPassword: "" };
+
+// Tóm tắt ma trận quyền theo vai trò, viết theo việc người dùng làm hằng ngày.
+const memberRoleDescriptions: Record<MemberRole, string> = {
+  Member:
+    "Xem thửa, cây trồng, tồn kho; tạo, ghi kết quả công việc và thu hoạch trong mùa vụ được phân công. Có thể được bật thêm quyền quản lý kho, tài chính, chốt mùa vụ.",
+  Worker: "Chỉ xem và báo kết quả công việc được giao cho mình. Không xem kho, tiền, không ghi vật tư.",
+};
 
 /** `/members/new`: Chủ hộ tạo tài khoản thành viên (FR-HH-02). */
 export function MemberCreatePage() {
@@ -98,23 +115,41 @@ export function MemberCreatePage() {
             name="role"
             control={form.control}
             render={({ field, fieldState }) => (
-              <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor="member-role">
+              // Hai lựa chọn hiện sẵn kèm mô tả, để Chủ hộ biết vai trò nào làm được gì trước khi chọn.
+              <FieldSet data-invalid={fieldState.invalid}>
+                <FieldLegend variant="label" className="flex gap-2">
                   Vai trò
                   <RequiredMark />
-                </FieldLabel>
-                <NativeSelect {...field} id="member-role" className="w-full" required aria-invalid={fieldState.invalid}>
-                  <NativeSelectOption value="" disabled>
-                    Chọn vai trò
-                  </NativeSelectOption>
+                </FieldLegend>
+                <div role="radiogroup" aria-invalid={fieldState.invalid} className="flex flex-col gap-3">
                   {memberRoles.map((value) => (
-                    <NativeSelectOption key={value} value={value}>
-                      {userRoleLabels[value]}
-                    </NativeSelectOption>
+                    <FieldLabel
+                      key={value}
+                      htmlFor={`member-role-${value}`}
+                      className="has-checked:border-primary/30 has-checked:bg-primary/5"
+                    >
+                      <Field orientation="horizontal" className="min-h-11">
+                        <input
+                          type="radio"
+                          id={`member-role-${value}`}
+                          name={field.name}
+                          value={value}
+                          checked={field.value === value}
+                          onChange={() => field.onChange(value)}
+                          onBlur={field.onBlur}
+                          ref={value === memberRoles[0] ? field.ref : undefined}
+                          className="size-4 shrink-0 accent-primary"
+                        />
+                        <FieldContent>
+                          <FieldTitle>{userRoleLabels[value]}</FieldTitle>
+                          <FieldDescription>{memberRoleDescriptions[value]}</FieldDescription>
+                        </FieldContent>
+                      </Field>
+                    </FieldLabel>
                   ))}
-                </NativeSelect>
+                </div>
                 <FieldError errors={[fieldState.error]} />
-              </Field>
+              </FieldSet>
             )}
           />
 
@@ -127,10 +162,9 @@ export function MemberCreatePage() {
                   Mật khẩu ban đầu
                   <RequiredMark />
                 </FieldLabel>
-                <Input
+                <PasswordInput
                   {...field}
                   id="member-password"
-                  type="password"
                   autoComplete="new-password"
                   required
                   aria-invalid={fieldState.invalid}
