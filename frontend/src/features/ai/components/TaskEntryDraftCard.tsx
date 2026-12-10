@@ -10,13 +10,18 @@ import { AIQuotaText } from "@/features/ai/components/AIQuotaText";
 import { useAIQuota, useCreateTaskEntryDraft } from "@/features/ai/queries";
 import { TASK_ENTRY_TEXT_MAX_LENGTH, type TaskEntryDraftResponse } from "@/features/ai/types";
 
+export interface TaskEntryDraftApplyResult {
+  /** Bản nháp có vật tư nhưng form đang ẩn khối vật tư nên chưa điền được. */
+  suppliesSkipped: boolean;
+}
+
 interface TaskEntryDraftCardProps {
   farmTaskId: string;
   /**
    * Điền bản nháp vào các ô của form ghi kết quả. Chỉ điền, không lưu: người dùng xem, sửa rồi mới bấm "Lưu kết quả"
    * (BR-AI-03). Ô nào bản nháp để `null` thì giữ nguyên giá trị đang có.
    */
-  onApply: (draft: TaskEntryDraftResponse) => void;
+  onApply: (draft: TaskEntryDraftResponse) => TaskEntryDraftApplyResult;
 }
 
 /**
@@ -28,6 +33,7 @@ export function TaskEntryDraftCard({ farmTaskId, onApply }: TaskEntryDraftCardPr
   const create = useCreateTaskEntryDraft();
   const [text, setText] = useState("");
   const [applied, setApplied] = useState<TaskEntryDraftResponse | null>(null);
+  const [suppliesSkipped, setSuppliesSkipped] = useState(false);
 
   const block = getAIBlock(quota.data, create.error);
   const otherError = create.isError && block === null ? create.error : null;
@@ -46,7 +52,7 @@ export function TaskEntryDraftCard({ farmTaskId, onApply }: TaskEntryDraftCardPr
       { farmTaskId, text: trimmed },
       {
         onSuccess: (draft) => {
-          onApply(draft);
+          setSuppliesSkipped(onApply(draft).suppliesSkipped);
           setApplied(draft);
         },
       },
@@ -90,7 +96,12 @@ export function TaskEntryDraftCard({ farmTaskId, onApply }: TaskEntryDraftCardPr
         <div className="flex flex-col gap-2 border-t pt-3">
           <AIGeneratedLabel />
           <p className="text-sm">Đã điền bản nháp vào các ô bên dưới. Kiểm tra, sửa rồi bấm "Lưu kết quả"; chưa có gì được lưu.</p>
-          {unmatched.length > 0 && (
+          {suppliesSkipped && (
+            <p className="text-sm text-amber-900">
+              Vật tư trong câu chưa được điền vì trạng thái đang chọn không phải "Hoàn thành công việc".
+            </p>
+          )}
+          {!suppliesSkipped && unmatched.length > 0 && (
             <p className="text-sm text-amber-900">
               Chưa khớp được vật tư: {unmatched.map((s) => s.readName).join(", ")}. Chọn vật tư ở dòng còn trống.
             </p>

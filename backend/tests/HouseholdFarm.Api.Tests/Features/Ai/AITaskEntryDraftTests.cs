@@ -106,6 +106,31 @@ public class AITaskEntryDraftTests(ApiFactory factory) : IClassFixture<ApiFactor
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
+    [Theory(DisplayName = "BR-SEA-10: mùa vụ không đang canh tác thì không tạo bản nháp, không gọi AI, không tính lượt")]
+    [InlineData(SeasonStatus.Planned)]
+    [InlineData(SeasonStatus.Closed)]
+    [InlineData(SeasonStatus.Cancelled)]
+    public async Task Create_SeasonNotInProgress_ReturnsSeasonInvalidState(SeasonStatus status)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (household, task) = await ArrangeTaskAsync(ct);
+        await using (var db = factory.Postgres.CreateDbContext(TestCurrentUser.For(household.Owner)))
+        {
+            await db.Seasons.Where(s => s.Id == task.SeasonId).ExecuteUpdateAsync(
+                s => s.SetProperty(x => x.Status, status), ct);
+        }
+
+        var ai = new FakeAIClient();
+        await using var app = factory.WithFakeAI(ai);
+
+        var response = await app.ClientFor(household.Owner)
+            .PostAsJsonAsync(DraftsPath, new { farmTaskId = task.Id, text = "hôm nay tưới nước" }, ct);
+
+        await response.AssertProblemAsync(HttpStatusCode.UnprocessableEntity, ErrorCodes.SeasonInvalidState, ct);
+        Assert.Empty(ai.Requests);
+        Assert.Empty(await UsagesAsync(factory.Postgres, household, ct));
+    }
+
     [Fact(DisplayName = "BR-AI-08: AI trả nội dung không đọc được thì AI_UNAVAILABLE, không tính lượt")]
     public async Task Create_WhenReplyIsNotJson_ReturnsAIUnavailable()
     {

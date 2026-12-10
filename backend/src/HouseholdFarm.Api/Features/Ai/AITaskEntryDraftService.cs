@@ -6,6 +6,7 @@ using HouseholdFarm.Api.Common.Time;
 using HouseholdFarm.Api.Data;
 using HouseholdFarm.Api.Domain.Enums;
 using HouseholdFarm.Api.Features.Reports.Common;
+using HouseholdFarm.Api.Features.Seasons;
 using Microsoft.EntityFrameworkCore;
 
 namespace HouseholdFarm.Api.Features.Ai;
@@ -14,6 +15,7 @@ public sealed class AITaskEntryDraftService(
     AppDbContext db,
     IAIClient aiClient,
     IAIUsageService usage,
+    ISeasonStateGuard seasonStateGuard,
     ICurrentUser currentUser,
     IAppClock clock,
     ILogger<AITaskEntryDraftService> logger) : IAITaskEntryDraftService
@@ -39,6 +41,7 @@ public sealed class AITaskEntryDraftService(
             .Where(t => t.Id == request.FarmTaskId)
             .Select(t => new
             {
+                t.SeasonId,
                 t.Type,
                 t.TypeOther,
                 t.ScheduledDate,
@@ -66,6 +69,10 @@ public sealed class AITaskEntryDraftService(
         {
             throw new AppException(ErrorCodes.TaskInvalidState, "Không thể ghi kết quả cho công việc đã hủy.");
         }
+
+        // BR-SEA-10: mùa vụ không đang canh tác thì không lưu được kết quả, nên không tạo bản nháp để khỏi mất lượt AI.
+        await seasonStateGuard.EnsureOperationAllowedAsync(
+            task.SeasonId, SeasonOperation.RecordFarmTaskResult, forUpdate: false, ct);
 
         await usage.EnsureAvailableAsync(ct);
 

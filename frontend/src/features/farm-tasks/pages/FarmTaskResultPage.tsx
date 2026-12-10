@@ -25,7 +25,7 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/c
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
-import { TaskEntryDraftCard } from "@/features/ai/components/TaskEntryDraftCard";
+import { type TaskEntryDraftApplyResult, TaskEntryDraftCard } from "@/features/ai/components/TaskEntryDraftCard";
 import type { TaskEntryDraftResponse } from "@/features/ai/types";
 import { useFarmTask, useRecordFarmTaskResult } from "@/features/farm-tasks/queries";
 import {
@@ -266,7 +266,7 @@ function FarmTaskResultForm({ task, isWorker }: FarmTaskResultFormProps) {
   }
 
   // FR-AI-03: chỉ điền nháp vào form, người dùng xem, sửa rồi mới lưu; ô bản nháp để trống thì giữ giá trị đang có.
-  function applyAIDraft(draft: TaskEntryDraftResponse) {
+  function applyAIDraft(draft: TaskEntryDraftResponse): TaskEntryDraftApplyResult {
     const options = { shouldDirty: true, shouldValidate: true } as const;
     if (draft.performedDate) {
       form.setValue("performedDate", draft.performedDate, options);
@@ -280,8 +280,15 @@ function FarmTaskResultForm({ task, isWorker }: FarmTaskResultFormProps) {
     if (draft.fieldNote) {
       form.setValue("fieldNote", draft.fieldNote, options);
     }
+    // Trạng thái chưa hoàn thành thì form ẩn khối vật tư.
     if (isWaitingForSupply) {
-      return;
+      return { suppliesSkipped: draft.supplies.length > 0 };
+    }
+
+    // Điền lại thì bỏ các dòng chưa chọn vật tư của lần trước, để không chồng thêm dòng trống.
+    const blankRows = form.getValues("supplies").flatMap((row, index) => (row.supplyId === "" ? [index] : []));
+    if (blankRows.length > 0) {
+      remove(blankRows);
     }
 
     for (const supply of draft.supplies) {
@@ -304,6 +311,8 @@ function FarmTaskResultForm({ task, isWorker }: FarmTaskResultFormProps) {
         });
       }
     }
+
+    return { suppliesSkipped: false };
   }
 
   const pageTitle = isAlreadyDone ? "Bổ sung kết quả" : "Ghi kết quả công việc";

@@ -67,11 +67,11 @@ public sealed class AISeasonSummaryService(
             Model = options.Value.Model ?? string.Empty,
         };
         db.AISeasonSummaries.Add(summary);
-        await db.SaveChangesAsync(ct);
-        logger.LogInformation("Tạo tóm tắt AI cho mùa vụ {SeasonId}", season.Id);
 
-        // BR-AI-04: tính lượt khi dịch vụ AI đã trả kết quả.
+        // BR-AI-04: tính lượt khi dịch vụ AI đã trả kết quả. Bản tóm tắt và lượt được lưu trong cùng một lần lưu,
+        // để không có bản tóm tắt nào đã lưu mà chưa tính lượt.
         var quota = await usage.RecordAsync(AIFeature.SeasonSummary, ct);
+        logger.LogInformation("Tạo tóm tắt AI cho mùa vụ {SeasonId}", season.Id);
         return new CreateSeasonSummaryResponse(ToResponse(summary, season.ClosedAt), quota);
     }
 
