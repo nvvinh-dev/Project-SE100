@@ -1,5 +1,5 @@
 import type { PageQuery } from "@/lib/api-client";
-import type { UserRole } from "@/lib/enums";
+import type { SeasonStatus, UserRole } from "@/lib/enums";
 
 // Trùng tên DTO backend (Features/Households/HouseholdDtos.cs, MemberDtos.cs).
 
@@ -101,4 +101,19 @@ export interface ChangeMemberPermissionsRequest {
 
 export interface ResetMemberPasswordRequest {
   newPassword: string;
+}
+
+/** Một mùa vụ `Planned`, `InProgress` mà thành viên đang được phân công (FR-HH-11). Trùng `UserSeasonAssignmentResponse`. */
+export interface MemberSeasonAssignmentItem {
+  id: string;
+  seasonId: string;
+  plotId: string;
+  plotCode: string;
+  plotLocationDescription: string | null;
+  cropId: string;
+  cropName: string;
+  startDate: string;
+  expectedHarvestDate: string;
+  status: SeasonStatus;
+  createdAt: string;
 }
