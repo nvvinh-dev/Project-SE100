@@ -1,4 +1,5 @@
 import type { CurrentUserResponse } from "@/lib/auth/types";
+import { extraPermissionLabels } from "@/lib/enum-labels";
 import type { ExtraPermission, UserRole } from "@/lib/enums";
 
 /**
@@ -56,6 +57,34 @@ export function canAccess(user: UserAccessInfo, access: Access): boolean {
 /** Các mục người dùng được thấy, giữ nguyên thứ tự khai báo. */
 export function visibleTo<T extends { access: Access }>(items: readonly T[], user: UserAccessInfo): T[] {
   return items.filter((item) => canAccess(user, item.access));
+}
+
+/** Quyền bổ sung Thành viên hộ còn thiếu để làm được; `null` khi đã được phép hoặc bị chặn vì vai trò. */
+export function missingPermissionFor(user: UserAccessInfo, access: Access): ExtraPermission | null {
+  const check = checkAccess(user, access);
+  return check.allowed ? null : check.missingPermission;
+}
+
+/** Dòng giải thích dưới nút, mục bị khóa vì thiếu quyền bổ sung, cũng dùng ở trang không có quyền. */
+export function missingPermissionText(permission: ExtraPermission): string {
+  return `Cần quyền ${extraPermissionLabels[permission]}, do Chủ hộ bật.`;
+}
+
+/** Mục kèm quyền bổ sung còn thiếu (`null` là bấm được). */
+export type ShownItem<T> = T & { missingPermission: ExtraPermission | null };
+
+/**
+ * Các mục người dùng được thấy, gồm cả mục Thành viên hộ chỉ thiếu quyền bổ sung: những mục này hiện mờ kèm lý do,
+ * để người dùng biết chức năng có tồn tại và cần nhờ Chủ hộ bật quyền. Mục bị chặn vì vai trò thì bỏ hẳn.
+ */
+export function shownTo<T extends { access: Access }>(items: readonly T[], user: UserAccessInfo): ShownItem<T>[] {
+  return items.flatMap((item): ShownItem<T>[] => {
+    const check = checkAccess(user, item.access);
+    if (check.allowed) {
+      return [{ ...item, missingPermission: null }];
+    }
+    return check.missingPermission ? [{ ...item, missingPermission: check.missingPermission }] : [];
+  });
 }
 
 function hasPermission(user: UserAccessInfo, permission: ExtraPermission): boolean {

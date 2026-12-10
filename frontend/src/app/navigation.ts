@@ -25,7 +25,7 @@ import {
   WarehouseIcon,
   WheatIcon,
 } from "lucide-react";
-import { ACCESS, type Access, canAccess, type UserAccessInfo, visibleTo } from "@/lib/auth/access";
+import { ACCESS, type Access, canAccess, type ShownItem, shownTo, type UserAccessInfo } from "@/lib/auth/access";
 
 // Nguồn duy nhất cho thanh tab, menu bên trái, trang "Thêm", bảng "＋". Module cần thêm mục thì báo người viết file này,
 // không tự khai báo ở nơi khác. Mục của module chưa làm vẫn khai báo sẵn; trang chưa có thì hiện "Không tìm thấy".
@@ -133,19 +133,27 @@ export const quickAddItems: readonly NavItem[] = [
   { label: "Ghi chi phí", icon: ReceiptIcon, to: "/expenses/new", access: ACCESS.financeManager },
 ];
 
-/** Điều hướng của một người dùng: chỉ các mục được thấy, bỏ nhóm rỗng. */
+/** Mục điều hướng của một người dùng; `missingPermission` khác `null` thì hiện mờ kèm lý do, không bấm được. */
+export type UserNavItem = ShownItem<NavItem>;
+
+export interface UserNavGroup {
+  title: string;
+  items: readonly UserNavItem[];
+}
+
+/** Điều hướng của một người dùng: mục được thấy (gồm mục chỉ thiếu quyền bổ sung), bỏ nhóm rỗng. */
 export interface UserNavigation {
   tabs: readonly TabEntry[];
   /** Menu bên trái: các mục của thanh tab (bỏ `＋` và "Thêm"), rồi các nhóm của trang "Thêm" hiện thẳng ra. */
   sidebarItems: readonly NavItem[];
-  groups: readonly NavGroup[];
-  quickAddItems: readonly NavItem[];
+  groups: readonly UserNavGroup[];
+  quickAddItems: readonly UserNavItem[];
 }
 
 export function navigationFor(user: UserAccessInfo): UserNavigation {
-  const visibleQuickAdd = visibleTo(quickAddItems, user);
+  const shownQuickAdd = shownTo(quickAddItems, user);
   const visibleTabs = tabs.filter((entry) =>
-    entry === QUICK_ADD ? visibleQuickAdd.length > 0 : canAccess(user, entry.access),
+    entry === QUICK_ADD ? shownQuickAdd.some((item) => item.missingPermission === null) : canAccess(user, entry.access),
   );
   const tabItems = visibleTabs.filter((entry): entry is NavItem => entry !== QUICK_ADD);
   const sidebarItems = tabItems.filter((item) => item.to !== "/more");
@@ -156,12 +164,12 @@ export function navigationFor(user: UserAccessInfo): UserNavigation {
     .map((group) => ({ ...group, items: group.items.filter((item) => !shownPaths.has(item.to)) }))
     .filter((group) => group.items.length > 0);
 
-  return { tabs: visibleTabs, sidebarItems, groups: sidebarGroups, quickAddItems: visibleQuickAdd };
+  return { tabs: visibleTabs, sidebarItems, groups: sidebarGroups, quickAddItems: shownQuickAdd };
 }
 
-/** Các nhóm của trang "Thêm" người dùng được thấy, bỏ nhóm rỗng. */
-export function moreGroupsFor(user: UserAccessInfo): NavGroup[] {
+/** Các nhóm của trang "Thêm" người dùng được thấy, gồm mục chỉ thiếu quyền bổ sung; bỏ nhóm rỗng. */
+export function moreGroupsFor(user: UserAccessInfo): UserNavGroup[] {
   return moreGroups
-    .map((group) => ({ ...group, items: visibleTo(group.items, user) }))
+    .map((group) => ({ ...group, items: shownTo(group.items, user) }))
     .filter((group) => group.items.length > 0);
 }

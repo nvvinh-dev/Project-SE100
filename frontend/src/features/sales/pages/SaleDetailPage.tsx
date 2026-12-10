@@ -214,7 +214,7 @@ export function SaleDetailPage() {
   );
 }
 
-/** Các lần thanh toán, mới nhất trước; lần đã hủy hiện nhãn "Đã hủy" và lý do. */
+/** Các lần thanh toán, mới nhất trước; lần đã hủy hiện nhãn "Đã hủy phiếu" và lý do. */
 function PaymentsSection({
   sale,
   canVoid,

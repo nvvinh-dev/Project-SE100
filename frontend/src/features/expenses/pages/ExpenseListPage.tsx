@@ -24,7 +24,7 @@ const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 const GENERAL = "general";
 
 /**
- * `/expenses`: danh sách chi phí ghi tay (Chủ hộ, TV+TC), mới nhất trước, gồm cả khoản chi đã hủy để thấy nhãn "Đã hủy".
+ * `/expenses`: danh sách chi phí ghi tay (Chủ hộ, TV+TC), mới nhất trước, gồm cả khoản chi đã hủy để thấy nhãn "Đã hủy phiếu".
  * API không tìm theo chữ nên các ô lọc đặt thẳng trên trang. `?seasonId=` lọc theo mùa vụ khi mở từ trang mùa vụ.
  */
 export function ExpenseListPage() {
@@ -218,7 +218,7 @@ function readQuery(params: URLSearchParams): ExpenseQuery {
     seasonId: general ? undefined : (params.get("seasonId") ?? undefined),
     from: from && DATE_ONLY.test(from) ? from : undefined,
     to: to && DATE_ONLY.test(to) ? to : undefined,
-    // Luôn gồm khoản chi đã hủy để hiện nhãn "Đã hủy" thay vì để dòng biến mất.
+    // Luôn gồm khoản chi đã hủy để hiện nhãn "Đã hủy phiếu" thay vì để dòng biến mất.
     includeVoided: true,
   };
 }

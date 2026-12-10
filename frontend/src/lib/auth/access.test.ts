@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACCESS, checkAccess, visibleTo } from "@/lib/auth/access";
+import { ACCESS, checkAccess, missingPermissionText, shownTo, visibleTo } from "@/lib/auth/access";
 import type { UserRole } from "@/lib/enums";
 
 function user(role: UserRole, permissions: { stock?: boolean; finance?: boolean } = {}) {
@@ -64,5 +64,35 @@ describe("visibleTo", () => {
       "Thành viên",
       "Tài khoản",
     ]);
+  });
+});
+
+describe("shownTo", () => {
+  const items = [
+    { name: "household", access: ACCESS.household },
+    { name: "stock", access: ACCESS.stockManager },
+    { name: "owner", access: ACCESS.owner },
+  ];
+
+  it("Thành viên hộ thấy cả mục chỉ thiếu quyền bổ sung, kèm quyền còn thiếu; mục chỉ dành cho Chủ hộ thì bỏ", () => {
+    expect(shownTo(items, user("Member")).map((item) => [item.name, item.missingPermission])).toEqual([
+      ["household", null],
+      ["stock", "ManageStock"],
+    ]);
+  });
+
+  it("Chủ hộ thấy mọi mục, không mục nào bị khóa", () => {
+    expect(shownTo(items, user("Owner")).every((item) => item.missingPermission === null)).toBe(true);
+    expect(shownTo(items, user("Owner"))).toHaveLength(3);
+  });
+
+  it("Nhân công không thấy mục bị chặn vì vai trò", () => {
+    expect(shownTo(items, user("Worker"))).toEqual([]);
+  });
+});
+
+describe("missingPermissionText", () => {
+  it("nói rõ quyền còn thiếu và người bật quyền", () => {
+    expect(missingPermissionText("ManageStock")).toBe("Cần quyền Quản lý kho, do Chủ hộ bật.");
   });
 });

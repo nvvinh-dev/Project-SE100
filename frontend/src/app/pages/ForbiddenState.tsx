@@ -2,7 +2,7 @@ import { ShieldXIcon } from "lucide-react";
 import { Link } from "react-router";
 import { buttonVariants } from "@/components/ui/button";
 import { homePathFor } from "@/lib/auth/home-path";
-import { extraPermissionLabels } from "@/lib/enum-labels";
+import { missingPermissionText } from "@/lib/auth/access";
 import type { ExtraPermission, UserRole } from "@/lib/enums";
 
 interface ForbiddenStateProps {
@@ -18,9 +18,7 @@ export function ForbiddenState({ role, missingPermission }: ForbiddenStateProps)
       <ShieldXIcon className="size-10 text-muted-foreground" aria-hidden />
       <p className="font-medium">Tài khoản này không có quyền mở trang này.</p>
       {missingPermission && (
-        <p className="text-sm text-muted-foreground">
-          Cần quyền {extraPermissionLabels[missingPermission]}, do Chủ hộ bật.
-        </p>
+        <p className="text-sm text-muted-foreground">{missingPermissionText(missingPermission)}</p>
       )}
       <Link to={homePathFor(role)} className={buttonVariants({ variant: "outline", className: "mt-2 h-11" })}>
         Về trang chính

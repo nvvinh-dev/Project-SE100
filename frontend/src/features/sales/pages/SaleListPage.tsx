@@ -23,7 +23,7 @@ import { paymentStatuses, salesChannels } from "@/lib/enums";
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
- * `/sales`: danh sách giao dịch bán (Chủ hộ, TV+TC), mới nhất trước, gồm cả giao dịch đã hủy để thấy nhãn "Đã hủy".
+ * `/sales`: danh sách giao dịch bán (Chủ hộ, TV+TC), mới nhất trước, gồm cả giao dịch đã hủy để thấy nhãn "Đã hủy phiếu".
  * Bộ lọc nằm trên đường dẫn; `?seasonId=` lọc theo mùa vụ khi mở từ trang mùa vụ.
  */
 export function SaleListPage() {
@@ -176,7 +176,7 @@ function readQuery(params: URLSearchParams): SaleQuery {
     paymentStatus: pickEnum(params.get("paymentStatus"), paymentStatuses),
     from: from && DATE_ONLY.test(from) ? from : undefined,
     to: to && DATE_ONLY.test(to) ? to : undefined,
-    // Luôn gồm giao dịch đã hủy để hiện nhãn "Đã hủy" thay vì để dòng biến mất.
+    // Luôn gồm giao dịch đã hủy để hiện nhãn "Đã hủy phiếu" thay vì để dòng biến mất.
     includeVoided: true,
   };
 }

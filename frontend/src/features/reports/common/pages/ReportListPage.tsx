@@ -9,7 +9,8 @@ import { Link } from "react-router";
 import { EmptyState } from "@/components/common/EmptyState";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Badge } from "@/components/ui/badge";
-import { ACCESS, visibleTo } from "@/lib/auth/access";
+import { PermissionHint } from "@/components/common/PermissionGate";
+import { ACCESS, shownTo } from "@/lib/auth/access";
 import { useCurrentUser } from "@/lib/auth/use-current-user";
 import { reportTypeLabels } from "@/lib/enum-labels";
 
@@ -48,14 +49,17 @@ const reportCards = [
   },
 ];
 
-/** `/reports`: trang danh sách các báo cáo, tự ẩn báo cáo không thuộc quyền xem của người dùng (FR-RPT-02). */
+/**
+ * `/reports`: trang danh sách các báo cáo (FR-RPT-02). Báo cáo Thành viên hộ chỉ thiếu quyền bổ sung thì hiện mờ kèm lý do,
+ * báo cáo bị chặn vì vai trò thì ẩn.
+ */
 export function ReportListPage() {
   const { data: user } = useCurrentUser();
   if (!user) {
     return null;
   }
 
-  const allowedReports = visibleTo(reportCards, user);
+  const allowedReports = shownTo(reportCards, user);
 
   return (
     <div className="flex flex-col gap-4">
@@ -81,8 +85,9 @@ export function ReportListPage() {
                     {!report.available && <Badge variant="secondary">Sắp có</Badge>}
                   </div>
                   <p className="mt-0.5 text-sm text-muted-foreground">{report.description}</p>
+                  {report.missingPermission && <PermissionHint permission={report.missingPermission} className="mt-1" />}
                 </div>
-                {report.available && (
+                {report.available && !report.missingPermission && (
                   <ChevronRightIcon className="size-5 shrink-0 text-muted-foreground" aria-hidden />
                 )}
               </>
@@ -90,7 +95,7 @@ export function ReportListPage() {
 
             return (
               <li key={report.to}>
-                {report.available ? (
+                {report.available && !report.missingPermission ? (
                   <Link
                     to={report.to}
                     className="flex min-h-16 items-center gap-3 rounded-lg border bg-card p-4 transition-colors hover:bg-muted/50"

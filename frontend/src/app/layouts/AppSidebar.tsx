@@ -1,6 +1,7 @@
 import { NavLink } from "react-router";
-import { type NavGroup, type NavItem, quickAddButton } from "@/app/navigation";
+import { type NavItem, quickAddButton, type UserNavGroup } from "@/app/navigation";
 import { CurrentUserBlock } from "@/app/layouts/CurrentUserBlock";
+import { PermissionHint } from "@/components/common/PermissionGate";
 import { Button } from "@/components/ui/button";
 import type { CurrentUserResponse } from "@/lib/auth/types";
 import { cn } from "@/lib/utils";
@@ -9,8 +10,8 @@ interface AppSidebarProps {
   user: CurrentUserResponse;
   /** Các mục của thanh tab, đã bỏ ô `＋` và mục "Thêm". */
   items: readonly NavItem[];
-  /** Các nhóm của trang "Thêm" hiện thẳng ra, đã bỏ nhóm rỗng. */
-  groups: readonly NavGroup[];
+  /** Các nhóm của trang "Thêm" hiện thẳng ra, đã bỏ nhóm rỗng; mục chỉ thiếu quyền bổ sung hiện mờ kèm lý do. */
+  groups: readonly UserNavGroup[];
   /** Không có thì không hiện nút "Ghi nhanh" (Nhân công không có mục ghi nhanh nào). */
   onQuickAdd?: () => void;
 }
@@ -43,7 +44,17 @@ export function AppSidebar({ user, items, groups, onQuickAdd }: AppSidebarProps)
             <ul className="flex flex-col gap-1">
               {group.items.map((item) => (
                 <li key={item.to}>
-                  <SidebarLink item={item} />
+                  {item.missingPermission ? (
+                    <div aria-disabled className="flex min-h-11 items-center gap-3 rounded-md px-2 py-1 text-sm">
+                      <item.icon className="size-4 opacity-50" aria-hidden />
+                      <span className="flex flex-col">
+                        <span className="opacity-50">{item.label}</span>
+                        <PermissionHint permission={item.missingPermission} />
+                      </span>
+                    </div>
+                  ) : (
+                    <SidebarLink item={item} />
+                  )}
                 </li>
               ))}
             </ul>
