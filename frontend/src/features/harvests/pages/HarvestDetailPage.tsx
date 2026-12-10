@@ -84,51 +84,49 @@ export function HarvestDetailPage() {
         }
         backTo="/harvests"
         action={
-          (canSell || missingFinance || data.canModify) && (
-            <div className="flex items-center gap-2">
-              {(canSell || missingFinance) && (
-                <PermissionGate allowed={canSell} missingPermission={missingFinance} className="items-end text-right">
-                  <Link
-                    to={`/sales/new?seasonId=${data.seasonId}&grade=${data.qualityGrade}`}
-                    className={buttonVariants({ className: "min-h-11 bg-green-700 hover:bg-green-800 text-white" })}
-                  >
-                    <ShoppingBagIcon data-icon="inline-start" />
-                    Bán
+          data.canModify && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" aria-label="Thao tác khác">
+                  <EllipsisVerticalIcon />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem asChild className="min-h-11">
+                  <Link to={`/harvests/${data.id}/correct`}>
+                    <PencilIcon />
+                    Điều chỉnh phiếu
                   </Link>
-                </PermissionGate>
-              )}
-              {data.canModify && (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon" aria-label="Thao tác khác">
-                      <EllipsisVerticalIcon />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuItem asChild className="min-h-11">
-                      <Link to={`/harvests/${data.id}/correct`}>
-                        <PencilIcon />
-                        Điều chỉnh phiếu
-                      </Link>
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem variant="destructive" className="min-h-11" onSelect={openVoid}>
-                      <BanIcon />
-                      Hủy phiếu thu
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              )}
-            </div>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem variant="destructive" className="min-h-11" onSelect={openVoid}>
+                  <BanIcon />
+                  Hủy phiếu thu
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           )
         }
       />
+
+      {/* Nút chính dưới tiêu đề như trang vật tư: để trong thanh tiêu đề thì dòng giải thích quyền làm tiêu đề vỡ dòng ở 360px. */}
+      {(canSell || missingFinance) && (
+        <PermissionGate allowed={canSell} missingPermission={missingFinance} className="sm:self-start">
+          <Link
+            to={`/sales/new?seasonId=${data.seasonId}&grade=${data.qualityGrade}`}
+            className={buttonVariants({ className: "min-h-11 bg-green-700 text-white hover:bg-green-800 sm:self-start" })}
+          >
+            <ShoppingBagIcon data-icon="inline-start" />
+            Bán
+          </Link>
+        </PermissionGate>
+      )}
 
       <section className="flex flex-col gap-4 rounded-lg border p-4">
         {isVoided && (
           <div className="flex flex-col gap-1">
             <div>
-              <StatusBadge kind="Voided" />
+              <StatusBadge kind="Voided" record="HarvestRecord" />
             </div>
             {data.voidReason && <p className="text-sm text-muted-foreground">Lý do hủy: {data.voidReason}</p>}
           </div>

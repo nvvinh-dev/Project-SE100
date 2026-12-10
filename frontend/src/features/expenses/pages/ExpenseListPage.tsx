@@ -24,7 +24,7 @@ const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 const GENERAL = "general";
 
 /**
- * `/expenses`: danh sách chi phí ghi tay (Chủ hộ, TV+TC), mới nhất trước, gồm cả khoản chi đã hủy để thấy nhãn "Đã hủy phiếu".
+ * `/expenses`: danh sách chi phí ghi tay (Chủ hộ, TV+TC), mới nhất trước, gồm cả khoản chi đã hủy để thấy nhãn "Đã hủy khoản chi".
  * API không tìm theo chữ nên các ô lọc đặt thẳng trên trang. `?seasonId=` lọc theo mùa vụ khi mở từ trang mùa vụ.
  */
 export function ExpenseListPage() {
@@ -172,13 +172,13 @@ export function ExpenseListPage() {
             getHref={(item) => `/expenses/${item.id}`}
             title={(item) => expenseTitle(item)}
             subtitle={(item) => <Summary item={item} />}
-            badge={(item) => (item.voidedAt ? <StatusBadge kind="Voided" /> : <MoneyText amount={item.amount} />)}
+            badge={(item) => (item.voidedAt ? <StatusBadge kind="Voided" record="Expense" /> : <MoneyText amount={item.amount} />)}
             columns={[
               { header: "Ngày", cell: (item) => <DateText value={item.expenseDate} /> },
               { header: "Nhóm", cell: (item) => expenseTitle(item), className: "whitespace-normal" },
               { header: "Mùa vụ", cell: (item) => seasonLabel(item), className: "whitespace-normal" },
               { header: "Số tiền", cell: (item) => <MoneyText amount={item.amount} />, className: "text-right" },
-              { header: "", cell: (item) => item.voidedAt && <StatusBadge kind="Voided" /> },
+              { header: "", cell: (item) => item.voidedAt && <StatusBadge kind="Voided" record="Expense" /> },
             ]}
           />
           <Pagination meta={expenses.data.meta} onPageChange={(page) => updateParams({ page: String(page) })} />
@@ -218,7 +218,7 @@ function readQuery(params: URLSearchParams): ExpenseQuery {
     seasonId: general ? undefined : (params.get("seasonId") ?? undefined),
     from: from && DATE_ONLY.test(from) ? from : undefined,
     to: to && DATE_ONLY.test(to) ? to : undefined,
-    // Luôn gồm khoản chi đã hủy để hiện nhãn "Đã hủy phiếu" thay vì để dòng biến mất.
+    // Luôn gồm khoản chi đã hủy để hiện nhãn "Đã hủy khoản chi" thay vì để dòng biến mất.
     includeVoided: true,
   };
 }

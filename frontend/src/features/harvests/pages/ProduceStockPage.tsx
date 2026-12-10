@@ -291,7 +291,7 @@ export function ProduceStockPage() {
                             {formatSeasonName(adj)}
                           </span>
                           <StatusBadge kind="QualityGrade" value={adj.qualityGrade} />
-                          {adj.voidedAt && <StatusBadge kind="Voided" />}
+                          {adj.voidedAt && <StatusBadge kind="Voided" record="ProduceStockAdjustment" />}
                         </div>
                         <p className="text-xs text-muted-foreground">
                           <DateText value={adj.adjustmentDate} /> · {reasonLabel}

@@ -18,7 +18,7 @@ import { stockTransactionTypes } from "@/lib/enums";
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
- * `/stock-transactions`: lịch sử giao dịch kho (Chủ hộ, TV+Kho), mới nhất trước, gồm cả giao dịch đã hủy để thấy nhãn "Đã hủy phiếu".
+ * `/stock-transactions`: lịch sử giao dịch kho (Chủ hộ, TV+Kho), mới nhất trước, gồm cả giao dịch đã hủy để thấy nhãn "Đã hủy giao dịch".
  * API không tìm theo chữ nên các ô lọc đặt thẳng trên trang. Mở từ trang mùa vụ kèm `?seasonId=` thì đã lọc sẵn mùa vụ đó.
  */
 export function StockTransactionListPage() {
@@ -159,7 +159,7 @@ function readQuery(params: URLSearchParams): StockTransactionQuery {
     from: from && DATE_ONLY.test(from) ? from : undefined,
     to: to && DATE_ONLY.test(to) ? to : undefined,
     seasonId: params.get("seasonId") ?? undefined,
-    // Luôn gồm giao dịch đã hủy để hiện nhãn "Đã hủy phiếu" thay vì để dòng biến mất.
+    // Luôn gồm giao dịch đã hủy để hiện nhãn "Đã hủy giao dịch" thay vì để dòng biến mất.
     includeVoided: true,
   };
 }

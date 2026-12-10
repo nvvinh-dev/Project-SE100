@@ -148,7 +148,7 @@ export function HarvestListSection({
       ? [
           {
             header: "Trạng thái",
-            cell: (item: HarvestRecordListItem) => (item.voidedAt ? <StatusBadge kind="Voided" /> : "Hợp lệ"),
+            cell: (item: HarvestRecordListItem) => (item.voidedAt ? <StatusBadge kind="Voided" record="HarvestRecord" /> : "Hợp lệ"),
           },
         ]
       : []),
@@ -284,7 +284,7 @@ export function HarvestListSection({
             badge={(item) => (
               <div className="flex items-center gap-1.5">
                 <StatusBadge kind="QualityGrade" value={item.qualityGrade} />
-                {item.voidedAt && <StatusBadge kind="Voided" />}
+                {item.voidedAt && <StatusBadge kind="Voided" record="HarvestRecord" />}
               </div>
             )}
             columns={columns}

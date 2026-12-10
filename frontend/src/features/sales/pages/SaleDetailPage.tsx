@@ -136,7 +136,7 @@ export function SaleDetailPage() {
       <section className="flex flex-col gap-4 rounded-lg border p-4">
         <div className="flex flex-col gap-1">
           <div>
-            {isVoided ? <StatusBadge kind="Voided" /> : <StatusBadge kind="PaymentStatus" value={data.paymentStatus} />}
+            {isVoided ? <StatusBadge kind="Voided" record="Sale" /> : <StatusBadge kind="PaymentStatus" value={data.paymentStatus} />}
           </div>
           {isVoided && data.voidReason && <p className="text-sm text-muted-foreground">Lý do hủy: {data.voidReason}</p>}
         </div>
@@ -214,7 +214,7 @@ export function SaleDetailPage() {
   );
 }
 
-/** Các lần thanh toán, mới nhất trước; lần đã hủy hiện nhãn "Đã hủy phiếu" và lý do. */
+/** Các lần thanh toán, mới nhất trước; lần đã hủy hiện nhãn "Đã hủy thanh toán" và lý do. */
 function PaymentsSection({
   sale,
   canVoid,
@@ -246,7 +246,7 @@ function PaymentsSection({
                 )}
               </div>
               {payment.voidedAt ? (
-                <StatusBadge kind="Voided" />
+                <StatusBadge kind="Voided" record="Payment" />
               ) : (
                 canVoid && (
                   <Button variant="outline" className="min-h-11" onClick={() => onVoid(payment)}>

@@ -49,8 +49,6 @@ const recordStatusTones: Record<RecordStatus, Tone> = {
 const derivedBadges = {
   /** Nhãn thêm, hiện cạnh nhãn trạng thái của công việc (`IsOverdue`). */
   Overdue: { label: "Trễ hạn", tone: "red" },
-  /** Bản ghi đã `Void`; khác "Đã hủy" của mùa vụ, công việc (`Cancel`) để không nhầm bản ghi ghi nhầm với kế hoạch đã dừng. */
-  Voided: { label: "Đã hủy phiếu", tone: "slate" },
   /** Tồn vật tư dưới `MinStockLevel`. */
   BelowMinStock: { label: "Sắp hết", tone: "amber" },
   /** Tồn vật tư bằng 0. */
@@ -60,8 +58,23 @@ const derivedBadges = {
   Locked: { label: "Đã khóa", tone: "slate" },
 } as const satisfies Record<string, { label: string; tone: Tone }>;
 
+/** Loại bản ghi giao dịch có thể `Void`. */
+export type VoidableRecord = "HarvestRecord" | "ProduceStockAdjustment" | "Sale" | "Payment" | "Expense" | "StockTransaction";
+
+// Nhãn bản ghi đã Void theo loại, khớp chữ trên nút hủy; khác "Đã hủy" của mùa vụ, công việc (Cancel)
+// để không nhầm bản ghi ghi nhầm với kế hoạch đã dừng.
+const voidedLabels: Record<VoidableRecord, string> = {
+  HarvestRecord: "Đã hủy phiếu",
+  ProduceStockAdjustment: "Đã hủy điều chỉnh",
+  Sale: "Đã hủy giao dịch",
+  Payment: "Đã hủy thanh toán",
+  Expense: "Đã hủy khoản chi",
+  StockTransaction: "Đã hủy giao dịch",
+};
+
 export type StatusBadgeProps =
   | { kind: "SeasonStatus"; value: SeasonStatus }
+  | { kind: "Voided"; record: VoidableRecord }
   | { kind: "FarmTaskStatus"; value: FarmTaskStatus }
   | { kind: "PaymentStatus"; value: PaymentStatus }
   | { kind: "RecordStatus"; value: RecordStatus }
@@ -78,6 +91,8 @@ function resolveBadge(props: Exclude<StatusBadgeProps, { kind: "QualityGrade" }>
       return { label: paymentStatusLabels[props.value], tone: paymentStatusTones[props.value] };
     case "RecordStatus":
       return { label: recordStatusLabels[props.value], tone: recordStatusTones[props.value] };
+    case "Voided":
+      return { label: voidedLabels[props.record], tone: "slate" };
     default:
       return derivedBadges[props.kind];
   }
