@@ -66,7 +66,12 @@ dotnet run --project src/HouseholdFarm.Api -- --seed
 
 - `dotnet ef database update` đưa database lên migration mới nhất. Chạy lại mỗi khi pull code có migration mới.
 - `-- --seed` tạo dữ liệu mẫu rồi thoát (không mở máy chủ). Lệnh **chỉ tạo khi database chưa có hộ nào**, chạy lại không nhân đôi dữ liệu.
-- Muốn tạo lại dữ liệu mẫu từ đầu: xóa database rồi chạy lại hai lệnh trên.
+- Muốn tạo lại dữ liệu mẫu từ đầu: xóa database rồi chạy lại hai lệnh trên. Lệnh báo lỗi giữa chừng cũng làm vậy: tài khoản và hộ
+  tạo trong một giao dịch, nhưng dữ liệu nghiệp vụ tạo qua từng service như khi dùng ứng dụng nên có thể đã ghi một phần.
+- Hộ mẫu A có đủ dữ liệu cho demo: hai vụ lúa đã chốt trên cùng thửa và một vụ đang canh tác, vụ dưa leo đang thu hoạch còn tồn,
+  vụ lên kế hoạch, vụ đã hủy; công việc chưa làm, trễ hạn, chờ bổ sung vật tư, hoàn thành, việc lặp; vật tư dưới ngưỡng; bán hàng
+  đã thu đủ, thu một phần, chưa thu; chi phí theo mùa vụ và chi phí chung. Ngày tính theo hôm nay nên chạy ngày nào cũng có việc trễ hạn.
+  Hộ mẫu B chỉ có một thửa, một cây trồng.
 - Database không ở máy mình (database demo): tài khoản Quản trị hệ thống **không** dùng mật khẩu mẫu. Trước khi chạy `--seed`, khai báo
   mật khẩu riêng (tối thiểu 8 ký tự, có chữ cái và chữ số); thiếu thì lệnh dừng, không tạo gì:
 
@@ -103,7 +108,7 @@ Tên, số điện thoại đều là giả.
 | `0900000022` | Thành viên hộ, không có quyền bổ sung | Hộ mẫu B |
 | `0900000023` | Nhân công | Hộ mẫu B |
 
-Hộ A có thửa `TD001`, `TD002` đang sử dụng và `TD003` ngừng sử dụng; hộ B có thửa `TD001`.
+Hộ A có thửa `TD001`, `TD002`, `TD004` đang sử dụng và `TD003` ngừng sử dụng; hộ B có thửa `TD001`.
 
 ## Build, test, chạy backend
 
