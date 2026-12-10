@@ -1,5 +1,6 @@
 import type { ProductionSeasonItem } from "@/features/reports/production/types";
 import type { Unit } from "@/lib/enums";
+import { formatSeasonName } from "@/lib/format";
 
 const MAX_CHART_SEASONS = 8;
 
@@ -46,7 +47,7 @@ export function buildProductionChartGroups(
     groups.push({
       unit,
       points: items.map((item) => {
-        const baseName = `${item.season.cropName} · ${item.season.plotCode}`;
+        const baseName = formatSeasonName(item.season);
         return {
           seasonId: item.season.seasonId,
           label: item.season.isProvisional ? `${baseName} (tạm tính)` : baseName,

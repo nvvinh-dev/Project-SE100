@@ -8,6 +8,7 @@ import { LoadingState } from "@/components/common/LoadingState";
 import { Pagination } from "@/components/common/Pagination";
 import { type ActiveFilter, SearchFilterBar } from "@/components/common/SearchFilterBar";
 import { StatusBadge } from "@/components/common/StatusBadge";
+import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -17,7 +18,7 @@ import type { FarmTaskListItem, FarmTaskQuery } from "@/features/farm-tasks/type
 import { SeasonSelect } from "@/features/seasons/components/SeasonSelect";
 import { farmTaskStatusLabels } from "@/lib/enum-labels";
 import { type FarmTaskStatus, farmTaskStatuses } from "@/lib/enums";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatSeasonName } from "@/lib/format";
 
 export type TaskStatusFilterValue = FarmTaskStatus | "Overdue";
 
@@ -36,6 +37,10 @@ interface FarmTaskListSectionProps {
   fixedSeasonId?: string;
   /** Giới hạn vào công việc giao cho chính người đang đăng nhập. */
   mineOnly?: boolean;
+  /** Chỉ lấy công việc đã hoàn thành nhưng còn vật tư dự kiến chưa ghi lượng thực dùng (FR-TSK-12, BR-TSK-13). */
+  unrecordedSupplyOnly?: boolean;
+  /** Xóa cả bộ lọc nhanh từ trang cha (ví dụ "Việc của tôi", "Chưa ghi vật tư"). */
+  onClearQuickFilters?: () => void;
   /** Vai trò Nhân công: ẩn bộ lọc người thực hiện và mùa vụ không cần thiết. */
   isWorker?: boolean;
   /** Bộ lọc ngày hoặc trễ hạn cố định từ tab nhắc việc. */
@@ -49,6 +54,8 @@ interface FarmTaskListSectionProps {
 export function FarmTaskListSection({
   fixedSeasonId,
   mineOnly = false,
+  unrecordedSupplyOnly = false,
+  onClearQuickFilters,
   isWorker = false,
   fixedConstraints,
   controlledState,
@@ -91,6 +98,7 @@ export function FarmTaskListSection({
     from: fixedConstraints?.from ?? (state.from || undefined),
     to: fixedConstraints?.to ?? (state.to || undefined),
     mine: mineOnly || undefined,
+    unrecordedSupply: unrecordedSupplyOnly || undefined,
   };
 
   const tasksQuery = useFarmTasks(query);
@@ -145,7 +153,8 @@ export function FarmTaskListSection({
     });
   }
 
-  const isFiltered = activeFilters.length > 0 || Boolean(state.search);
+  const hasQuickFilter = (!isWorker && mineOnly) || unrecordedSupplyOnly;
+  const isFiltered = activeFilters.length > 0 || Boolean(state.search) || hasQuickFilter;
 
   return (
     <div className="flex flex-col gap-4">
@@ -242,7 +251,11 @@ export function FarmTaskListSection({
       ) : tasksQuery.data.items.length === 0 ? (
         isFiltered ? (
           <EmptyState
-            onClearFilters={() =>
+            onClearFilters={() => {
+              if (onClearQuickFilters) {
+                onClearQuickFilters();
+                return;
+              }
               updateState({
                 search: undefined,
                 seasonId: undefined,
@@ -250,8 +263,8 @@ export function FarmTaskListSection({
                 statusFilter: undefined,
                 from: undefined,
                 to: undefined,
-              })
-            }
+              });
+            }}
           />
         ) : (
           <EmptyState message={emptyMessage} />
@@ -295,7 +308,7 @@ export function FarmTaskDataList({ items, includeSeason = true, isWorker = false
       ? [
           {
             header: "Mùa vụ",
-            cell: (item: FarmTaskListItem) => `${item.plotCode} · ${item.cropName}`,
+            cell: (item: FarmTaskListItem) => formatSeasonName(item),
           },
         ]
       : []),
@@ -313,6 +326,9 @@ export function FarmTaskDataList({ items, includeSeason = true, isWorker = false
         <div className="flex flex-wrap items-center gap-1.5">
           <StatusBadge kind="FarmTaskStatus" value={item.status} />
           {item.isOverdue && <StatusBadge kind="Overdue" />}
+          {!isWorker && item.hasUnrecordedSupplyUsage && (
+            <Badge className="bg-amber-100 text-amber-800">Chưa ghi vật tư</Badge>
+          )}
         </div>
       ),
     },
@@ -330,7 +346,7 @@ export function FarmTaskDataList({ items, includeSeason = true, isWorker = false
         </span>
       )}
       subtitle={(item) => {
-        const parts = [formatDate(item.scheduledDate), `${item.plotCode} · ${item.cropName}`];
+        const parts = [formatDate(item.scheduledDate), formatSeasonName(item)];
         if (!isWorker) {
           parts.push(item.assigneeName ?? "Chưa giao");
         }
@@ -340,6 +356,9 @@ export function FarmTaskDataList({ items, includeSeason = true, isWorker = false
         <div className="flex flex-col items-end gap-1">
           <StatusBadge kind="FarmTaskStatus" value={item.status} />
           {item.isOverdue && <StatusBadge kind="Overdue" />}
+          {!isWorker && item.hasUnrecordedSupplyUsage && (
+            <Badge className="bg-amber-100 text-amber-800">Chưa ghi vật tư</Badge>
+          )}
         </div>
       )}
       columns={columns}

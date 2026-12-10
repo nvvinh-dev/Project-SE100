@@ -13,6 +13,12 @@ const OTHER_MAX = 200;
 // Cột numeric(18,2): tối đa 16 chữ số phần nguyên, 2 chữ số sau dấu phẩy.
 const AREA_PATTERN = /^\d{1,16}(?:[.,]\d{1,2})?$/;
 
+/** Chữ trong ô diện tích đúng định dạng lưu được: số dương, tối đa 2 chữ số sau dấu phẩy. */
+export function isValidAreaInput(text: string): boolean {
+  const trimmed = text.trim();
+  return AREA_PATTERN.test(trimmed) && (parseDecimalInput(trimmed) ?? 0) > 0;
+}
+
 /** Đơn vị nhập diện tích trên form; database chỉ lưu m² (FR-HH-10). */
 export const areaInputUnits = ["m2", "sao"] as const;
 export type AreaInputUnit = (typeof areaInputUnits)[number];
@@ -108,6 +114,17 @@ export function areaInputToM2(text: string, unit: AreaInputUnit, saoAreaM2: numb
     return value;
   }
   return saoAreaM2 === null ? null : Math.round(value * saoAreaM2 * 100) / 100;
+}
+
+/**
+ * Chữ cho ô diện tích theo đơn vị đang chọn từ số m² (FR-HH-10), dùng khi đổi đơn vị: 2 chữ số lẻ, dấu phẩy thập phân.
+ * Theo sào mà hộ không có hệ số thì `null`.
+ */
+export function areaM2ToInput(areaM2: number, unit: AreaInputUnit, saoAreaM2: number | null): string | null {
+  if (unit === "m2") {
+    return String(areaM2).replace(".", ",");
+  }
+  return saoAreaM2 === null ? null : String(Math.round((areaM2 / saoAreaM2) * 100) / 100).replace(".", ",");
 }
 
 /** Diện tích thửa để hiển thị: `1.500 m²`, hộ có hệ số sào thì thêm `(4,17 sào)` bên cạnh (FR-HH-10). */

@@ -5,6 +5,7 @@ using HouseholdFarm.Api.Common.Errors;
 using HouseholdFarm.Api.Common.Persistence;
 using HouseholdFarm.Api.Common.Responses;
 using HouseholdFarm.Api.Data;
+using HouseholdFarm.Api.Domain.Common;
 using HouseholdFarm.Api.Domain.Entities;
 using HouseholdFarm.Api.Domain.Enums;
 using Microsoft.AspNetCore.Identity;
@@ -13,6 +14,7 @@ using Microsoft.EntityFrameworkCore;
 namespace HouseholdFarm.Api.Features.Admin;
 
 // Bảng tài khoản và hộ không có Global Query Filter: module này đọc tài khoản của mọi hộ, chỉ trừ tài khoản Quản trị.
+// Bảng nghiệp vụ chỉ được đọc ở truy cập hỗ trợ (BR-USR-16).
 public sealed class AdminService(
     AppDbContext db,
     UserManager<ApplicationUser> userManager,
@@ -25,6 +27,7 @@ public sealed class AdminService(
         u.FullName,
         u.PhoneNumber!,
         u.Role,
+        u.HouseholdId!.Value,
         u.Household!.Code,
         u.Household.Name,
         u.IsLocked,
@@ -139,6 +142,74 @@ public sealed class AdminService(
             // BR-USR-04: kết thúc mọi phiên; Chủ hộ đăng nhập lại bằng mật khẩu mới.
             await refreshTokenRevoker.RevokeAllAsync(user.Id, ct);
         }, ct);
+
+    public async Task<HouseholdSupportSummaryResponse> SupportAccessAsync(
+        Guid householdId,
+        SupportAccessRequest request,
+        CancellationToken ct)
+    {
+        currentUser.EnsureSystemAdmin();
+
+        var household = await db.Households.AsNoTracking()
+            .Where(h => h.Id == householdId)
+            .Select(h => new SupportHouseholdItem(h.Id, h.Code, h.Name, h.ProductionAddress, h.ContactInfo, h.CreatedAt))
+            .SingleOrDefaultAsync(ct)
+            ?? throw AppException.NotFound("hộ");
+
+        var members = await HouseholdAccounts().AsNoTracking()
+            .Where(u => u.HouseholdId == householdId)
+            .OrderBy(u => u.Role).ThenBy(u => u.FullName).ThenBy(u => u.Id)
+            .Select(u => new SupportMemberItem(u.Id, u.FullName, u.Role, u.IsLocked))
+            .ToListAsync(ct);
+
+        // BR-USR-16: chỗ duy nhất bỏ qua lọc theo hộ (Quản trị không thuộc hộ nào), nên mọi truy vấn dưới đây phải lọc tay
+        // đúng hộ được xem.
+        var plots = await OfHousehold(db.Plots, householdId)
+            .OrderBy(p => p.Code)
+            .Select(p => new SupportPlotItem(p.Id, p.Code, p.AreaM2, p.LocationDescription, p.SoilType, p.WaterSource, p.Status))
+            .ToListAsync(ct);
+
+        var crops = await OfHousehold(db.Crops, householdId)
+            .OrderBy(c => c.Name)
+            .Select(c => new SupportCropItem(c.Id, c.Name, c.Group, c.YieldUnit, c.Status))
+            .ToListAsync(ct);
+
+        var seasons = await OfHousehold(db.Seasons, householdId)
+            .OrderByDescending(s => s.StartDate).ThenBy(s => s.Id)
+            .Select(s => new SupportSeasonItem(
+                s.Id,
+                s.Plot.Code,
+                s.Plot.LocationDescription,
+                s.Crop.Name,
+                s.StartDate,
+                s.ExpectedHarvestDate,
+                s.Status))
+            .ToListAsync(ct);
+
+        var taskCounts = await OfHousehold(db.FarmTasks, householdId)
+            .GroupBy(t => t.Status)
+            .Select(g => new { Status = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(g => g.Status, g => g.Count, ct);
+
+        // BR-USR-16: mỗi lần xem một dòng nhật ký vào hộ được xem để Chủ hộ thấy (FR-AUD-03); lưu xong mới trả dữ liệu.
+        audit.Log(householdId, AuditActions.HouseholdSupportAccess, householdId, null, null, request.Reason.Trim());
+        await db.SaveChangesAsync(ct);
+
+        return new HouseholdSupportSummaryResponse(
+            household,
+            members,
+            plots,
+            crops,
+            seasons,
+            Enum.GetValues<FarmTaskStatus>()
+                .Select(status => new SupportFarmTaskCountItem(status, taskCounts.GetValueOrDefault(status)))
+                .ToList());
+    }
+
+    // Bỏ đúng bộ lọc theo hộ (không bỏ các bộ lọc khác nếu có) rồi lọc tay theo hộ được xem; chỉ đọc.
+    private static IQueryable<T> OfHousehold<T>(IQueryable<T> source, Guid householdId)
+        where T : class, IHouseholdOwned =>
+        source.IgnoreQueryFilters([AppDbContext.HouseholdFilter]).AsNoTracking().Where(e => e.HouseholdId == householdId);
 
     // Khung chung của thao tác lên một tài khoản: chỉ Quản trị; khóa dòng người dùng trước khi đọc, cùng thứ tự khóa với luồng
     // xác thực và thao tác của Chủ hộ; giao dịch bao cả nhật ký và thu hồi phiên (BR-GEN-07).

@@ -20,10 +20,11 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useCancelFarmTask, useFarmTask, useFarmTasks } from "@/features/farm-tasks/queries";
-import { formatFarmTaskTitle } from "@/features/farm-tasks/task-format";
+import { formatDurationMinutes, formatFarmTaskTitle } from "@/features/farm-tasks/task-format";
 import type { CancelRecurrenceGroupResponse, FarmTaskDetail, FarmTaskResponse } from "@/features/farm-tasks/types";
 import { ApiError } from "@/lib/api-error";
 import { useCurrentUser } from "@/lib/auth/use-current-user";
+import { formatPlotName, formatSeasonName } from "@/lib/format";
 
 function isOwnerOrMemberDetail(task: FarmTaskDetail): task is FarmTaskResponse {
   return "createdById" in task;
@@ -124,7 +125,7 @@ export function FarmTaskDetailPage() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title={title}
-        description={`${task.plotCode} · ${task.cropName}`}
+        description={formatSeasonName(task)}
         backTo="/tasks"
         action={
           <div className="flex items-center gap-2">
@@ -190,20 +191,19 @@ export function FarmTaskDetailPage() {
         <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
           <InfoRow label="Mùa vụ">
             {isWorker ? (
-              `${task.plotCode} · ${task.cropName}`
+              formatSeasonName(task)
             ) : (
               <Link to={`/seasons/${task.seasonId}`} className="text-primary underline-offset-4 hover:underline">
-                {task.plotCode} · {task.cropName}
+                {formatSeasonName(task)}
               </Link>
             )}
           </InfoRow>
+          <InfoRow label="Thửa đất">{formatPlotName(task.plotCode, task.plotLocationDescription)}</InfoRow>
           <InfoRow label="Ngày dự kiến">
             <DateText value={task.scheduledDate} />
           </InfoRow>
           {!isWorker && <InfoRow label="Người thực hiện">{task.assigneeName ?? "Chưa giao người"}</InfoRow>}
-          <InfoRow label="Thời lượng dự kiến">
-            {task.plannedDurationMinutes !== null ? `${task.plannedDurationMinutes} phút` : "—"}
-          </InfoRow>
+          <InfoRow label="Thời lượng dự kiến">{formatDurationMinutes(task.plannedDurationMinutes) ?? "—"}</InfoRow>
           <InfoRow label="Ghi chú" wide>
             {task.note ?? "—"}
           </InfoRow>
@@ -251,9 +251,7 @@ export function FarmTaskDetailPage() {
             <InfoRow label="Ngày thực hiện">
               {task.performedDate ? <DateText value={task.performedDate} /> : "—"}
             </InfoRow>
-            <InfoRow label="Thời lượng thực tế">
-              {task.actualDurationMinutes !== null ? `${task.actualDurationMinutes} phút` : "—"}
-            </InfoRow>
+            <InfoRow label="Thời lượng thực tế">{formatDurationMinutes(task.actualDurationMinutes) ?? "—"}</InfoRow>
             <InfoRow label="Ghi chú bất thường" wide>
               {task.abnormalNote ?? "—"}
             </InfoRow>

@@ -1,5 +1,6 @@
 import type { UseFormSetError } from "react-hook-form";
 import { z } from "zod";
+import { hoursInputToMinutes, minutesToHoursInput } from "@/features/farm-tasks/task-format";
 import type {
   CreateFarmTaskRequest,
   FarmTaskResponse,
@@ -66,10 +67,10 @@ export function farmTaskFormSchema() {
       }
 
       if (data.plannedDurationMinutes.length > 0) {
-        if (!POSITIVE_INT_PATTERN.test(data.plannedDurationMinutes) || Number(data.plannedDurationMinutes) <= 0) {
+        if (hoursInputToMinutes(data.plannedDurationMinutes) === null) {
           ctx.addIssue({
             code: "custom",
-            message: "Thời lượng dự kiến phải là số nguyên dương (phút).",
+            message: "Thời lượng dự kiến phải lớn hơn 0 (giờ), ví dụ 1 hoặc 1,5.",
             path: ["plannedDurationMinutes"],
           });
         }
@@ -120,7 +121,7 @@ export function farmTaskToFormValues(task: FarmTaskResponse): FarmTaskFormValues
     scheduledDate: task.scheduledDate,
     intervalDays: "7",
     assigneeId: task.assigneeId ?? "",
-    plannedDurationMinutes: task.plannedDurationMinutes !== null ? String(task.plannedDurationMinutes) : "",
+    plannedDurationMinutes: minutesToHoursInput(task.plannedDurationMinutes),
     note: task.note ?? "",
     supplies: task.supplyUsages.map((u) => ({
       supplyId: u.supplyId,
@@ -143,7 +144,7 @@ export function toCreateFarmTaskRequest(values: FarmTaskFormOutput): CreateFarmT
     typeOther: values.type === "Other" ? values.typeOther : null,
     scheduledDate: values.scheduledDate,
     assigneeId: values.assigneeId || null,
-    plannedDurationMinutes: values.plannedDurationMinutes ? Number(values.plannedDurationMinutes) : null,
+    plannedDurationMinutes: values.plannedDurationMinutes ? hoursInputToMinutes(values.plannedDurationMinutes) : null,
     note: values.note || null,
     supplies: mapPlannedSupplies(values),
     recurrenceIntervalDays: values.isRecurring ? Number(values.intervalDays) : null,
@@ -156,7 +157,7 @@ export function toUpdateFarmTaskRequest(values: FarmTaskFormOutput, version: num
     typeOther: values.type === "Other" ? values.typeOther : null,
     scheduledDate: values.scheduledDate,
     assigneeId: values.assigneeId || null,
-    plannedDurationMinutes: values.plannedDurationMinutes ? Number(values.plannedDurationMinutes) : null,
+    plannedDurationMinutes: values.plannedDurationMinutes ? hoursInputToMinutes(values.plannedDurationMinutes) : null,
     note: values.note || null,
     supplies: mapPlannedSupplies(values),
     version,

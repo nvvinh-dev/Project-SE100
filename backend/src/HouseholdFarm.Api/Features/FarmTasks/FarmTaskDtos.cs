@@ -81,6 +81,7 @@ public sealed record FarmTaskResponse(
     Guid SeasonId,
     Guid PlotId,
     string PlotCode,
+    string? PlotLocationDescription,
     Guid CropId,
     string CropName,
     Guid? AssigneeId,
@@ -120,6 +121,7 @@ public sealed record WorkerFarmTaskResponse(
     Guid SeasonId,
     Guid PlotId,
     string PlotCode,
+    string? PlotLocationDescription,
     Guid CropId,
     string CropName,
     Guid? AssigneeId,
@@ -146,6 +148,7 @@ public sealed record FarmTaskListItem(
     Guid SeasonId,
     Guid PlotId,
     string PlotCode,
+    string? PlotLocationDescription,
     Guid CropId,
     string CropName,
     FarmTaskType Type,
@@ -157,7 +160,9 @@ public sealed record FarmTaskListItem(
     FarmTaskStatus Status,
     bool IsOverdue,
     DateOnly? PerformedDate,
-    Guid? RecurrenceGroupId);
+    Guid? RecurrenceGroupId,
+    bool HasUnrecordedSupplyUsage,
+    IReadOnlyList<string> UnrecordedSupplyNames);
 
 /// <summary>Tham số tìm kiếm, lọc danh sách công việc (FR-TSK-09).</summary>
 public sealed record FarmTaskQuery : PageQuery
@@ -178,6 +183,9 @@ public sealed record FarmTaskQuery : PageQuery
 
     /// <summary>Chỉ lấy công việc được giao cho chính người đang đăng nhập.</summary>
     public bool Mine { get; init; }
+
+    /// <summary>Chỉ lấy công việc đã hoàn thành nhưng còn vật tư dự kiến chưa ghi lượng thực dùng (FR-TSK-12, BR-TSK-13).</summary>
+    public bool UnrecordedSupply { get; init; }
 }
 
 /// <summary>Nhắc việc theo mốc ngày Việt Nam: Trễ hạn, Hôm nay, Sắp tới (FR-TSK-08, BR-TSK-12).</summary>

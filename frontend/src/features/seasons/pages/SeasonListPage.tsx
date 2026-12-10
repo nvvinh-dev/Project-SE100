@@ -17,12 +17,12 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { usePlots } from "@/features/plots/queries";
 import { useSeasons } from "@/features/seasons/queries";
 import type { SeasonQuery } from "@/features/seasons/types";
-import { computeYieldProgressPercent, formatYieldDeviation } from "@/features/seasons/utils";
+import { computeYieldProgressPercent, formatSeasonYieldProgressLabel } from "@/features/seasons/utils";
 import { ACCESS, canAccess } from "@/lib/auth/access";
 import { useCurrentUser } from "@/lib/auth/use-current-user";
 import { seasonStatusLabels } from "@/lib/enum-labels";
 import { seasonStatuses } from "@/lib/enums";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatPlotName, formatSeasonName } from "@/lib/format";
 
 const PAGE_SIZE_OPTIONS = 100;
 
@@ -74,7 +74,7 @@ export function SeasonListPage() {
     query.plotId
       ? {
           key: "plotId",
-          label: `Thửa: ${selectedPlot ? selectedPlot.code : "Thửa đã chọn"}`,
+          label: `Thửa: ${selectedPlot ? formatPlotName(selectedPlot.code, selectedPlot.locationDescription) : "Thửa đã chọn"}`,
           onRemove: () => updateParams({ plotId: undefined }),
         }
       : undefined,
@@ -242,36 +242,42 @@ export function SeasonListPage() {
             items={seasons.data.items}
             getKey={(season) => season.id}
             getHref={(season) => `/seasons/${season.id}`}
-            title={(season) => `${season.cropName} · ${season.plotCode}`}
-            subtitle={(season) => (
-              <div className="flex flex-col gap-0.5">
-                <div>
-                  <DateText value={season.startDate} /> → <DateText value={season.expectedHarvestDate} />
-                </div>
-                <div className="flex flex-col gap-1">
+            title={(season) => formatSeasonName(season)}
+            subtitle={(season) => {
+              const progressLabel = formatSeasonYieldProgressLabel(
+                season.status,
+                season.harvestedYield,
+                season.targetYield,
+                season.yieldDeviation,
+              );
+              return (
+                <div className="flex flex-col gap-0.5">
                   <div>
-                    <QuantityText value={season.harvestedYield} unit={season.yieldUnit} /> /{" "}
-                    <QuantityText value={season.targetYield} unit={season.yieldUnit} />
-                    {season.harvestedYield > 0 && season.targetYield > 0 && (
-                      <span className="ml-1.5 text-xs text-muted-foreground">
-                        ({formatYieldDeviation(season.yieldDeviation)})
-                      </span>
-                    )}
+                    <DateText value={season.startDate} /> → <DateText value={season.expectedHarvestDate} />
                   </div>
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-secondary">
-                    <div
-                      className="h-full bg-emerald-600"
-                      style={{ width: `${computeYieldProgressPercent(season.harvestedYield, season.targetYield)}%` }}
-                    />
+                  <div className="flex flex-col gap-1">
+                    <div>
+                      <QuantityText value={season.harvestedYield} unit={season.yieldUnit} /> /{" "}
+                      <QuantityText value={season.targetYield} unit={season.yieldUnit} />
+                      {progressLabel && (
+                        <span className="ml-1.5 text-xs text-muted-foreground">({progressLabel})</span>
+                      )}
+                    </div>
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-secondary">
+                      <div
+                        className="h-full bg-emerald-600"
+                        style={{ width: `${computeYieldProgressPercent(season.harvestedYield, season.targetYield)}%` }}
+                      />
+                    </div>
                   </div>
                 </div>
-              </div>
-            )}
+              );
+            }}
             badge={(season) => <StatusBadge kind="SeasonStatus" value={season.status} />}
             columns={[
               {
                 header: "Mùa vụ",
-                cell: (season) => `${season.cropName} · ${season.plotCode}`,
+                cell: (season) => formatSeasonName(season),
               },
               {
                 header: "Thời gian",
@@ -283,16 +289,21 @@ export function SeasonListPage() {
               },
               {
                 header: "Sản lượng",
-                cell: (season) => (
-                  <div className="flex flex-col items-end gap-1">
-                    <span>
-                      <QuantityText value={season.harvestedYield} unit={season.yieldUnit} /> /{" "}
-                      <QuantityText value={season.targetYield} unit={season.yieldUnit} />
-                      {season.harvestedYield > 0 && season.targetYield > 0 && (
-                        <span className="ml-1.5 text-xs text-muted-foreground">
-                          ({formatYieldDeviation(season.yieldDeviation)})
-                        </span>
-                      )}
+                cell: (season) => {
+                  const progressLabel = formatSeasonYieldProgressLabel(
+                    season.status,
+                    season.harvestedYield,
+                    season.targetYield,
+                    season.yieldDeviation,
+                  );
+                  return (
+                    <div className="flex flex-col items-end gap-1">
+                      <span>
+                        <QuantityText value={season.harvestedYield} unit={season.yieldUnit} /> /{" "}
+                        <QuantityText value={season.targetYield} unit={season.yieldUnit} />
+                        {progressLabel && (
+                          <span className="ml-1.5 text-xs text-muted-foreground">({progressLabel})</span>
+                        )}
                     </span>
                     <div className="h-1.5 w-32 overflow-hidden rounded-full bg-secondary">
                       <div
@@ -301,7 +312,8 @@ export function SeasonListPage() {
                       />
                     </div>
                   </div>
-                ),
+                  );
+                },
                 className: "text-right",
               },
               {

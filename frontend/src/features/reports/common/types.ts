@@ -14,6 +14,7 @@ export interface ReportSeasonSummary {
   seasonId: string;
   plotId: string;
   plotCode: string;
+  plotLocationDescription?: string | null;
   cropId: string;
   cropName: string;
   yieldUnit: Unit;

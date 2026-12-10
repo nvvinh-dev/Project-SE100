@@ -6,8 +6,9 @@ import {
   PlayIcon,
   PlusIcon,
   RotateCcwIcon,
+  WheatIcon,
 } from "lucide-react";
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { DateText } from "@/components/common/DateText";
@@ -39,7 +40,7 @@ import { SeasonSummaryCard } from "@/features/ai/components/SeasonSummaryCard";
 import { FarmTaskListSection } from "@/features/farm-tasks/components/FarmTaskListSection";
 import { HarvestListSection } from "@/features/harvests/components/HarvestListSection";
 import { SeasonNotesTab } from "@/features/seasons/components/SeasonNotesTab";
-import { formatYieldDeviation } from "@/features/seasons/utils";
+import { formatSeasonYieldProgressLabel } from "@/features/seasons/utils";
 import {
   useCancelSeason,
   useCloseSeason,
@@ -50,6 +51,8 @@ import {
 import { ApiError, type ConfirmationItem, getConfirmationItems } from "@/lib/api-error";
 import { ACCESS, canAccess } from "@/lib/auth/access";
 import { useCurrentUser } from "@/lib/auth/use-current-user";
+import { userRoleLabels } from "@/lib/enum-labels";
+import { formatSeasonName } from "@/lib/format";
 
 type TabKey = "overview" | "tasks" | "harvests" | "finance" | "notes";
 
@@ -65,6 +68,25 @@ export function SeasonDetailPage() {
   const reopenMutation = useReopenSeason(id);
 
   const [activeTab, setActiveTab] = useState<TabKey>("overview");
+  const tabsRef = useRef<HTMLDivElement | null>(null);
+  const [canScrollTabsLeft, setCanScrollTabsLeft] = useState(false);
+  const [canScrollTabsRight, setCanScrollTabsRight] = useState(false);
+
+  const updateTabScrollIndicators = useCallback(() => {
+    const el = tabsRef.current;
+    if (!el) return;
+    setCanScrollTabsLeft(el.scrollLeft > 4);
+    setCanScrollTabsRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+  }, []);
+
+  useEffect(() => {
+    updateTabScrollIndicators();
+    const el = tabsRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(updateTabScrollIndicators);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [updateTabScrollIndicators, season?.id, season?.isOutOfScope, season?.financialSummary]);
   const [starting, setStarting] = useState(false);
   const [showStartConfirm, setShowStartConfirm] = useState(false);
 
@@ -179,12 +201,19 @@ export function SeasonDetailPage() {
     season.targetYield > 0
       ? Math.min(100, Math.round((season.harvestedYield / season.targetYield) * 100))
       : 0;
+  const yieldProgressLabel = formatSeasonYieldProgressLabel(
+    season.status,
+    season.harvestedYield,
+    season.targetYield,
+    season.yieldDeviation,
+  );
+  const canHarvest = !season.isOutOfScope && season.status === "InProgress";
 
   return (
     <div className="space-y-4 pb-12">
       {/* Header */}
       <PageHeader
-        title={`${season.cropName} · ${season.plotCode}`}
+        title={formatSeasonName(season)}
         backTo="/seasons"
         action={
           <DropdownMenu>
@@ -209,6 +238,14 @@ export function SeasonDetailPage() {
                 <DropdownMenuItem onClick={() => navigate(`/seasons/${id}/supply-plans`)}>
                   Vật tư dự kiến
                 </DropdownMenuItem>
+              )}
+              {season.canClose && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem disabled={closing} onClick={() => void handleClose(false)}>
+                    Chốt mùa vụ
+                  </DropdownMenuItem>
+                </>
               )}
               {season.canReopen && (
                 <>
@@ -262,16 +299,14 @@ export function SeasonDetailPage() {
 
         {/* Sản lượng & tiến độ */}
         <div className="space-y-1.5">
-          <div className="flex justify-between text-xs font-medium">
+          <div className="flex flex-wrap justify-between gap-1 text-xs font-medium">
             <span>
               Mục tiêu: <QuantityText value={season.targetYield} unit={season.yieldUnit} />
             </span>
             <span>
-              Đã thu: <QuantityText value={season.harvestedYield} unit={season.yieldUnit} /> ({progressPercent}%)
-              {season.harvestedYield > 0 && season.targetYield > 0 && (
-                <span className="ml-1 text-muted-foreground">
-                  (Chênh lệch {formatYieldDeviation(season.yieldDeviation)})
-                </span>
+              Đã thu: <QuantityText value={season.harvestedYield} unit={season.yieldUnit} />
+              {yieldProgressLabel && (
+                <span className="ml-1 text-muted-foreground">({yieldProgressLabel})</span>
               )}
             </span>
           </div>
@@ -283,7 +318,7 @@ export function SeasonDetailPage() {
           </div>
         </div>
 
-        {/* Nút hành động chính theo trạng thái */}
+        {/* Nút hành động chính theo trạng thái (06-ui-screens.md mục 5.2 ý 3) */}
         {season.canStart && (
           <Button
             className="w-full bg-emerald-600 hover:bg-emerald-700 text-white"
@@ -294,14 +329,12 @@ export function SeasonDetailPage() {
             {starting ? "Đang xử lý..." : "Bắt đầu mùa vụ"}
           </Button>
         )}
-        {season.canClose && (
-          <Button
-            className="w-full bg-emerald-600 hover:bg-emerald-700 text-white"
-            onClick={() => handleClose(false)}
-            disabled={closing}
-          >
-            <CheckCircle2Icon className="mr-2 h-4 w-4" />
-            {closing ? "Đang chốt mùa vụ..." : "Chốt mùa vụ"}
+        {canHarvest && (
+          <Button asChild className="w-full bg-emerald-600 hover:bg-emerald-700 text-white">
+            <Link to={`/harvests/new?seasonId=${id}`}>
+              <WheatIcon className="mr-2 h-4 w-4" />
+              Thu hoạch
+            </Link>
           </Button>
         )}
         {season.canReopen && (
@@ -320,8 +353,13 @@ export function SeasonDetailPage() {
         )}
       </div>
 
-      {/* Tabs */}
-      <div className="flex border-b overflow-x-auto text-sm font-medium">
+      {/* Tabs cuộn ngang có bóng mờ hai đầu báo còn tab */}
+      <div className="relative">
+        <div
+          ref={tabsRef}
+          onScroll={updateTabScrollIndicators}
+          className="flex border-b overflow-x-auto text-sm font-medium"
+        >
         <button
           onClick={() => setActiveTab("overview")}
           className={`px-4 py-2.5 whitespace-nowrap border-b-2 transition-colors ${
@@ -380,6 +418,19 @@ export function SeasonDetailPage() {
             Ghi chú
           </button>
         )}
+        </div>
+        {canScrollTabsLeft && (
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-y-0 left-0 w-8 bg-gradient-to-r from-background to-transparent"
+          />
+        )}
+        {canScrollTabsRight && (
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-background to-transparent"
+          />
+        )}
       </div>
 
       {/* Nội dung Tab */}
@@ -427,8 +478,15 @@ export function SeasonDetailPage() {
                   className="flex items-center justify-between rounded-md bg-background p-2.5 border hover:bg-muted/50"
                 >
                   <span className="flex items-center gap-2">
-                    <CheckCircle2Icon className="h-4 w-4 text-muted-foreground" />
-                    Phân công người vào mùa vụ
+                    <CheckCircle2Icon
+                      className={
+                        season.assignments.length > 0 ? "h-4 w-4 text-green-600" : "h-4 w-4 text-muted-foreground"
+                      }
+                    />
+                    <span>Phân công người vào mùa vụ</span>
+                    {season.assignments.length > 0 && (
+                      <span className="text-xs text-muted-foreground">({season.assignments.length} người)</span>
+                    )}
                   </span>
                   <ChevronRightIcon className="h-4 w-4 text-muted-foreground" />
                 </Link>
@@ -515,7 +573,7 @@ export function SeasonDetailPage() {
                       key={a.id}
                       className="inline-flex items-center rounded-full bg-secondary px-2.5 py-0.5 text-xs font-medium"
                     >
-                      {a.fullName} ({a.role === "Member" ? "Thành viên" : "Nhân công"})
+                      {a.fullName} ({userRoleLabels[a.role]})
                     </span>
                   ))}
                 </div>

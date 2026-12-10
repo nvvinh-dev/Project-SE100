@@ -26,6 +26,7 @@ export interface SeasonResponse {
   id: string;
   plotId: string;
   plotCode: string;
+  plotLocationDescription?: string | null;
   cropId: string;
   cropName: string;
   yieldUnit: Unit;
@@ -68,6 +69,7 @@ export interface SeasonListItem {
   id: string;
   plotId: string;
   plotCode: string;
+  plotLocationDescription?: string | null;
   cropId: string;
   cropName: string;
   yieldUnit: Unit;
@@ -103,6 +105,7 @@ export interface SeasonOptionItem {
   status: SeasonStatus;
   plotId: string;
   plotCode: string;
+  plotLocationDescription?: string | null;
   cropId: string;
   cropName: string;
   yieldUnit: Unit;
@@ -140,6 +143,7 @@ export interface SeasonDetailResponse {
   id: string;
   plotId: string;
   plotCode: string;
+  plotLocationDescription?: string | null;
   cropId: string;
   cropName: string;
   yieldUnit: Unit;

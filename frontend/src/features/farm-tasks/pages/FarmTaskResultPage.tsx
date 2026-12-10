@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Controller, type Control, useFieldArray, useForm, useWatch } from "react-hook-form";
 import { Link, useNavigate, useParams } from "react-router";
 import { NotFoundPage } from "@/app/pages/NotFoundPage";
+import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { ErrorAlert } from "@/components/common/ErrorAlert";
 import { FormActionBar } from "@/components/common/FormActionBar";
 import { LoadingState } from "@/components/common/LoadingState";
@@ -36,13 +37,14 @@ import {
   type RecordResultFormValues,
   toRecordFarmTaskResultRequest,
 } from "@/features/farm-tasks/result-schemas";
-import { formatFarmTaskTitle } from "@/features/farm-tasks/task-format";
+import { formatDurationMinutes, formatFarmTaskTitle, minutesToHoursInput } from "@/features/farm-tasks/task-format";
 import type { FarmTaskDetail, FarmTaskResponse } from "@/features/farm-tasks/types";
 import { SupplySelect } from "@/features/supplies/components/SupplySelect";
 import { useSupply } from "@/features/supplies/queries";
 import { ApiError } from "@/lib/api-error";
 import { useCurrentUser } from "@/lib/auth/use-current-user";
 import { unitLabels } from "@/lib/enum-labels";
+import { formatSeasonName } from "@/lib/format";
 
 function isHouseholdTask(task: FarmTaskDetail): task is FarmTaskResponse {
   return "createdById" in task;
@@ -134,6 +136,7 @@ function FarmTaskResultForm({ task, isWorker }: FarmTaskResultFormProps) {
   const recordMutation = useRecordFarmTaskResult(task.id);
   const [submitError, setSubmitError] = useState<unknown>(null);
   const [pendingValues, setPendingValues] = useState<RecordResultFormOutput | null>(null);
+  const [workerConfirmOpen, setWorkerConfirmOpen] = useState(false);
   const [reasonOpen, setReasonOpen] = useState(false);
   const [reasonError, setReasonError] = useState<unknown>(null);
   const [insufficientError, setInsufficientError] = useState<ApiError | null>(null);
@@ -192,7 +195,14 @@ function FarmTaskResultForm({ task, isWorker }: FarmTaskResultFormProps) {
   }
 
   function handleFormSubmit(values: RecordResultFormOutput) {
-    if (!isWorker && values.status === "Done" && hasSupplyAdjustmentRequiringReason(task, values.supplies)) {
+    // BR-TSK-07: Nhân công sau khi xác nhận hoàn thành không thể tự sửa lại kết quả nên phải xác nhận trước khi gửi.
+    if (isWorker) {
+      setPendingValues(values);
+      setWorkerConfirmOpen(true);
+      return;
+    }
+
+    if (values.status === "Done" && hasSupplyAdjustmentRequiringReason(task, values.supplies)) {
       setPendingValues(values);
       setReasonError(null);
       setReasonOpen(true);
@@ -262,7 +272,7 @@ function FarmTaskResultForm({ task, isWorker }: FarmTaskResultFormProps) {
       form.setValue("performedDate", draft.performedDate, options);
     }
     if (draft.actualDurationMinutes !== null) {
-      form.setValue("actualDurationMinutes", String(draft.actualDurationMinutes), options);
+      form.setValue("actualDurationMinutes", minutesToHoursInput(draft.actualDurationMinutes), options);
     }
     if (draft.abnormalNote) {
       form.setValue("abnormalNote", draft.abnormalNote, options);
@@ -275,7 +285,7 @@ function FarmTaskResultForm({ task, isWorker }: FarmTaskResultFormProps) {
     }
 
     for (const supply of draft.supplies) {
-      const quantity = supply.actualQuantity !== null ? String(supply.actualQuantity) : "";
+      const quantity = supply.actualQuantity !== null ? String(supply.actualQuantity).replace(".", ",") : "";
       const index = supply.supplyId
         ? form.getValues("supplies").findIndex((row) => row.supplyId === supply.supplyId)
         : -1;
@@ -302,7 +312,7 @@ function FarmTaskResultForm({ task, isWorker }: FarmTaskResultFormProps) {
     <div className="flex flex-col gap-6">
       <PageHeader
         title={pageTitle}
-        description={`${formatFarmTaskTitle(task)} · ${task.plotCode} · ${task.cropName}`}
+        description={`${formatFarmTaskTitle(task)} · ${formatSeasonName(task)}`}
         backTo={`/tasks/${task.id}`}
       />
 
@@ -365,13 +375,16 @@ function FarmTaskResultForm({ task, isWorker }: FarmTaskResultFormProps) {
             control={form.control}
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor="result-duration">Thời lượng thực tế (phút)</FieldLabel>
+                <FieldLabel htmlFor="result-duration">Thời lượng thực tế (giờ)</FieldLabel>
                 <Input
                   {...field}
                   id="result-duration"
-                  inputMode="numeric"
+                  inputMode="decimal"
+                  autoComplete="off"
                   placeholder={
-                    task.plannedDurationMinutes !== null ? `Dự kiến ${task.plannedDurationMinutes} phút` : "Ví dụ: 60"
+                    formatDurationMinutes(task.plannedDurationMinutes)
+                      ? `Dự kiến ${formatDurationMinutes(task.plannedDurationMinutes)}`
+                      : "Ví dụ: 1 hoặc 1,5"
                   }
                   aria-invalid={fieldState.invalid}
                 />
@@ -472,10 +485,33 @@ function FarmTaskResultForm({ task, isWorker }: FarmTaskResultFormProps) {
         <FormActionBar
           backTo={`/tasks/${task.id}`}
           isDirty={form.formState.isDirty}
-          submitLabel={isWaitingForSupply ? "Chuyển Chờ vật tư" : isAlreadyDone ? "Lưu bổ sung" : "Lưu kết quả"}
+          submitLabel={
+            isWorker
+              ? "Đã làm xong"
+              : isWaitingForSupply
+                ? "Chuyển Chờ vật tư"
+                : isAlreadyDone
+                  ? "Lưu bổ sung"
+                  : "Lưu kết quả"
+          }
           pending={recordMutation.isPending}
         />
       </form>
+
+      <ConfirmDialog
+        open={workerConfirmOpen}
+        onOpenChange={setWorkerConfirmOpen}
+        title="Xác nhận đã làm xong công việc?"
+        description="Sau khi xác nhận hoàn thành, bạn sẽ không thể tự sửa lại kết quả công việc này."
+        confirmLabel="Đã làm xong"
+        pending={recordMutation.isPending}
+        onConfirm={() => {
+          setWorkerConfirmOpen(false);
+          if (pendingValues) {
+            void executeSubmit(pendingValues, null);
+          }
+        }}
+      />
 
       <ReasonDialog
         open={reasonOpen}

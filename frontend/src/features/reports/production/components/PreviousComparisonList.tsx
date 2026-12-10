@@ -1,6 +1,6 @@
 import type { PreviousSeasonCompareBy, ProductionSeasonItem } from "@/features/reports/production/types";
 import { unitLabels } from "@/lib/enum-labels";
-import { formatMoney } from "@/lib/format";
+import { formatMoney, formatSeasonName } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 const yieldDeltaFormat = new Intl.NumberFormat("vi-VN", {
@@ -77,9 +77,7 @@ export function PreviousComparisonList({
           return (
             <li key={item.season.seasonId} className="flex flex-col gap-2 rounded-lg border p-3">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <span className="font-medium">
-                  {item.season.cropName} · {item.season.plotCode}
-                </span>
+                <span className="font-medium">{formatSeasonName(item.season)}</span>
                 <span className="text-xs text-muted-foreground">
                   {comp?.previousSeasonLabel
                     ? `Mùa trước: ${comp.previousSeasonLabel}`

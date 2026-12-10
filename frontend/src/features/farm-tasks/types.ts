@@ -91,6 +91,7 @@ export interface FarmTaskResponse {
   seasonId: string;
   plotId: string;
   plotCode: string;
+  plotLocationDescription?: string | null;
   cropId: string;
   cropName: string;
   assigneeId: string | null;
@@ -122,6 +123,7 @@ export interface WorkerFarmTaskResponse {
   seasonId: string;
   plotId: string;
   plotCode: string;
+  plotLocationDescription?: string | null;
   cropId: string;
   cropName: string;
   assigneeId: string | null;
@@ -150,6 +152,7 @@ export interface FarmTaskListItem {
   seasonId: string;
   plotId: string;
   plotCode: string;
+  plotLocationDescription?: string | null;
   cropId: string;
   cropName: string;
   type: FarmTaskType;
@@ -162,6 +165,8 @@ export interface FarmTaskListItem {
   isOverdue: boolean;
   performedDate: string | null;
   recurrenceGroupId: string | null;
+  hasUnrecordedSupplyUsage: boolean;
+  unrecordedSupplyNames: string[];
 }
 
 export interface FarmTaskQuery {
@@ -176,6 +181,7 @@ export interface FarmTaskQuery {
   from?: string;
   to?: string;
   mine?: boolean;
+  unrecordedSupply?: boolean;
 }
 
 export interface FarmTaskRemindersResponse {

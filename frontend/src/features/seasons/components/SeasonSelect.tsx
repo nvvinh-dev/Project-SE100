@@ -1,13 +1,12 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
 import { useSearchParams } from "react-router";
+import { Combobox, type ComboboxOption } from "@/components/common/Combobox";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { useSeason, useSeasonOptions } from "@/features/seasons/queries";
 import type { SeasonOperation, SeasonOptionItem } from "@/features/seasons/types";
 import { seasonStatusLabels } from "@/lib/enum-labels";
 import type { ExtraPermission } from "@/lib/enums";
-import { formatDate } from "@/lib/format";
+import { formatSeasonName } from "@/lib/format";
 
 export interface SeasonSelectProps {
   id: string;
@@ -35,20 +34,8 @@ export interface SeasonSelectProps {
 }
 
 /**
- * Ô chọn mùa vụ dùng chung, có ô tìm kiếm phía trên danh sách (FR-SEA-11).
- *
- * Cách dùng:
- * 1. Các trang form nhập liệu (`/tasks/new`, `/stock/out`, `/sales/new`, `/expenses/new`):
- *    - Truyền `operation` tương ứng (`ManageFarmTasks`, `StockOut`, `ManageSales`, `ManageExpenses`...)
- *      để backend lọc đúng mùa vụ theo trạng thái (BR-SEA-10) và quyền ngoài phân công (BR-USR-13).
- *    - Tự động nhận `?seasonId=` trên đường dẫn khi `value` chưa có và mùa vụ đó hợp lệ.
- *    - Khi làm form sửa bản ghi lịch sử cũ (mùa vụ có thể đã đóng), truyền `allowInactiveFallback={true}`
- *      để nạp và hiển thị nhãn dự phòng.
- *
- * 2. Các trang danh sách / lịch sử dùng làm bộ lọc (`/stock-transactions`, `/tasks`...):
- *    - Truyền `emptyLabel="Tất cả mùa vụ"`: dòng trống có thể chọn được, `required = false`.
- *    - Không cần truyền `operation` (hoặc truyền `permission="ManageStock"`) để hiển thị tất cả mùa vụ
- *      (kể cả đã chốt) và mở rộng phạm vi theo quyền Kho/TC (BR-USR-13).
+ * Ô chọn mùa vụ dùng chung với `Combobox` (FR-SEA-11).
+ * Tự nhận `?seasonId=` trên đường dẫn và tự chọn khi chỉ còn một mùa vụ hợp lệ ở chế độ form.
  */
 export function SeasonSelect({
   id,
@@ -58,12 +45,10 @@ export function SeasonSelect({
   permission,
   invalid = false,
   disabled = false,
-  required,
   placeholder = "Chọn mùa vụ",
   emptyLabel,
   allowInactiveFallback = false,
 }: SeasonSelectProps) {
-  const [search, setSearch] = useState("");
   const [searchParams] = useSearchParams();
   const querySeasonId = searchParams.get("seasonId");
 
@@ -71,83 +56,74 @@ export function SeasonSelect({
   const allOptions = useMemo(() => seasonOptions.data ?? [], [seasonOptions.data]);
 
   const isFilterMode = emptyLabel !== undefined;
-  const isRequired = required ?? !isFilterMode;
 
-  // Tự động nhận giá trị mặc định từ ?seasonId= khi form chưa có giá trị
-  // và mùa vụ đó thuộc danh sách lựa chọn hợp lệ của thao tác hiện tại
+  // Tự động nhận ?seasonId= hoặc tự chọn khi chỉ còn đúng 1 mùa vụ hợp lệ ở chế độ form.
   useEffect(() => {
-    if (!value && querySeasonId && allOptions.length > 0) {
+    if (disabled || value || seasonOptions.isPending || allOptions.length === 0) {
+      return;
+    }
+
+    if (querySeasonId) {
       const matchingOption = allOptions.find((opt) => opt.id === querySeasonId);
       if (matchingOption) {
         onChange(matchingOption.id, matchingOption);
+        return;
       }
     }
-  }, [value, querySeasonId, allOptions, onChange]);
 
-  // Lọc theo từ khóa tìm kiếm trên nhãn, tên cây, mã thửa
-  const term = search.trim().toLowerCase();
-  const filteredOptions = term
-    ? allOptions.filter(
-        (opt) =>
-          opt.label.toLowerCase().includes(term) ||
-          opt.cropName.toLowerCase().includes(term) ||
-          opt.plotCode.toLowerCase().includes(term),
-      )
-    : allOptions;
+    if (!isFilterMode && allOptions.length === 1) {
+      onChange(allOptions[0].id, allOptions[0]);
+    }
+  }, [disabled, value, querySeasonId, isFilterMode, seasonOptions.isPending, allOptions, onChange]);
 
-  // Mùa vụ đang chọn có thể không nằm trong kết quả tìm, vẫn phải hiện trong ô
-  const isSelectedInFiltered = filteredOptions.some((opt) => opt.id === value);
   const selectedFromAll = allOptions.find((opt) => opt.id === value);
 
-  // Chỉ gọi API chi tiết khi allowInactiveFallback được bật (ví dụ khi sửa bản ghi cũ)
+  // Chỉ gọi API chi tiết khi allowInactiveFallback được bật (ví dụ khi sửa bản ghi cũ).
   const shouldFetchFallback = allowInactiveFallback && !seasonOptions.isPending && !selectedFromAll && Boolean(value);
   const singleSeason = useSeason(shouldFetchFallback ? value : "");
 
-  const fallbackLabel = selectedFromAll
-    ? selectedFromAll.label
+  const options = useMemo<ComboboxOption[]>(() => {
+    const mapped: ComboboxOption[] = allOptions.map((opt) => {
+      const baseLabel = formatSeasonName(opt, { withStartDate: true });
+      return {
+        value: opt.id,
+        label: baseLabel,
+        description: opt.status === "InProgress" ? undefined : seasonStatusLabels[opt.status],
+      };
+    });
+
+    if (isFilterMode) {
+      return [{ value: "", label: emptyLabel }, ...mapped];
+    }
+    return mapped;
+  }, [allOptions, isFilterMode, emptyLabel]);
+
+  const selectedLabel = selectedFromAll
+    ? formatSeasonName(selectedFromAll, { withStartDate: true })
     : singleSeason.data
-      ? `${singleSeason.data.cropName} · ${singleSeason.data.plotCode} · ${formatDate(singleSeason.data.startDate)} (${seasonStatusLabels[singleSeason.data.status]})`
+      ? `${formatSeasonName(singleSeason.data, { withStartDate: true })} (${seasonStatusLabels[singleSeason.data.status]})`
       : undefined;
+
+  function handleSelect(nextId: string) {
+    const selectedOption = allOptions.find((opt) => opt.id === nextId);
+    onChange(nextId, selectedOption);
+  }
 
   return (
     <div className="flex flex-col gap-2">
-      <Input
-        type="search"
-        value={search}
-        onChange={(event) => setSearch(event.target.value)}
-        placeholder="Tìm theo cây, thửa, ngày"
-        aria-label="Tìm mùa vụ"
-        disabled={disabled}
-      />
-      <NativeSelect
+      <Combobox
         id={id}
-        className="w-full"
         value={value}
-        onChange={(event) => {
-          const selectedId = event.target.value;
-          const selectedOption = allOptions.find((opt) => opt.id === selectedId);
-          onChange(selectedId, selectedOption);
-        }}
-        required={isRequired}
-        disabled={disabled || seasonOptions.isPending}
-        aria-invalid={invalid}
-      >
-        <NativeSelectOption value="" disabled={emptyLabel === undefined}>
-          {seasonOptions.isPending
-            ? "Đang tải danh sách mùa vụ..."
-            : seasonOptions.isError
-              ? "Lỗi tải danh sách mùa vụ"
-              : (emptyLabel ?? placeholder)}
-        </NativeSelectOption>
-        {!isSelectedInFiltered && value && fallbackLabel && (
-          <NativeSelectOption value={value}>{fallbackLabel}</NativeSelectOption>
-        )}
-        {filteredOptions.map((opt) => (
-          <NativeSelectOption key={opt.id} value={opt.id}>
-            {opt.status === "InProgress" ? opt.label : `${opt.label} (${seasonStatusLabels[opt.status]})`}
-          </NativeSelectOption>
-        ))}
-      </NativeSelect>
+        onChange={handleSelect}
+        options={options}
+        selectedLabel={selectedLabel}
+        placeholder={isFilterMode ? emptyLabel : placeholder}
+        searchPlaceholder="Tìm theo cây, thửa, ngày..."
+        emptyText="Không có mùa vụ phù hợp."
+        loading={seasonOptions.isPending}
+        disabled={disabled}
+        invalid={invalid}
+      />
 
       {seasonOptions.isError && (
         <div className="flex items-center justify-between text-xs text-destructive">

@@ -65,6 +65,30 @@ public sealed class FarmTaskService(
             }
         }
 
+        if (query.UnrecordedSupply)
+        {
+            // BR-TSK-07, BR-TSK-13: Nhân công không được ghi vật tư nên không có công việc nào trong danh sách này.
+            if (currentUser.Role == UserRole.Worker)
+            {
+                return new PagedResult<FarmTaskListItem>([], query.Page, query.PageSize, 0);
+            }
+
+            // BR-TSK-13: việc Done, mùa vụ InProgress, còn vật tư dự kiến chưa gắn giao dịch xuất còn hiệu lực.
+            tasks = tasks.Where(t =>
+                t.Status == FarmTaskStatus.Done
+                && t.Season.Status == SeasonStatus.InProgress
+                && t.SupplyUsages.Any(u =>
+                    u.PlannedQuantity != null
+                    && (u.StockTransactionId == null || u.StockTransaction!.VoidedAt != null)));
+
+            // Ma trận quyền dòng "Ghi, sửa vật tư đã dùng": Chủ hộ cả hộ; Thành viên hộ chỉ việc giao cho mình hoặc do mình tạo.
+            if (currentUser.Role == UserRole.Member)
+            {
+                var userId = currentUser.UserId;
+                tasks = tasks.Where(t => t.AssigneeId == userId || t.CreatedById == userId);
+            }
+        }
+
         if (query.From.HasValue)
         {
             tasks = tasks.Where(t => t.ScheduledDate >= query.From.Value);
@@ -88,7 +112,8 @@ public sealed class FarmTaskService(
 
         return await ProjectListItems(
                 Sort(tasks, query.Sort).ThenBy(t => t.Id),
-                today)
+                today,
+                includeUnrecordedSupplies: currentUser.Role != UserRole.Worker)
             .ToPagedResultAsync(query, ct);
     }
 
@@ -115,7 +140,8 @@ public sealed class FarmTaskService(
 
         var items = await ProjectListItems(
                 tasks.OrderBy(t => t.ScheduledDate).ThenBy(t => t.Id),
-                today)
+                today,
+                includeUnrecordedSupplies: false)
             .ToListAsync(ct);
 
         var overdue = items.Where(t => t.ScheduledDate < today).ToList();
@@ -133,12 +159,16 @@ public sealed class FarmTaskService(
             upcoming);
     }
 
-    private static IQueryable<FarmTaskListItem> ProjectListItems(IQueryable<FarmTask> query, DateOnly today) =>
+    private static IQueryable<FarmTaskListItem> ProjectListItems(
+        IQueryable<FarmTask> query,
+        DateOnly today,
+        bool includeUnrecordedSupplies) =>
         query.Select(t => new FarmTaskListItem(
             t.Id,
             t.SeasonId,
             t.Season.PlotId,
             t.Season.Plot.Code,
+            t.Season.Plot.LocationDescription,
             t.Season.CropId,
             t.Season.Crop.Name,
             t.Type,
@@ -151,7 +181,24 @@ public sealed class FarmTaskService(
             (t.Status == FarmTaskStatus.Pending || t.Status == FarmTaskStatus.WaitingForSupply)
             && t.ScheduledDate < today,
             t.PerformedDate,
-            t.RecurrenceGroupId));
+            t.RecurrenceGroupId,
+            includeUnrecordedSupplies
+            && t.Status == FarmTaskStatus.Done
+            && t.Season.Status == SeasonStatus.InProgress
+            && t.SupplyUsages.Any(u =>
+                u.PlannedQuantity != null
+                && (u.StockTransactionId == null || u.StockTransaction!.VoidedAt != null)),
+            includeUnrecordedSupplies
+            && t.Status == FarmTaskStatus.Done
+            && t.Season.Status == SeasonStatus.InProgress
+                ? t.SupplyUsages
+                    .Where(u =>
+                        u.PlannedQuantity != null
+                        && (u.StockTransactionId == null || u.StockTransaction!.VoidedAt != null))
+                    .OrderBy(u => u.Supply.Name)
+                    .Select(u => u.Supply.Name)
+                    .ToList()
+                : new List<string>()));
 
     public async Task<IReadOnlyList<FarmTaskAssigneeOption>> GetAssigneesAsync(Guid? seasonId, CancellationToken ct)
     {
@@ -841,6 +888,7 @@ public sealed class FarmTaskService(
                 task.SeasonId,
                 task.Season.PlotId,
                 task.Season.Plot.Code,
+                task.Season.Plot.LocationDescription,
                 task.Season.CropId,
                 task.Season.Crop.Name,
                 task.AssigneeId,
@@ -1016,6 +1064,7 @@ public sealed class FarmTaskService(
             task.SeasonId,
             task.Season.PlotId,
             task.Season.Plot.Code,
+            task.Season.Plot.LocationDescription,
             task.Season.CropId,
             task.Season.Crop.Name,
             task.AssigneeId,

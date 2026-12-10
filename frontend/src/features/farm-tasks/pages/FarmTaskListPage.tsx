@@ -52,7 +52,8 @@ export function FarmTaskListPage() {
   const isWorker = user?.role === "Worker";
   const canCreate = user !== undefined && canAccess(user, ACCESS.household);
   const mineOnly = isWorker || searchParams.get("mine") === "true";
-  const activeTab = parseTab(searchParams.get("tab"));
+  const unrecordedSupplyOnly = !isWorker && searchParams.get("unrecordedSupply") === "true";
+  const activeTab = unrecordedSupplyOnly ? "all" : parseTab(searchParams.get("tab"));
 
   const remindersQuery = useFarmTaskReminders(mineOnly, user !== undefined);
 
@@ -81,6 +82,7 @@ export function FarmTaskListPage() {
         next.delete("isOverdue");
         next.delete("from");
         next.delete("to");
+        next.delete("unrecordedSupply");
       }
       return next;
     });
@@ -96,6 +98,37 @@ export function FarmTaskListPage() {
         next.delete("assigneeId");
       }
       next.delete("page");
+      return next;
+    });
+  }
+
+  function toggleUnrecordedSupply() {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (next.get("unrecordedSupply") === "true") {
+        next.delete("unrecordedSupply");
+      } else {
+        next.set("unrecordedSupply", "true");
+        next.delete("tab");
+      }
+      next.delete("page");
+      return next;
+    });
+  }
+
+  function clearAllFilters() {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.delete("page");
+      next.delete("search");
+      next.delete("seasonId");
+      next.delete("assigneeId");
+      next.delete("status");
+      next.delete("isOverdue");
+      next.delete("from");
+      next.delete("to");
+      next.delete("mine");
+      next.delete("unrecordedSupply");
       return next;
     });
   }
@@ -210,8 +243,8 @@ export function FarmTaskListPage() {
         }
       />
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div role="tablist" aria-label="Nhóm nhắc việc" className="flex gap-2 overflow-x-auto pb-1">
+      <div className="flex flex-col gap-2">
+        <div role="tablist" aria-label="Nhóm nhắc việc" className="flex flex-wrap gap-2">
           {tabs.map((tab) => {
             const isActive = activeTab === tab.key;
             return (
@@ -247,15 +280,31 @@ export function FarmTaskListPage() {
         </div>
 
         {!isWorker && (
-          <Button
-            type="button"
-            variant={mineOnly ? "default" : "outline"}
-            aria-pressed={mineOnly}
-            className="min-h-11 shrink-0"
-            onClick={toggleMine}
-          >
-            Việc của tôi
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant={mineOnly ? "default" : "outline"}
+              size="sm"
+              aria-pressed={mineOnly}
+              className="min-h-11"
+              onClick={toggleMine}
+            >
+              Việc của tôi
+            </Button>
+            <Button
+              type="button"
+              variant={unrecordedSupplyOnly ? "default" : "outline"}
+              size="sm"
+              aria-pressed={unrecordedSupplyOnly}
+              className={cn(
+                "min-h-11",
+                !unrecordedSupplyOnly && "border-amber-300 text-amber-900 hover:bg-amber-50 dark:text-amber-200",
+              )}
+              onClick={toggleUnrecordedSupply}
+            >
+              Chưa ghi vật tư
+            </Button>
+          </div>
         )}
       </div>
 
@@ -279,9 +328,11 @@ export function FarmTaskListPage() {
       {activeTab === "all" ? (
         <FarmTaskListSection
           mineOnly={mineOnly}
+          unrecordedSupplyOnly={unrecordedSupplyOnly}
           isWorker={isWorker}
           controlledState={state}
           onControlledChange={handleStateChange}
+          onClearQuickFilters={clearAllFilters}
         />
       ) : remindersQuery.isPending ? (
         <LoadingState variant="list" />

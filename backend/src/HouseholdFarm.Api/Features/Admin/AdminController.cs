@@ -34,4 +34,12 @@ public sealed class AdminController(IAdminService adminService) : ControllerBase
         ResetAccountPasswordRequest request,
         CancellationToken ct) =>
         Ok(await adminService.ResetPasswordAsync(id, request, ct));
+
+    // POST vì có lý do và mỗi lần xem ghi nhật ký (BR-USR-16).
+    [HttpPost("households/{id:guid}/support-access")]
+    public async Task<ActionResult<HouseholdSupportSummaryResponse>> SupportAccessAsync(
+        Guid id,
+        SupportAccessRequest request,
+        CancellationToken ct) =>
+        Ok(await adminService.SupportAccessAsync(id, request, ct));
 }

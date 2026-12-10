@@ -17,7 +17,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { NativeSelect } from "@/components/ui/native-select";
 import {
   useAssignSeason,
   useHouseholdMembers,
@@ -26,7 +25,9 @@ import {
   useUnassignSeason,
 } from "@/features/seasons/queries";
 import type { SeasonAssignmentItem } from "@/features/seasons/types";
-import { getConfirmationItems, type ConfirmationItem } from "@/lib/api-error";
+import { type ConfirmationItem, getConfirmationItems } from "@/lib/api-error";
+import { userRoleLabels } from "@/lib/enum-labels";
+import { formatSeasonName } from "@/lib/format";
 
 export function SeasonMembersPage() {
   const { id = "" } = useParams();
@@ -37,9 +38,10 @@ export function SeasonMembersPage() {
   const assignMutation = useAssignSeason(id);
   const unassignMutation = useUnassignSeason(id);
 
-  // Modal thêm người
+  // Modal thêm nhiều người một lần (H14)
   const [addModalOpen, setAddModalOpen] = useState(false);
-  const [selectedUserId, setSelectedUserId] = useState("");
+  const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
+  const [assigningBatch, setAssigningBatch] = useState(false);
 
   // Modal xác nhận thu hồi phân công (BR-GEN-14, BR-USR-12)
   const [confirmUnassignOpen, setConfirmUnassignOpen] = useState(false);
@@ -66,18 +68,54 @@ export function SeasonMembersPage() {
     (m) => m.role !== "Owner" && !m.isLocked && !assignedUserIds.has(m.id),
   );
 
+  function toggleMemberSelection(userId: string) {
+    setSelectedUserIds((prev) =>
+      prev.includes(userId) ? prev.filter((item) => item !== userId) : [...prev, userId],
+    );
+  }
+
+  function handleOpenAddModal(open: boolean) {
+    setAddModalOpen(open);
+    if (!open) {
+      setSelectedUserIds([]);
+    }
+  }
+
   const handleAssign = async () => {
-    if (!selectedUserId) return;
-    try {
-      await assignMutation.mutateAsync({
-        seasonId: id,
-        userId: selectedUserId,
-      });
+    if (selectedUserIds.length === 0) return;
+    setAssigningBatch(true);
+    let succeededCount = 0;
+    let firstError: unknown = null;
+    const failedIds: string[] = [];
+
+    for (const userId of selectedUserIds) {
+      try {
+        await assignMutation.mutateAsync({ seasonId: id, userId });
+        succeededCount += 1;
+      } catch (err) {
+        if (!firstError) {
+          firstError = err;
+        }
+        failedIds.push(userId);
+      }
+    }
+
+    setAssigningBatch(false);
+
+    if (succeededCount > 0) {
+      showSuccess(
+        succeededCount === 1
+          ? "Đã phân công người vào mùa vụ."
+          : `Đã phân công ${succeededCount} người vào mùa vụ.`,
+      );
+    }
+
+    if (firstError) {
+      showError(firstError);
+      setSelectedUserIds(failedIds);
+    } else {
       setAddModalOpen(false);
-      setSelectedUserId("");
-      showSuccess("Đã phân công người vào mùa vụ.");
-    } catch (err) {
-      showError(err);
+      setSelectedUserIds([]);
     }
   };
 
@@ -125,7 +163,7 @@ export function SeasonMembersPage() {
     <div className="space-y-4 pb-12">
       <PageHeader
         title="Phân công thành viên"
-        description={`${season.cropName} · ${season.plotCode}`}
+        description={formatSeasonName(season)}
         backTo={`/seasons/${id}`}
         action={
           <Button size="sm" onClick={() => setAddModalOpen(true)}>
@@ -155,14 +193,14 @@ export function SeasonMembersPage() {
                 <div className="flex items-center gap-2">
                   <span className="font-semibold text-sm">{assignment.fullName}</span>
                   <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-medium">
-                    {assignment.role === "Member" ? "Thành viên" : "Nhân công"}
+                    {userRoleLabels[assignment.role]}
                   </span>
                 </div>
-                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
                   {assignment.phoneNumber && <span>{assignment.phoneNumber}</span>}
-                  <span>·</span>
+                  {assignment.phoneNumber && <span>·</span>}
                   <span>
-                    Phân công: <DateText value={assignment.createdAt} />
+                    Phân công: <DateText value={assignment.createdAt} withTime />
                   </span>
                 </div>
               </div>
@@ -181,13 +219,13 @@ export function SeasonMembersPage() {
         </div>
       )}
 
-      {/* Modal Thêm người vào mùa vụ */}
-      <Dialog open={addModalOpen} onOpenChange={setAddModalOpen}>
+      {/* Modal Thêm nhiều người vào mùa vụ (H14) */}
+      <Dialog open={addModalOpen} onOpenChange={handleOpenAddModal}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Thêm người vào mùa vụ</DialogTitle>
             <DialogDescription>
-              Chọn Thành viên hộ hoặc Nhân công để cấp quyền làm việc trong mùa vụ này.
+              Chọn một hoặc nhiều Thành viên hộ, Nhân công để cấp quyền làm việc trong mùa vụ này.
             </DialogDescription>
           </DialogHeader>
 
@@ -203,39 +241,50 @@ export function SeasonMembersPage() {
               </Button>
             </div>
           ) : (
-            <div className="py-3 space-y-3">
-              <label className="text-sm font-medium">Chọn người phân công</label>
-              <NativeSelect
-                value={selectedUserId}
-                onChange={(e) => setSelectedUserId(e.target.value)}
-              >
-                <option value="">-- Chọn thành viên hoặc nhân công --</option>
-                {availableMembers.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.fullName} ({m.role === "Member" ? "Thành viên" : "Nhân công"})
-                    {m.phoneNumber ? ` - ${m.phoneNumber}` : ""}
-                  </option>
-                ))}
-              </NativeSelect>
+            <div className="max-h-72 space-y-2 overflow-y-auto py-2">
+              {availableMembers.map((m) => {
+                const checked = selectedUserIds.includes(m.id);
+                return (
+                  <label
+                    key={m.id}
+                    className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md border p-2.5 text-sm hover:bg-muted/50"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => toggleMemberSelection(m.id)}
+                      disabled={assigningBatch}
+                      className="h-4 w-4 accent-primary"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <span className="truncate font-medium">{m.fullName}</span>
+                        <span className="shrink-0 rounded-full bg-secondary px-2 py-0.5 text-[10px] font-medium">
+                          {userRoleLabels[m.role]}
+                        </span>
+                      </div>
+                      {m.phoneNumber && <div className="text-xs text-muted-foreground">{m.phoneNumber}</div>}
+                    </div>
+                  </label>
+                );
+              })}
             </div>
           )}
 
           <DialogFooter>
             <Button
               variant="outline"
-              onClick={() => setAddModalOpen(false)}
-              disabled={assignMutation.isPending}
+              onClick={() => handleOpenAddModal(false)}
+              disabled={assigningBatch}
             >
-              Hủy
+              Quay lại
             </Button>
             <Button
-              onClick={handleAssign}
-              disabled={!selectedUserId || assignMutation.isPending}
+              onClick={() => void handleAssign()}
+              disabled={selectedUserIds.length === 0 || assigningBatch}
             >
-              {assignMutation.isPending && (
-                <Loader2Icon className="mr-2 h-4 w-4 animate-spin" />
-              )}
-              Phân công
+              {assigningBatch && <Loader2Icon className="mr-2 h-4 w-4 animate-spin" />}
+              {selectedUserIds.length > 0 ? `Phân công (${selectedUserIds.length})` : "Phân công"}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -248,7 +297,7 @@ export function SeasonMembersPage() {
         title="Thu hồi phân công?"
         description={confirmDescription}
         items={confirmItems}
-        confirmLabel="Xác nhận thu hồi"
+        confirmLabel="Thu hồi phân công"
         onConfirm={handleConfirmUnassign}
         pending={unassignMutation.isPending}
         destructive

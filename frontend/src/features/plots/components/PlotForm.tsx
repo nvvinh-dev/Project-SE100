@@ -10,6 +10,8 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   areaInputToM2,
   type AreaInputUnit,
+  areaM2ToInput,
+  isValidAreaInput,
   type PlotFormOutput,
   plotFormSchema,
   type PlotFormValues,
@@ -49,11 +51,40 @@ export function PlotForm({ mode, defaultValues, saoAreaM2, onSubmit, pending, ba
   // Theo dõi để hiện diện tích đổi sang đơn vị còn lại ngay dưới ô.
   const areaText = useWatch({ control: form.control, name: "areaM2" });
   const areaUnit = useWatch({ control: form.control, name: "areaUnit" });
-  const areaHint = areaConversionHint(areaText, areaUnit, saoAreaM2);
+  // Số m² chính xác ứng với chữ vừa quy đổi vào ô lúc đổi đơn vị. Số sào làm tròn 2 chữ số lẻ, nên ô còn đúng chữ đó
+  // (người dùng chưa sửa) thì dùng lại số m² này, để đổi qua lại hay lưu không làm diện tích lệch đi.
+  const [convertedArea, setConvertedArea] = useState<{ text: string; unit: AreaInputUnit; areaM2: number } | null>(null);
+
+  function exactAreaM2(text: string, unit: AreaInputUnit): number | null {
+    return convertedArea !== null && convertedArea.text === text && convertedArea.unit === unit
+      ? convertedArea.areaM2
+      : areaInputToM2(text, unit, saoAreaM2);
+  }
+
+  const areaHint = areaConversionHint(exactAreaM2(areaText, areaUnit), areaUnit, saoAreaM2);
+
+  function changeAreaUnit(unit: AreaInputUnit) {
+    const { areaM2: text, areaUnit: from } = form.getValues();
+    // Chỉ quy đổi số hợp lệ: số sai định dạng (ví dụ 3 chữ số lẻ) mà quy đổi thì ô đổi sang số hợp lệ nhưng lúc lưu vẫn gửi số
+    // sai, lỗi lại hiện dưới ô đang ghi đơn vị khác.
+    const areaM2 = isValidAreaInput(text) ? exactAreaM2(text, from) : null;
+    const converted = areaM2 === null ? null : areaM2ToInput(areaM2, unit, saoAreaM2);
+    form.setValue("areaUnit", unit);
+    // Ô chưa phải số hợp lệ thì chỉ đổi đơn vị, giữ nguyên chữ đang gõ để kiểm tra báo lỗi đúng chữ đó.
+    if (areaM2 !== null && converted !== null) {
+      form.setValue("areaM2", converted, { shouldValidate: form.formState.isSubmitted });
+      setConvertedArea({ text: converted, unit, areaM2 });
+    }
+  }
 
   async function submit(values: PlotFormOutput) {
     setSubmitError(null);
-    const result = await onSubmit(values, form.setError);
+    const areaM2 = exactAreaM2(values.areaM2, values.areaUnit);
+    // Gửi theo m² chính xác; các trang đổi ra request bằng areaInputToM2 nên đưa về đơn vị m².
+    const result = await onSubmit(
+      areaM2 === null ? values : { ...values, areaM2: String(areaM2), areaUnit: "m2" },
+      form.setError,
+    );
     if (result) {
       setSubmitError(result.error);
     }
@@ -103,7 +134,12 @@ export function PlotForm({ mode, defaultValues, saoAreaM2, onSubmit, pending, ba
                     name="areaUnit"
                     control={form.control}
                     render={({ field: unitField }) => (
-                      <NativeSelect {...unitField} aria-label="Đơn vị diện tích" className="w-24 shrink-0">
+                      <NativeSelect
+                        {...unitField}
+                        onChange={(event) => changeAreaUnit(event.target.value as AreaInputUnit)}
+                        aria-label="Đơn vị diện tích"
+                        className="w-24 shrink-0"
+                      >
                         <NativeSelectOption value="m2">m²</NativeSelectOption>
                         <NativeSelectOption value="sao">sào</NativeSelectOption>
                       </NativeSelect>
@@ -268,12 +304,8 @@ function RequiredMark() {
  * Diện tích đổi sang đơn vị còn lại để người dùng soát lại (FR-HH-10): nhập sào thì hiện số m² sẽ lưu, nhập m² thì hiện số sào.
  * Hộ không có hệ số sào hoặc ô chưa phải số thì không hiện.
  */
-function areaConversionHint(text: string, unit: AreaInputUnit, saoAreaM2: number | null): string | null {
-  if (saoAreaM2 === null) {
-    return null;
-  }
-  const areaM2 = areaInputToM2(text, unit, saoAreaM2);
-  if (areaM2 === null || areaM2 <= 0) {
+function areaConversionHint(areaM2: number | null, unit: AreaInputUnit, saoAreaM2: number | null): string | null {
+  if (saoAreaM2 === null || areaM2 === null || areaM2 <= 0) {
     return null;
   }
   return unit === "sao" ? `= ${formatArea(areaM2)}` : `= ${formatArea(areaM2, { saoAreaM2 })}`;

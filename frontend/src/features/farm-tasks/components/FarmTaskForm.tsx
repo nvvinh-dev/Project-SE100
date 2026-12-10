@@ -9,11 +9,11 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/c
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
+import { TaskSupplyCombobox } from "@/features/farm-tasks/components/TaskSupplyCombobox";
 import { useFarmTaskAssignees } from "@/features/farm-tasks/queries";
 import { type FarmTaskFormOutput, farmTaskFormSchema, type FarmTaskFormValues } from "@/features/farm-tasks/schemas";
 import { SeasonSelect } from "@/features/seasons/components/SeasonSelect";
 import type { SeasonOptionItem } from "@/features/seasons/types";
-import { SupplySelect } from "@/features/supplies/components/SupplySelect";
 import { farmTaskTypeLabels, userRoleLabels } from "@/lib/enum-labels";
 import { farmTaskTypes } from "@/lib/enums";
 import { formatDate } from "@/lib/format";
@@ -233,14 +233,13 @@ export function FarmTaskForm({
               control={form.control}
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor="task-planned-duration">Thời lượng dự kiến (phút)</FieldLabel>
+                  <FieldLabel htmlFor="task-planned-duration">Thời lượng dự kiến (giờ)</FieldLabel>
                   <Input
                     {...field}
                     id="task-planned-duration"
-                    type="number"
-                    min={1}
-                    inputMode="numeric"
-                    placeholder="Ví dụ: 60"
+                    inputMode="decimal"
+                    autoComplete="off"
+                    placeholder="Ví dụ: 1 hoặc 1,5"
                     aria-invalid={fieldState.invalid}
                   />
                   <FieldError errors={[fieldState.error]} />
@@ -256,14 +255,13 @@ export function FarmTaskForm({
             control={form.control}
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor="task-recurring-duration">Thời lượng dự kiến mỗi lần (phút)</FieldLabel>
+                <FieldLabel htmlFor="task-recurring-duration">Thời lượng dự kiến mỗi lần (giờ)</FieldLabel>
                 <Input
                   {...field}
                   id="task-recurring-duration"
-                  type="number"
-                  min={1}
-                  inputMode="numeric"
-                  placeholder="Ví dụ: 45"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  placeholder="Ví dụ: 1 hoặc 1,5"
                   aria-invalid={fieldState.invalid}
                 />
                 <FieldError errors={[fieldState.error]} />
@@ -347,11 +345,11 @@ export function FarmTaskForm({
                           Vật tư
                           <RequiredMark />
                         </FieldLabel>
-                        <SupplySelect
+                        <TaskSupplyCombobox
                           id={`task-supply-${index}`}
+                          seasonId={seasonId}
                           value={field.value}
                           onChange={field.onChange}
-                          status="Active"
                           invalid={fieldState.invalid}
                         />
                         <FieldError errors={[fieldState.error]} />

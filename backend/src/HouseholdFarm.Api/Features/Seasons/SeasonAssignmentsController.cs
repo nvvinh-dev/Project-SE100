@@ -1,3 +1,4 @@
+using HouseholdFarm.Api.Common.Errors;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -9,10 +10,25 @@ namespace HouseholdFarm.Api.Features.Seasons;
 public sealed class SeasonAssignmentsController(ISeasonAssignmentService assignmentService) : ControllerBase
 {
     [HttpGet]
-    public async Task<ActionResult<IReadOnlyList<SeasonAssignmentResponse>>> GetListAsync(
-        [FromQuery] Guid seasonId,
-        CancellationToken ct) =>
-        Ok(await assignmentService.GetListAsync(seasonId, ct));
+    [ProducesResponseType(typeof(IReadOnlyList<SeasonAssignmentResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(IReadOnlyList<UserSeasonAssignmentResponse>), StatusCodes.Status200OK)]
+    public async Task<ActionResult> GetListAsync(
+        [FromQuery] Guid? seasonId,
+        [FromQuery] Guid? userId,
+        CancellationToken ct)
+    {
+        if (seasonId.HasValue == userId.HasValue)
+        {
+            throw new AppException(ErrorCodes.ValidationError, "Cần truyền đúng một trong hai tham số seasonId hoặc userId.");
+        }
+
+        if (userId.HasValue)
+        {
+            return Ok(await assignmentService.GetByUserAsync(userId.Value, ct));
+        }
+
+        return Ok(await assignmentService.GetListAsync(seasonId!.Value, ct));
+    }
 
     [HttpPost]
     public async Task<ActionResult<SeasonAssignmentResponse>> AssignAsync(
