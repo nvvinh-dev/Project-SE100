@@ -1,5 +1,5 @@
 // Trùng tên DTO backend (Features/Ai/AiDtos.cs).
-import type { Unit } from "@/lib/enums";
+import type { FarmTaskType, Unit } from "@/lib/enums";
 
 /** Số lượt AI của hộ trong ngày hôm nay theo giờ Việt Nam. */
 export interface AIQuotaResponse {
@@ -83,3 +83,32 @@ export interface TaskEntryDraftResponse {
 
 /** Giới hạn độ dài câu mô tả, khớp với kiểm tra của máy chủ. */
 export const TASK_ENTRY_TEXT_MAX_LENGTH = 500;
+
+export interface CreateTaskPlanDraftRequest {
+  seasonId: string;
+}
+
+export interface TaskPlanDraftSupply {
+  supplyId: string;
+  supplyName: string;
+  unit: Unit;
+  /** Lượng theo đơn vị của vật tư; `null` khi AI không rõ, người dùng tự nhập. */
+  plannedQuantity: number | null;
+}
+
+/** Một công việc AI gợi ý; ngày dự kiến nằm trong khoảng của mùa vụ. */
+export interface TaskPlanDraftItem {
+  type: FarmTaskType;
+  typeOther: string | null;
+  scheduledDate: string;
+  note: string | null;
+  supplies: TaskPlanDraftSupply[];
+}
+
+/** Bản nháp (`aiDraft`) lịch công việc của mùa vụ (FR-AI-04); chưa có gì được lưu. */
+export interface TaskPlanDraftResponse {
+  /** `false` khi hộ chưa có dữ liệu để gợi ý: AI không được gọi, không tính lượt. */
+  hasSourceData: boolean;
+  tasks: TaskPlanDraftItem[];
+  quota: AIQuotaResponse;
+}

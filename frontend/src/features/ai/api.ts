@@ -5,8 +5,10 @@ import type {
   CreateSeasonSummaryRequest,
   CreateSeasonSummaryResponse,
   CreateTaskEntryDraftRequest,
+  CreateTaskPlanDraftRequest,
   SeasonSummaryResponse,
   TaskEntryDraftResponse,
+  TaskPlanDraftResponse,
 } from "@/features/ai/types";
 import { apiClient, type ResponseEnvelope } from "@/lib/api-client";
 
@@ -36,5 +38,11 @@ export async function createSeasonSummary(request: CreateSeasonSummaryRequest): 
 /** Tách câu tự nhiên thành bản nháp kết quả công việc; máy chủ không lưu gì (FR-AI-03). */
 export async function createTaskEntryDraft(request: CreateTaskEntryDraftRequest): Promise<TaskEntryDraftResponse> {
   const response = await apiClient.post<ResponseEnvelope<TaskEntryDraftResponse>>("/ai/task-entry-drafts", request);
+  return response.data.data;
+}
+
+/** Gợi ý lịch công việc cho mùa vụ; máy chủ không lưu gì (FR-AI-04). */
+export async function createTaskPlanDraft(request: CreateTaskPlanDraftRequest): Promise<TaskPlanDraftResponse> {
+  const response = await apiClient.post<ResponseEnvelope<TaskPlanDraftResponse>>("/ai/task-plan-drafts", request);
   return response.data.data;
 }

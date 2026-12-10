@@ -32,6 +32,8 @@ interface FarmTaskFormProps {
   submitLabel: string;
   seasonFallbackLabel?: string;
   notice?: ReactNode;
+  /** Báo mùa vụ đang chọn cho trang, để khối gợi ý lịch bằng AI dùng cùng mùa vụ (FR-AI-04). */
+  onSeasonChange?: (seasonId: string) => void;
 }
 
 export function FarmTaskForm({
@@ -43,6 +45,7 @@ export function FarmTaskForm({
   submitLabel,
   seasonFallbackLabel,
   notice,
+  onSeasonChange,
 }: FarmTaskFormProps) {
   const [submitError, setSubmitError] = useState<unknown>(null);
   const [selectedSeason, setSelectedSeason] = useState<SeasonOptionItem | undefined>(undefined);
@@ -72,12 +75,13 @@ export function FarmTaskForm({
         shouldDirty: prevSeasonId !== "" || nextSeasonId !== defaultValues.seasonId,
       });
       setSelectedSeason(option);
+      onSeasonChange?.(nextSeasonId);
       // Đổi mùa vụ thì xóa người thực hiện đã chọn nếu sang mùa vụ khác phạm vi phân công.
       if (prevSeasonId && prevSeasonId !== nextSeasonId) {
         form.setValue("assigneeId", "");
       }
     },
-    [defaultValues.seasonId, form],
+    [defaultValues.seasonId, form, onSeasonChange],
   );
 
   async function submit(values: FarmTaskFormOutput) {

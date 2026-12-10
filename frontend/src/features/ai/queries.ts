@@ -3,6 +3,7 @@ import {
   askAssistant,
   createSeasonSummary,
   createTaskEntryDraft,
+  createTaskPlanDraft,
   getAIQuota,
   getSeasonSummary,
 } from "@/features/ai/api";
@@ -63,6 +64,19 @@ export function useCreateTaskEntryDraft() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: createTaskEntryDraft,
+    onSuccess: (response) => queryClient.setQueryData(aiKeys.quota(), response.quota),
+    onError: (error) => {
+      if (error instanceof ApiError && error.code === "AI_QUOTA_EXCEEDED") {
+        void queryClient.invalidateQueries({ queryKey: aiKeys.quota() });
+      }
+    },
+  });
+}
+
+export function useCreateTaskPlanDraft() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: createTaskPlanDraft,
     onSuccess: (response) => queryClient.setQueryData(aiKeys.quota(), response.quota),
     onError: (error) => {
       if (error instanceof ApiError && error.code === "AI_QUOTA_EXCEEDED") {
