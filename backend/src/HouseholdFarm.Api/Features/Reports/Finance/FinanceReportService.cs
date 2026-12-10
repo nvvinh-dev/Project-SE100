@@ -4,6 +4,7 @@ using HouseholdFarm.Api.Common.Time;
 using HouseholdFarm.Api.Data;
 using HouseholdFarm.Api.Domain.Enums;
 using HouseholdFarm.Api.Features.Reports.Common;
+using HouseholdFarm.Api.Features.Supplies;
 using Microsoft.EntityFrameworkCore;
 
 namespace HouseholdFarm.Api.Features.Reports.Finance;
@@ -147,7 +148,26 @@ public sealed class FinanceReportService(
             closedProfit,
             provisionalProfit,
             cashFlow,
-            monthly);
+            monthly,
+            await GetStockValueAsync(ct));
+    }
+
+    // BR-RPT-14: tổng StockValue của mọi vật tư tại thời điểm xem, không theo bộ lọc. Chỉ người được xem giá trị kho
+    // (Chủ hộ, TV+Kho) mới nhận được số này; thiếu quyền thì trả null để trường bị bỏ khỏi phản hồi, như BR-RPT-04.
+    private async Task<decimal?> GetStockValueAsync(CancellationToken ct)
+    {
+        if (!currentUser.HasPermission(ExtraPermission.ManageStock))
+        {
+            return null;
+        }
+
+        var supplies = await db.Supplies.AsNoTracking()
+            .WithStock(db.StockTransactions.AsNoTracking())
+            .Select(s => new { s.StockQuantity, s.Supply.AverageUnitCost })
+            .ToListAsync(ct);
+
+        // Làm tròn từng vật tư như báo cáo vật tư, để hai báo cáo cho cùng một tổng.
+        return supplies.Sum(s => Math.Round(s.StockQuantity * s.AverageUnitCost, 2, MidpointRounding.AwayFromZero));
     }
 
     public async Task<ExportedFileResult> ExportAsync(ExportReportRequest request, CancellationToken ct)

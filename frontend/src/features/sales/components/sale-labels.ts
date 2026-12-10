@@ -1,4 +1,5 @@
 import { salesChannelLabels } from "@/lib/enum-labels";
+import { formatSeasonName } from "@/lib/format";
 import type { SalesChannel } from "@/lib/enums";
 
 interface SaleBuyerInfo {
@@ -23,7 +24,7 @@ export function channelLabel(sale: SaleBuyerInfo): string {
   return sale.channel === "Other" && sale.channelOther ? `${label} · ${sale.channelOther}` : label;
 }
 
-/** "Cây · Thửa" của mùa vụ. */
+/** "Cây · Thửa" của mùa vụ, cây trước, thửa sau. */
 export function seasonShortLabel(sale: { cropName: string; plotCode: string }): string {
-  return `${sale.cropName} · ${sale.plotCode}`;
+  return formatSeasonName(sale);
 }

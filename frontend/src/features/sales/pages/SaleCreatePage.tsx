@@ -4,12 +4,13 @@ import { showSuccess } from "@/components/common/toast";
 import { SaleForm, type SaleFormSubmit } from "@/features/sales/components/SaleForm";
 import { useCreateSale } from "@/features/sales/queries";
 import { emptySaleFormValues, saleFormFields, toCreateSaleRequest } from "@/features/sales/schemas";
+import { ApiError } from "@/lib/api-error";
 import { setFieldErrors } from "@/lib/form-errors";
 import { useRequestId } from "@/lib/request-id";
 
 /**
  * `/sales/new`: tạo giao dịch bán (Chủ hộ, TV+TC). `?seasonId=` do ô chọn mùa vụ tự nhận khi mùa vụ đang canh tác,
- * `?grade=` điền sẵn loại chất lượng (nút "Bán", "Bán ngay" của module thu hoạch).
+ * `?grade=` điền sẵn loại chất lượng (nút "Bán" ở chi tiết phiếu thu hoạch).
  */
 export function SaleCreatePage() {
   const navigate = useNavigate();
@@ -28,7 +29,17 @@ export function SaleCreatePage() {
     } catch (error) {
       // INSUFFICIENT_PRODUCE_STOCK, CATALOG_INACTIVE, SEASON_INVALID_STATE và lỗi mạng hiện nguyên văn trên form,
       // giữ dữ liệu đã nhập để bấm lưu lại.
-      if (!setFieldErrors(error, setError, saleFormFields)) {
+      // Backend báo lỗi số tiền khách trả ngay ở trường lồng `initialPayment.amount` (BR-SAL-08), hoặc
+      // PAYMENT_EXCEEDS_OUTSTANDING khi thành tiền phía máy chủ lệch do làm tròn: cả hai gắn vào ô "Số tiền khách trả".
+      const initialPaymentMessage =
+        error instanceof ApiError
+          ? (error.fieldErrors["initialPayment.amount"]?.[0] ??
+            (error.code === "PAYMENT_EXCEEDS_OUTSTANDING" ? error.message : undefined))
+          : undefined;
+      if (initialPaymentMessage) {
+        setError("initialPaymentAmount", { type: "server", message: initialPaymentMessage });
+      }
+      if (!setFieldErrors(error, setError, saleFormFields) && !initialPaymentMessage) {
         return { error };
       }
     }

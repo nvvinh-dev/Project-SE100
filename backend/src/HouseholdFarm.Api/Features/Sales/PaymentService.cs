@@ -1,3 +1,4 @@
+using System.Globalization;
 using HouseholdFarm.Api.Common.Auditing;
 using HouseholdFarm.Api.Common.Auth;
 using HouseholdFarm.Api.Common.Errors;
@@ -17,6 +18,9 @@ public sealed class PaymentService(
     IAuditLogger audit,
     ISeasonStateGuard seasonStateGuard) : IPaymentService
 {
+    // Số tiền trong câu lỗi viết kiểu Việt Nam (1.200.000 ₫), không theo ngôn ngữ của máy chủ.
+    private static readonly CultureInfo VietnameseCulture = new("vi-VN");
+
     public async Task<PaymentResponse> CreateAsync(CreatePaymentRequest request, CancellationToken ct)
     {
         currentUser.EnsureCanManageFinance();
@@ -56,7 +60,7 @@ public sealed class PaymentService(
         {
             throw new AppException(
                 ErrorCodes.PaymentExceedsOutstanding,
-                $"Số tiền thanh toán {request.Amount:N0} ₫ vượt công nợ còn lại {outstanding:N0} ₫.",
+                string.Create(VietnameseCulture, $"Số tiền thanh toán {request.Amount:N0} ₫ vượt công nợ còn lại {outstanding:N0} ₫."),
                 new { outstanding, requested = request.Amount });
         }
 

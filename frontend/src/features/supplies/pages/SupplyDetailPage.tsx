@@ -66,12 +66,6 @@ export function SupplyDetailPage() {
                 {canSeePrices && (
                   <>
                     <DropdownMenuItem asChild className="min-h-11">
-                      <Link to={`/stock/in?supplyId=${data.id}`}>
-                        <PackagePlusIcon />
-                        Nhập kho
-                      </Link>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem asChild className="min-h-11">
                       <Link to={`/stock/out?supplyId=${data.id}`}>
                         <PackageMinusIcon />
                         Xuất kho
@@ -98,6 +92,17 @@ export function SupplyDetailPage() {
           </PermissionGate>
         }
       />
+
+      {/* Nhập kho là thao tác hay dùng nhất ở trang này nên làm nút chính ở đầu trang (tối đa một nút chính);
+          vật tư ngừng sử dụng không nhập được (BR-GEN-13). */}
+      {canSeePrices && data.status === "Active" && (
+        <Button asChild className="min-h-11 sm:self-start">
+          <Link to={`/stock/in?supplyId=${data.id}`}>
+            <PackagePlusIcon data-icon="inline-start" />
+            Nhập kho
+          </Link>
+        </Button>
+      )}
 
       <section className="flex flex-col gap-4 rounded-lg border p-4">
         <div className="flex flex-wrap items-center gap-2">

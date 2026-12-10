@@ -48,7 +48,7 @@ export function StockTransactionListPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader title="Lịch sử kho" />
+      <PageHeader title="Lịch sử kho" backTo="/more" />
 
       <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
         <div className="flex flex-col gap-1.5">

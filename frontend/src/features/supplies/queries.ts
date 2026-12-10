@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  createStockInLines,
   createStockTransaction,
   createSupply,
   getStockTransactions,
@@ -62,6 +63,19 @@ export function useCreateStockTransaction() {
         queryClient.invalidateQueries({ queryKey: supplyKeys.all }),
         queryClient.invalidateQueries({ queryKey: stockTransactionKeys.all }),
         ...(request.type === "Out" ? [queryClient.invalidateQueries({ queryKey: seasonKeys.all })] : []),
+      ]),
+  });
+}
+
+/** Nhập kho nhiều dòng (FR-SUP-11): đổi tồn, giá vốn của các vật tư và lịch sử kho. */
+export function useCreateStockInLines() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: createStockInLines,
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: supplyKeys.all }),
+        queryClient.invalidateQueries({ queryKey: stockTransactionKeys.all }),
       ]),
   });
 }

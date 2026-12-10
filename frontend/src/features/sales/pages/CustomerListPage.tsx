@@ -41,7 +41,7 @@ export function CustomerListPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader title="Khách hàng" action={createButton} />
+      <PageHeader title="Khách hàng" backTo="/more" action={createButton} />
 
       <SearchFilterBar
         search={query.search ?? ""}

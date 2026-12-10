@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { Input } from "@/components/ui/input";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Combobox, type ComboboxOption } from "@/components/common/Combobox";
+import { CustomerQuickCreateDialog } from "@/features/sales/components/CustomerQuickCreateDialog";
 import { useCustomer, useCustomers } from "@/features/sales/queries";
 
 interface CustomerSelectProps {
@@ -15,45 +15,65 @@ interface CustomerSelectProps {
   keepCurrent?: string;
 }
 
-// Đủ cho danh mục khách hàng của một hộ; muốn tìm sâu hơn thì gõ vào ô tìm.
+// Đủ cho danh mục khách hàng của một hộ; muốn tìm sâu hơn thì gõ để backend lọc.
 const PAGE_SIZE = 100;
 
-/** Ô chọn khách hàng có ô tìm theo tên, số điện thoại; chỉ liệt kê khách hàng đang sử dụng (BR-GEN-13). */
+/**
+ * Ô chọn khách hàng: một ô `Combobox`, gõ tên hoặc số điện thoại để tìm; chỉ liệt kê khách hàng đang sử dụng (BR-GEN-13).
+ * Dòng "Thêm khách hàng" ở cuối danh sách mở hộp thoại tạo nhanh, tạo xong chọn sẵn khách đó.
+ */
 export function CustomerSelect({ id, value, onChange, invalid = false, keepCurrent }: CustomerSelectProps) {
   const [search, setSearch] = useState("");
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createName, setCreateName] = useState("");
   const customers = useCustomers({ status: "Active", search: search.trim() || undefined, pageSize: PAGE_SIZE });
+  // Khách đang chọn có thể nằm ngoài kết quả tìm, vừa tạo, hoặc đã ngừng sử dụng (form điều chỉnh).
+  const current = useCustomer(value);
   const items = customers.data?.items ?? [];
-  const current = useCustomer(keepCurrent ?? "");
-  const showCurrent = Boolean(keepCurrent) && value === keepCurrent && !items.some((item) => item.id === keepCurrent);
+
+  const options: ComboboxOption[] = [
+    { value: "", label: "Không chọn" },
+    ...items.map((customer) => ({
+      value: customer.id,
+      label: customer.name,
+      description: customer.phone ?? undefined,
+    })),
+  ];
+  const currentLabel =
+    current.data && (current.data.status === "Active" || value === keepCurrent)
+      ? current.data.status === "Inactive"
+        ? `${current.data.name} (ngừng sử dụng)`
+        : current.data.name
+      : undefined;
 
   return (
-    <div className="flex flex-col gap-2">
-      <Input
-        type="search"
-        value={search}
-        onChange={(event) => setSearch(event.target.value)}
-        placeholder="Tìm theo tên, số điện thoại"
-        aria-label="Tìm khách hàng"
-      />
-      <NativeSelect
+    <>
+      <Combobox
         id={id}
-        className="w-full"
         value={value}
-        onChange={(event) => onChange(event.target.value)}
-        aria-invalid={invalid}
-      >
-        <NativeSelectOption value="">{customers.isPending ? "Đang tải khách hàng..." : "Không chọn"}</NativeSelectOption>
-        {showCurrent && current.data && (
-          <NativeSelectOption value={current.data.id}>
-            {current.data.status === "Inactive" ? `${current.data.name} (ngừng sử dụng)` : current.data.name}
-          </NativeSelectOption>
-        )}
-        {items.map((customer) => (
-          <NativeSelectOption key={customer.id} value={customer.id}>
-            {customer.phone ? `${customer.name} · ${customer.phone}` : customer.name}
-          </NativeSelectOption>
-        ))}
-      </NativeSelect>
-    </div>
+        onChange={onChange}
+        options={options}
+        selectedLabel={currentLabel}
+        placeholder="Chọn khách hàng"
+        searchPlaceholder="Gõ tên hoặc số điện thoại"
+        emptyText="Chưa có khách hàng phù hợp."
+        onSearchChange={setSearch}
+        loading={customers.isPending}
+        createAction={{
+          label: "Thêm khách hàng",
+          onSelect: () => {
+            setCreateName(search.trim());
+            setCreateOpen(true);
+          },
+        }}
+        invalid={invalid}
+      />
+      <CustomerQuickCreateDialog
+        open={createOpen}
+        onOpenChange={setCreateOpen}
+        initialName={createName}
+        onCreated={(customer) => onChange(customer.id)}
+      />
+    </>
   );
 }
