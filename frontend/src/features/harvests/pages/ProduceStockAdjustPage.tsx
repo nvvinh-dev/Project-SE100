@@ -22,10 +22,9 @@ import {
 } from "@/features/harvests/schemas";
 import { SeasonSelect } from "@/features/seasons/components/SeasonSelect";
 import type { SeasonOptionItem } from "@/features/seasons/types";
-import { todayInVietnam } from "@/features/supplies/schemas";
 import { produceAdjustmentReasonLabels, qualityGradeLabels, unitLabels } from "@/lib/enum-labels";
 import { produceAdjustmentReasons, qualityGrades } from "@/lib/enums";
-import { formatQuantity, parseDecimalInput } from "@/lib/format";
+import { formatQuantity, parseDecimalInput, todayInVietnam } from "@/lib/format";
 import { setFieldErrors } from "@/lib/form-errors";
 import { useRequestId } from "@/lib/request-id";
 

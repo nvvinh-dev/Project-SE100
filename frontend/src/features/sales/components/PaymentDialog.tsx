@@ -19,9 +19,9 @@ import {
   type PaymentFormValues,
   toCreatePaymentRequest,
 } from "@/features/sales/schemas";
-import { todayInVietnam } from "@/features/supplies/schemas";
 import { setFieldErrors } from "@/lib/form-errors";
 import { useRequestId } from "@/lib/request-id";
+import { todayInVietnam } from "@/lib/format";
 
 interface PaymentDialogProps {
   open: boolean;

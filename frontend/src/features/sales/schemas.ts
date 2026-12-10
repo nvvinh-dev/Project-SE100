@@ -9,10 +9,9 @@ import type {
   SaleResponse,
   UpdateCustomerRequest,
 } from "@/features/sales/types";
-import { todayInVietnam } from "@/features/supplies/schemas";
 import { qualityGrades, recordStatuses, salesChannels } from "@/lib/enums";
 import { setFieldErrors } from "@/lib/form-errors";
-import { parseDecimalInput } from "@/lib/format";
+import { parseDecimalInput, todayInVietnam } from "@/lib/format";
 import { normalizePhone, PHONE_INVALID_MESSAGE } from "@/lib/phone";
 
 // Kiểm tra sớm trên form để báo lỗi ngay dưới ô; backend vẫn kiểm tra lại. Giới hạn theo cột trong database.

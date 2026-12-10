@@ -14,10 +14,9 @@ import {
 } from "@/features/harvests/schemas";
 import { SeasonSelect } from "@/features/seasons/components/SeasonSelect";
 import type { SeasonOptionItem } from "@/features/seasons/types";
-import { todayInVietnam } from "@/features/supplies/schemas";
 import { qualityGradeLabels, unitLabels } from "@/lib/enum-labels";
 import { qualityGrades, type Unit } from "@/lib/enums";
-import { formatDate } from "@/lib/format";
+import { formatDate, todayInVietnam } from "@/lib/format";
 
 export type HarvestFormSubmit = (
   values: HarvestFormOutput,

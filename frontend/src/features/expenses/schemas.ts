@@ -1,8 +1,7 @@
 import { z } from "zod";
 import type { CorrectExpenseRequest, CreateExpenseRequest, ExpenseResponse } from "@/features/expenses/types";
-import { todayInVietnam } from "@/features/supplies/schemas";
 import { expenseCategories, type ExpenseCategory } from "@/lib/enums";
-import { parseDecimalInput } from "@/lib/format";
+import { parseDecimalInput, todayInVietnam } from "@/lib/format";
 
 // Kiểm tra sớm trên form để báo lỗi ngay dưới ô; backend vẫn kiểm tra lại. Giới hạn theo cột trong database.
 // Không dùng `abort`: một ô bị dừng kiểm tra thì Zod bỏ luôn kiểm tra cấp form (ô mùa vụ), lỗi chọn mùa vụ sẽ không hiện

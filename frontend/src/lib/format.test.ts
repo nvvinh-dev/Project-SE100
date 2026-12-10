@@ -9,6 +9,7 @@ import {
   formatSeasonName,
   formatWeekdayDate,
   parseDecimalInput,
+  todayInVietnam,
 } from "@/lib/format";
 
 // Intl dùng khoảng trắng không ngắt dòng giữa số và đơn vị.
@@ -113,6 +114,16 @@ describe("formatWeekdayDate", () => {
 
   it("18:30 UTC đã là ngày hôm sau ở Việt Nam", () => {
     expect(formatWeekdayDate(new Date("2026-09-26T18:30:00Z"))).toBe("Chủ Nhật, 27/09/2026");
+  });
+});
+
+describe("todayInVietnam", () => {
+  it("trả ngày dạng yyyy-MM-dd theo giờ Việt Nam", () => {
+    expect(todayInVietnam(new Date("2026-09-26T03:00:00Z"))).toBe("2026-09-26");
+  });
+
+  it("17:00 UTC đã là ngày hôm sau ở Việt Nam", () => {
+    expect(todayInVietnam(new Date("2026-09-26T17:00:00Z"))).toBe("2026-09-27");
   });
 });
 

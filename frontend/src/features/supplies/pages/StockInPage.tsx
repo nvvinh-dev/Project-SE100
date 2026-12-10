@@ -15,12 +15,11 @@ import {
   type StockInFormOutput,
   stockInFormSchema,
   type StockInFormValues,
-  todayInVietnam,
   toStockInRequest,
 } from "@/features/supplies/schemas";
 import { unitLabels } from "@/lib/enum-labels";
 import { setFieldErrors } from "@/lib/form-errors";
-import { formatMoney, parseDecimalInput } from "@/lib/format";
+import { formatMoney, parseDecimalInput, todayInVietnam } from "@/lib/format";
 import { useRequestId } from "@/lib/request-id";
 
 const formFields = ["supplyId", "quantity", "unitCost", "transactionDate", "note"] as const;

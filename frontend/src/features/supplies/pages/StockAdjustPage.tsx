@@ -17,12 +17,12 @@ import {
   type StockAdjustFormOutput,
   stockAdjustFormSchema,
   type StockAdjustFormValues,
-  todayInVietnam,
   toStockAdjustRequest,
 } from "@/features/supplies/schemas";
 import { unitLabels } from "@/lib/enum-labels";
 import { setFieldErrors } from "@/lib/form-errors";
 import { useRequestId } from "@/lib/request-id";
+import { todayInVietnam } from "@/lib/format";
 
 const formFields = ["supplyId", "quantity", "reason", "transactionDate", "note"] as const;
 

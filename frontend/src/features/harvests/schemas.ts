@@ -5,9 +5,8 @@ import type {
   CreateProduceStockAdjustmentRequest,
   HarvestRecordResponse,
 } from "@/features/harvests/types";
-import { todayInVietnam } from "@/features/supplies/schemas";
 import { produceAdjustmentReasons, type ProduceAdjustmentReason, qualityGrades, type QualityGrade } from "@/lib/enums";
-import { parseDecimalInput } from "@/lib/format";
+import { parseDecimalInput, todayInVietnam } from "@/lib/format";
 
 const NOTE_MAX = 500;
 // Cột quantity trong bảng harvest_records là numeric(18,3).

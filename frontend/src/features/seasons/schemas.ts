@@ -2,12 +2,7 @@ import type { UseFormSetError } from "react-hook-form";
 import { z } from "zod";
 import type { CreateSeasonRequest, SeasonResponse, UpdateSeasonRequest } from "@/features/seasons/types";
 import { setFieldErrors } from "@/lib/form-errors";
-import { parseDecimalInput } from "@/lib/format";
-
-// Định dạng ngày hiện tại theo múi giờ Việt Nam (Asia/Ho_Chi_Minh).
-export function todayInVietnam(): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date());
-}
+import { parseDecimalInput, todayInVietnam } from "@/lib/format";
 
 // Cột numeric(18,3): tối đa 15 chữ số phần nguyên, 3 chữ số sau dấu phẩy (BR-SEA-01).
 const YIELD_PATTERN = /^\d{1,15}(?:[.,]\d{1,3})?$/;
