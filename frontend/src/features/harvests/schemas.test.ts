@@ -10,7 +10,7 @@ import {
   toCreateProduceStockAdjustmentRequest,
 } from "@/features/harvests/schemas";
 import type { HarvestRecordResponse } from "@/features/harvests/types";
-import { todayInVietnam } from "@/features/supplies/schemas";
+import { todayInVietnam } from "@/lib/format";
 
 describe("harvestFormSchema", () => {
   it("chấp nhận dữ liệu phiếu thu hoạch hợp lệ", () => {

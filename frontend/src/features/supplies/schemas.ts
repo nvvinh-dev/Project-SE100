@@ -10,7 +10,7 @@ import type {
 import { ApiError } from "@/lib/api-error";
 import { recordStatuses, supplyGroups, units } from "@/lib/enums";
 import { setFieldErrors } from "@/lib/form-errors";
-import { parseDecimalInput } from "@/lib/format";
+import { parseDecimalInput, todayInVietnam } from "@/lib/format";
 import { newRequestId } from "@/lib/request-id";
 
 // Kiểm tra sớm trên form để báo lỗi ngay dưới ô; backend vẫn kiểm tra lại. Giới hạn theo cột trong database.
@@ -147,11 +147,6 @@ export function setSupplyFieldErrors(error: unknown, setError: UseFormSetError<S
     return true;
   }
   return setFieldErrors(error, setError, formFields);
-}
-
-/** Ngày hôm nay theo giờ Việt Nam dạng `yyyy-MM-dd`, không theo múi giờ của máy (BR-GEN-05). */
-export function todayInVietnam(): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date());
 }
 
 // Ô số lượng bắt buộc của form kho: số dương, đúng số chữ số của cột quantity.

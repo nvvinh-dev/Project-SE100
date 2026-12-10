@@ -7,9 +7,8 @@ import type {
   FarmTaskResponse,
   RecordFarmTaskResultRequest,
 } from "@/features/farm-tasks/types";
-import { todayInVietnam } from "@/features/seasons/schemas";
 import { setFieldErrors } from "@/lib/form-errors";
-import { parseDecimalInput } from "@/lib/format";
+import { parseDecimalInput, todayInVietnam } from "@/lib/format";
 
 const QUANTITY_PATTERN = /^\d{1,15}(?:[.,]\d{1,3})?$/;
 

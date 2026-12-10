@@ -81,6 +81,14 @@ export function formatWeekdayDate(instant: Date): string {
   return `${weekdayFormat.format(instant)}, ${dayMonthYearFormat.format(instant)}`;
 }
 
+// "en-CA" in ngày đúng dạng yyyy-MM-dd của ô <input type="date"> và của API.
+const isoDateFormat = new Intl.DateTimeFormat("en-CA", { timeZone: VIETNAM_TIME_ZONE });
+
+/** Ngày hôm nay theo giờ Việt Nam dạng `yyyy-MM-dd`, không theo múi giờ của máy (BR-GEN-05). */
+export function todayInVietnam(now: Date = new Date()): string {
+  return isoDateFormat.format(now);
+}
+
 /** Thời điểm ISO 8601 UTC → `dd/MM/yyyy HH:mm` theo giờ Việt Nam, không phụ thuộc múi giờ của máy. */
 export function formatDateTime(instant: string): string {
   const value = new Date(instant);

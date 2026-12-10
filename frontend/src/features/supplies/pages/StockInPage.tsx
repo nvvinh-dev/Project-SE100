@@ -19,12 +19,11 @@ import {
   type StockInFormOutput,
   stockInFormSchema,
   type StockInFormValues,
-  todayInVietnam,
   toStockInLinesRequest,
 } from "@/features/supplies/schemas";
 import { ApiError } from "@/lib/api-error";
 import { unitLabels } from "@/lib/enum-labels";
-import { formatMoney, parseDecimalInput } from "@/lib/format";
+import { formatMoney, parseDecimalInput, todayInVietnam } from "@/lib/format";
 
 const lineFields = ["supplyId", "quantity", "unitCost", "note"] as const;
 
