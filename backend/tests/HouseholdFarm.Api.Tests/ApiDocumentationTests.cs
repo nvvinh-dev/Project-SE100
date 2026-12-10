@@ -39,6 +39,21 @@ public class ApiDocumentationTests(WebApplicationFactory<Program> factory)
         Assert.Equal("bearer", scheme.GetProperty("scheme").GetString());
     }
 
+    [Fact(DisplayName = "Tài liệu OpenAPI của POST /api/stock-transactions mô tả phản hồi 201 là một giao dịch, ghi chú dạng danh sách khi gửi lines")]
+    public async Task Development_DocumentsStockTransactionCreateResponses()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var client = factory.WithWebHostBuilder(b => b.UseEnvironment("Development")).CreateClient();
+
+        var document = await client.GetFromJsonAsync<JsonElement>("/openapi/v1.json", ct);
+
+        var post = document.GetProperty("paths").GetProperty("/api/stock-transactions").GetProperty("post");
+        var schema = post.GetProperty("responses").GetProperty("201")
+            .GetProperty("content").GetProperty("application/json").GetProperty("schema");
+        Assert.Equal("#/components/schemas/StockTransactionResponse", schema.GetProperty("$ref").GetString());
+        Assert.Contains("lines", post.GetProperty("description").GetString());
+    }
+
     [Theory(DisplayName = "Môi trường Production không mở tài liệu OpenAPI và Swagger UI")]
     [InlineData("/openapi/v1.json")]
     [InlineData("/swagger/index.html")]

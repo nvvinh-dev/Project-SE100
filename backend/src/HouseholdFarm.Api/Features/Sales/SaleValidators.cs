@@ -18,6 +18,7 @@ public sealed class CreateSaleRequestValidator : AbstractValidator<CreateSaleReq
         RuleFor(r => r.Quantity).SaleQuantityRules();
         RuleFor(r => r.UnitPrice).UnitPriceRules();
         RuleFor(r => r.SaleDate).SaleDateRules(clock);
+        RuleFor(r => r.InitialPayment!).SetValidator(new InitialPaymentRequestValidator());
     }
 }
 

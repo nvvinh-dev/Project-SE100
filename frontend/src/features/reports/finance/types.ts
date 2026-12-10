@@ -64,4 +64,9 @@ export interface FinanceReportResponse {
   provisionalProfit: number;
   cashFlow: FinanceCashFlow;
   monthly: FinanceMonthItem[];
+  /**
+   * Giá trị vật tư còn trong kho tại thời điểm xem, không theo bộ lọc (FR-RPT-FIN-07, BR-RPT-14).
+   * Backend chỉ trả khi người xem được xem giá trị kho (Chủ hộ, TV+Kho).
+   */
+  stockValue?: number;
 }

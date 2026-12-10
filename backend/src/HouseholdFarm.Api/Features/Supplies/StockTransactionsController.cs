@@ -20,11 +20,20 @@ public sealed class StockTransactionsController(IStockTransactionService stockTr
     public async Task<ActionResult<StockTransactionResponse>> GetAsync(Guid id, CancellationToken ct) =>
         Ok(await stockTransactionService.GetAsync(id, ct));
 
+    // Có "lines" là nhập kho nhiều dòng (BR-SUP-13): vẫn một endpoint, phản hồi là danh sách giao dịch đã tạo.
+    // Hai ProducesResponseType cùng mã 201 thì cái sau đè cái trước, nên chỉ khai báo dạng một giao dịch, dạng danh sách ghi ở mô tả.
     [HttpPost]
-    public async Task<ActionResult<StockTransactionResponse>> CreateAsync(
+    [ProducesResponseType(typeof(StockTransactionResponse), StatusCodes.Status201Created)]
+    [EndpointDescription("Gửi lines (nhập kho nhiều dòng) thì phản hồi là danh sách giao dịch đã tạo.")]
+    public async Task<ActionResult> CreateAsync(
         CreateStockTransactionRequest request,
         CancellationToken ct)
     {
+        if (request.Lines is not null)
+        {
+            return StatusCode(StatusCodes.Status201Created, await stockTransactionService.CreateStockInLinesAsync(request, ct));
+        }
+
         var transaction = await stockTransactionService.CreateAsync(request, ct);
         return CreatedAtAction(nameof(GetAsync), new { id = transaction.Id }, transaction);
     }

@@ -12,7 +12,7 @@ import { useVoidStockTransaction } from "@/features/supplies/queries";
 import type { StockTransactionListItem } from "@/features/supplies/types";
 import { ApiError, getErrorMessage } from "@/lib/api-error";
 import { stockTransactionTypeLabels } from "@/lib/enum-labels";
-import { formatDate, formatQuantity } from "@/lib/format";
+import { formatDate, formatQuantity, formatSeasonName } from "@/lib/format";
 
 interface StockTransactionListProps {
   items: readonly StockTransactionListItem[];
@@ -156,7 +156,10 @@ function seasonLabel(item: StockTransactionListItem): string | null {
   if (!item.seasonId) {
     return null;
   }
-  return [item.cropName, item.plotCode, item.seasonStartDate && formatDate(item.seasonStartDate)].filter(Boolean).join(" · ");
+  return formatSeasonName(
+    { cropName: item.cropName ?? "", plotCode: item.plotCode ?? "", startDate: item.seasonStartDate ?? undefined },
+    { withStartDate: true },
+  );
 }
 
 function voidDescription(item: StockTransactionListItem): string {

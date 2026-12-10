@@ -5,6 +5,7 @@ import { Controller, useForm } from "react-hook-form";
 import { ErrorAlert } from "@/components/common/ErrorAlert";
 import { MoneyText } from "@/components/common/MoneyText";
 import { showSuccess } from "@/components/common/toast";
+import { MoneyInput } from "@/components/common/MoneyInput";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
@@ -101,10 +102,7 @@ function PaymentForm({
                 Số tiền
                 <RequiredMark />
               </FieldLabel>
-              <div className="flex items-center gap-2">
-                <Input {...field} id="payment-amount" inputMode="decimal" autoComplete="off" aria-invalid={fieldState.invalid} />
-                <span className="shrink-0 text-sm text-muted-foreground">₫</span>
-              </div>
+              <MoneyInput {...field} id="payment-amount" aria-invalid={fieldState.invalid} />
               <FieldError errors={[fieldState.error]} />
             </Field>
           )}

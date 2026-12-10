@@ -75,7 +75,8 @@ export function setCustomerFieldErrors(error: unknown, setError: UseFormSetError
 
 // ---- Giao dịch bán ----
 
-// Cột quantity numeric(18,3), unit_price numeric(18,4).
+// Cột quantity numeric(18,3), unit_price numeric(18,4); số tiền thanh toán numeric(18,2).
+const PAYMENT_AMOUNT_PATTERN = /^\d{1,16}(?:[.,]\d{1,2})?$/;
 const SALE_QUANTITY_PATTERN = /^\d{1,15}(?:[.,]\d{1,3})?$/;
 const UNIT_PRICE_PATTERN = /^\d{1,14}(?:[.,]\d{1,4})?$/;
 
@@ -110,12 +111,45 @@ export const saleFormSchema = z
       .refine((date) => date <= todayInVietnam(), { error: "Ngày bán không được sau hôm nay." }),
     note: z.string().trim(),
     harvestRecordIds: z.array(z.string()),
+    // Công tắc "Khách trả ngay" (FR-SAL-10), chỉ có ở form tạo.
+    payNow: z.boolean(),
+    initialPaymentAmount: z.string().trim(),
   })
   // BR-SAL-01: có ít nhất khách hàng hoặc kênh bán.
   .refine((values) => values.customerId !== "" || values.channel !== "", {
     path: ["channel"],
     error: "Vui lòng chọn khách hàng hoặc kênh bán.",
+  })
+  // BR-SAL-08: 0 < số tiền <= thành tiền; backend vẫn kiểm tra lại.
+  .superRefine((values, context) => {
+    if (!values.payNow) {
+      return;
+    }
+    const message = initialPaymentError(values.initialPaymentAmount, previewRevenue(values.quantity, values.unitPrice));
+    if (message) {
+      context.addIssue({ code: "custom", path: ["initialPaymentAmount"], message });
+    }
   });
+
+function initialPaymentError(text: string, revenue: number | null): string | null {
+  if (text === "") {
+    return "Vui lòng nhập số tiền khách trả.";
+  }
+  const amount = parseDecimalInput(text);
+  if (amount === null) {
+    return "Số tiền phải là số, ví dụ 500000.";
+  }
+  if (amount <= 0) {
+    return "Số tiền phải lớn hơn 0.";
+  }
+  if (!PAYMENT_AMOUNT_PATTERN.test(text)) {
+    return "Số tiền tối đa 2 chữ số sau dấu phẩy.";
+  }
+  if (revenue !== null && amount > revenue) {
+    return "Số tiền khách trả không được vượt thành tiền.";
+  }
+  return null;
+}
 
 export type SaleFormValues = z.input<typeof saleFormSchema>;
 export type SaleFormOutput = z.output<typeof saleFormSchema>;
@@ -132,9 +166,10 @@ export const saleFormFields = [
   "saleDate",
   "note",
   "harvestRecordIds",
+  "initialPaymentAmount",
 ] as const satisfies readonly (keyof SaleFormValues)[];
 
-/** Form trống; `grade` lấy từ `?grade=` khi đi từ trang thu hoạch ("Bán", "Bán ngay"). */
+/** Form trống; `grade` lấy từ `?grade=` khi đi từ nút "Bán" ở chi tiết phiếu thu hoạch. */
 export function emptySaleFormValues(grade: string | null): SaleFormValues {
   return {
     seasonId: "",
@@ -147,6 +182,8 @@ export function emptySaleFormValues(grade: string | null): SaleFormValues {
     saleDate: todayInVietnam(),
     note: "",
     harvestRecordIds: [],
+    payNow: false,
+    initialPaymentAmount: "",
   };
 }
 
@@ -166,6 +203,8 @@ export function toCreateSaleRequest(values: SaleFormOutput, requestId: string): 
     saleDate: values.saleDate,
     note: emptyToNull(values.note),
     harvestRecordIds: values.harvestRecordIds,
+    // Schema đã bảo đảm số tiền hợp lệ khi bật "Khách trả ngay".
+    ...(values.payNow && { initialPayment: { amount: parseDecimalInput(values.initialPaymentAmount) ?? 0, note: null } }),
   };
 }
 
@@ -192,6 +231,9 @@ export function saleToFormValues(sale: SaleResponse): SaleFormValues {
     saleDate: sale.saleDate,
     note: sale.note ?? "",
     harvestRecordIds: sale.harvestLinks.map((link) => link.harvestRecordId),
+    // Điều chỉnh không ghi thanh toán; thanh toán ghi riêng ở chi tiết giao dịch.
+    payNow: false,
+    initialPaymentAmount: "",
   };
 }
 
@@ -214,8 +256,6 @@ export function toCorrectSaleRequest(values: SaleFormOutput, reason: string, ver
 }
 
 // ---- Thanh toán ----
-
-const PAYMENT_AMOUNT_PATTERN = /^\d{1,16}(?:[.,]\d{1,2})?$/;
 
 /** Hộp thoại ghi thanh toán; `outstanding` là công nợ còn lại để báo sớm khi vượt (BR-SAL-06). */
 export function paymentFormSchema(outstanding: number) {

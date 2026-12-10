@@ -19,7 +19,7 @@ public interface IAIUsageService
 
     /// <summary>
     /// Ghi một lượt khi dịch vụ AI đã trả kết quả; lượt lỗi do phía dịch vụ AI thì không gọi hàm này (BR-AI-08).
-    /// Trả số lượt sau khi ghi.
+    /// Lưu cùng lúc các thay đổi bên gọi đang chờ lưu trên cùng <c>AppDbContext</c>. Trả số lượt sau khi ghi.
     /// </summary>
     Task<AIQuotaResponse> RecordAsync(AIFeature feature, CancellationToken ct);
 }

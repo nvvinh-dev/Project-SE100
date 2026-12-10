@@ -1,9 +1,10 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { type ReactNode, useCallback, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { Controller, useForm, type UseFormSetError, useWatch } from "react-hook-form";
 import { Link } from "react-router";
 import { ErrorAlert } from "@/components/common/ErrorAlert";
 import { FormActionBar } from "@/components/common/FormActionBar";
+import { MoneyInput } from "@/components/common/MoneyInput";
 import { MoneyText } from "@/components/common/MoneyText";
 import { QuantityText } from "@/components/common/QuantityText";
 import { buttonVariants } from "@/components/ui/button";
@@ -70,6 +71,7 @@ export function SaleForm({
   const channel = useWatch({ control: form.control, name: "channel" });
   const quantityText = useWatch({ control: form.control, name: "quantity" });
   const unitPriceText = useWatch({ control: form.control, name: "unitPrice" });
+  const payNow = useWatch({ control: form.control, name: "payNow" });
 
   // FR-HAR-06: có seasonId thì API trả đủ 3 loại chất lượng; TV+TC xem được tồn mọi mùa vụ (BR-USR-13).
   const stock = useProduceStockOverview({ seasonId }, seasonId !== "");
@@ -78,6 +80,14 @@ export function SaleForm({
   const exceedsStock = available !== undefined && quantity !== null && quantity > available;
   const revenue = previewRevenue(quantityText, unitPriceText);
   const unitLabel = yieldUnit ? unitLabels[yieldUnit] : "đơn vị";
+
+  // Số tiền khách trả gợi ý bằng thành tiền và đi theo số lượng, đơn giá cho tới khi người dùng tự sửa ô;
+  // setValue không đánh dấu ô đã sửa nên số gợi ý vẫn cập nhật tiếp.
+  useEffect(() => {
+    if (mode === "create" && payNow && !form.getFieldState("initialPaymentAmount").isDirty) {
+      form.setValue("initialPaymentAmount", revenue === null ? "" : String(revenue).replace(".", ","));
+    }
+  }, [mode, payNow, revenue, form]);
 
   // Ô chọn mùa vụ gọi lại hàm này trong effect khi nhận `?seasonId=`, nên giữ nguyên tham chiếu giữa các lần render.
   const selectSeason = useCallback(
@@ -91,6 +101,14 @@ export function SaleForm({
     },
     [form],
   );
+
+  // Mùa vụ chỉ còn tồn đúng một loại chất lượng thì chọn sẵn loại đó; không đánh dấu form đã sửa để "Quay lại" không hỏi.
+  const onlyGradeInStock = singleGradeInStock(stock.data);
+  useEffect(() => {
+    if (mode === "create" && qualityGrade === "" && onlyGradeInStock) {
+      form.setValue("qualityGrade", onlyGradeInStock, { shouldValidate: true });
+    }
+  }, [mode, qualityGrade, onlyGradeInStock, form]);
 
   async function submit(values: SaleFormOutput) {
     setSubmitError(null);
@@ -262,17 +280,8 @@ export function SaleForm({
                 Đơn giá
                 <RequiredMark />
               </FieldLabel>
-              <div className="flex items-center gap-2">
-                <Input
-                  {...field}
-                  id="sale-unit-price"
-                  inputMode="decimal"
-                  autoComplete="off"
-                  required
-                  aria-invalid={fieldState.invalid}
-                />
-                <span className="shrink-0 text-sm text-muted-foreground">₫/{unitLabel}</span>
-              </div>
+              <MoneyInput {...field} id="sale-unit-price" required aria-invalid={fieldState.invalid} />
+              <FieldDescription>Giá cho mỗi {unitLabel}.</FieldDescription>
               <FieldError errors={[fieldState.error]} />
             </Field>
           )}
@@ -282,6 +291,49 @@ export function SaleForm({
           <span className="text-sm text-muted-foreground">Thành tiền</span>
           <span className="font-semibold">{revenue === null ? "—" : <MoneyText amount={revenue} />}</span>
         </div>
+
+        {/* FR-SAL-10: khách trả ngay thì ghi luôn lần thanh toán đầu, ngày thanh toán là ngày bán (BR-SAL-08). */}
+        {mode === "create" && (
+          <Controller
+            name="payNow"
+            control={form.control}
+            render={({ field }) => (
+              <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3">
+                <span className="text-sm font-medium">Khách trả ngay</span>
+                <input
+                  type="checkbox"
+                  role="switch"
+                  checked={field.value}
+                  onChange={(event) => {
+                    field.onChange(event.target.checked);
+                    if (!event.target.checked) {
+                      form.clearErrors("initialPaymentAmount");
+                    }
+                  }}
+                  className="size-5 accent-primary"
+                />
+              </label>
+            )}
+          />
+        )}
+
+        {mode === "create" && payNow && (
+          <Controller
+            name="initialPaymentAmount"
+            control={form.control}
+            render={({ field, fieldState }) => (
+              <Field data-invalid={fieldState.invalid}>
+                <FieldLabel htmlFor="sale-initial-payment">
+                  Số tiền khách trả
+                  <RequiredMark />
+                </FieldLabel>
+                <MoneyInput {...field} id="sale-initial-payment" required aria-invalid={fieldState.invalid} />
+                <FieldDescription>Ghi là một lần thanh toán vào ngày bán.</FieldDescription>
+                <FieldError errors={[fieldState.error]} />
+              </Field>
+            )}
+          />
+        )}
 
         <Controller
           name="saleDate"
@@ -303,7 +355,7 @@ export function SaleForm({
           control={form.control}
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="sale-harvest-links">Liên kết phiếu thu (không bắt buộc)</FieldLabel>
+              <FieldLabel htmlFor="sale-harvest-links">Liên kết phiếu thu hoạch (không bắt buộc)</FieldLabel>
               <HarvestLinkPicker
                 id="sale-harvest-links"
                 seasonId={seasonId}
@@ -351,6 +403,12 @@ function availableStock(
   const quantity = stock.find((item) => item.qualityGrade === qualityGrade)?.quantity ?? 0;
   const sameSale = credit && credit.seasonId === seasonId && credit.qualityGrade === qualityGrade;
   return sameSale ? quantity + credit.quantity : quantity;
+}
+
+/** Loại chất lượng duy nhất còn tồn > 0 của mùa vụ; không có hoặc có từ hai loại thì trả `undefined`. */
+function singleGradeInStock(stock: { qualityGrade: string; quantity: number }[] | undefined): string | undefined {
+  const inStock = (stock ?? []).filter((item) => item.quantity > 0);
+  return inStock.length === 1 ? inStock[0].qualityGrade : undefined;
 }
 
 function exceedsMessage(available: number | undefined, unitLabel: string): string {
