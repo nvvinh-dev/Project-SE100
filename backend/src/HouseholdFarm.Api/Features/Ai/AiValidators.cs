@@ -61,3 +61,11 @@ public sealed class CreateTaskEntryDraftRequestValidator : AbstractValidator<Cre
             .MaximumLength(TextMaxLength).WithMessage($"Câu mô tả tối đa {TextMaxLength} ký tự.");
     }
 }
+
+public sealed class CreateTaskPlanDraftRequestValidator : AbstractValidator<CreateTaskPlanDraftRequest>
+{
+    public CreateTaskPlanDraftRequestValidator()
+    {
+        RuleFor(x => x.SeasonId).NotEmpty().WithMessage("Chọn mùa vụ.");
+    }
+}

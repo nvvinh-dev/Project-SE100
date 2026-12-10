@@ -142,6 +142,7 @@ builder.Services.AddScoped<AssistantToolbox>();
 builder.Services.AddScoped<IAIAssistantService, AIAssistantService>();
 builder.Services.AddScoped<IAISeasonSummaryService, AISeasonSummaryService>();
 builder.Services.AddScoped<IAITaskEntryDraftService, AITaskEntryDraftService>();
+builder.Services.AddScoped<IAITaskPlanDraftService, AITaskPlanDraftService>();
 
 builder.Services.AddScoped<DevDataSeeder>();
 

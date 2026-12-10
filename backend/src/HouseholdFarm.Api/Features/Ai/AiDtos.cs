@@ -69,3 +69,31 @@ public sealed record TaskEntryDraftResponse(
     string? FieldNote,
     IReadOnlyList<TaskEntryDraftSupply> Supplies,
     AIQuotaResponse Quota);
+
+/// <summary>Yêu cầu AI gợi ý lịch công việc ban đầu cho một mùa vụ (FR-AI-04).</summary>
+public sealed record CreateTaskPlanDraftRequest(Guid SeasonId);
+
+/// <summary>Một dòng vật tư dự kiến trong công việc AI gợi ý, luôn là vật tư đang dùng của hộ.</summary>
+/// <param name="PlannedQuantity">Lượng theo đơn vị của vật tư; <c>null</c> khi AI không rõ, người dùng tự nhập.</param>
+public sealed record TaskPlanDraftSupply(Guid SupplyId, string SupplyName, Unit Unit, decimal? PlannedQuantity);
+
+/// <summary>Một công việc AI gợi ý; ngày dự kiến nằm trong khoảng của mùa vụ.</summary>
+public sealed record TaskPlanDraftItem(
+    FarmTaskType Type,
+    string? TypeOther,
+    DateOnly ScheduledDate,
+    string? Note,
+    IReadOnlyList<TaskPlanDraftSupply> Supplies);
+
+/// <summary>
+/// Bản nháp (<c>AIDraft</c>) lịch công việc của mùa vụ (FR-AI-04). Chưa có gì được lưu: người dùng chọn, sửa rồi tạo từng công việc
+/// qua API tạo công việc như nhập tay (BR-AI-03).
+/// </summary>
+/// <param name="HasSourceData">
+/// <c>false</c> khi cây chưa có thông tin tham khảo và hộ chưa có công việc của mùa trước cùng cây: AI không được gọi, không tính lượt.
+/// </param>
+/// <param name="Quota">Số lượt sau yêu cầu này.</param>
+public sealed record TaskPlanDraftResponse(
+    bool HasSourceData,
+    IReadOnlyList<TaskPlanDraftItem> Tasks,
+    AIQuotaResponse Quota);

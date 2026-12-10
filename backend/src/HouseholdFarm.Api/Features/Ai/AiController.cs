@@ -11,7 +11,8 @@ public sealed class AiController(
     IAIUsageService usageService,
     IAIAssistantService assistantService,
     IAISeasonSummaryService seasonSummaryService,
-    IAITaskEntryDraftService taskEntryDraftService) : ControllerBase
+    IAITaskEntryDraftService taskEntryDraftService,
+    IAITaskPlanDraftService taskPlanDraftService) : ControllerBase
 {
     /// <summary>Số lượt AI đã dùng và còn lại hôm nay của hộ.</summary>
     [HttpGet("quota")]
@@ -43,4 +44,11 @@ public sealed class AiController(
         CreateTaskEntryDraftRequest request,
         CancellationToken ct) =>
         Ok(await taskEntryDraftService.CreateAsync(request, ct));
+
+    /// <summary>AI gợi ý lịch công việc ban đầu cho mùa vụ; không lưu gì (FR-AI-04, BR-AI-03).</summary>
+    [HttpPost("task-plan-drafts")]
+    public async Task<ActionResult<TaskPlanDraftResponse>> CreateTaskPlanDraftAsync(
+        CreateTaskPlanDraftRequest request,
+        CancellationToken ct) =>
+        Ok(await taskPlanDraftService.CreateAsync(request, ct));
 }
