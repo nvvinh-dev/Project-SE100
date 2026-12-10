@@ -18,6 +18,7 @@ import { ACCESS, canAccess } from "@/lib/auth/access";
 import { useCurrentUser } from "@/lib/auth/use-current-user";
 import { recordStatusLabels, soilTypeLabels, waterSourceLabels } from "@/lib/enum-labels";
 import { type RecordStatus, recordStatuses, type SoilType, soilTypes, type WaterSource, waterSources } from "@/lib/enums";
+import { formatPlotName } from "@/lib/format";
 
 /** `/plots`: danh sách thửa đất (mẫu trang danh sách). Bộ lọc, trang hiện tại nằm trên đường dẫn để quay lại vẫn giữ. */
 export function PlotListPage() {
@@ -124,12 +125,11 @@ export function PlotListPage() {
             items={plots.data.items}
             getKey={(plot) => plot.id}
             getHref={(plot) => `/plots/${plot.id}`}
-            title={(plot) => plot.code}
+            title={(plot) => formatPlotName(plot.code, plot.locationDescription)}
             subtitle={(plot) => plotSummary(plot, saoAreaM2)}
             badge={(plot) => plot.status && <StatusBadge kind="RecordStatus" value={plot.status} />}
             columns={[
-              { header: "Mã thửa", cell: (plot) => plot.code },
-              { header: "Vị trí", cell: (plot) => plot.locationDescription ?? "" },
+              { header: "Thửa", cell: (plot) => formatPlotName(plot.code, plot.locationDescription) },
               {
                 header: "Diện tích",
                 cell: (plot) => (plot.areaM2 === null ? "" : formatPlotArea(plot.areaM2, saoAreaM2)),

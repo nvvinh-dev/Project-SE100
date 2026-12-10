@@ -7,9 +7,9 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/c
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
-import { type CropFormOutput, cropFormSchema, type CropFormValues } from "@/features/crops/schemas";
+import { type CropFormOutput, cropFormSchema, type CropFormValues, yieldUnitOptions } from "@/features/crops/schemas";
 import { cropGroupLabels, recordStatusLabels, unitLabels } from "@/lib/enum-labels";
-import { cropGroups, recordStatuses, units } from "@/lib/enums";
+import { cropGroups, recordStatuses } from "@/lib/enums";
 
 /** Kết quả gửi form: có lỗi thì form hiện lỗi đó và giữ nguyên dữ liệu đã nhập (NFR-09). */
 export type CropFormSubmit = (
@@ -132,7 +132,7 @@ export function CropForm({ mode, defaultValues, onSubmit, pending, backTo, yield
                 <NativeSelectOption value="" disabled>
                   Chọn đơn vị sản lượng
                 </NativeSelectOption>
-                {units.map((value) => (
+                {yieldUnitOptions(defaultValues.yieldUnit).map((value) => (
                   <NativeSelectOption key={value} value={value}>
                     {unitLabels[value]}
                   </NativeSelectOption>

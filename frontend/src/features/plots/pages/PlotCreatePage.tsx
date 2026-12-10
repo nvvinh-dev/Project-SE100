@@ -4,6 +4,7 @@ import { showSuccess } from "@/components/common/toast";
 import { PlotForm, type PlotFormSubmit } from "@/features/plots/components/PlotForm";
 import { useCreatePlot, useSaoAreaM2 } from "@/features/plots/queries";
 import { emptyPlotFormValues, setPlotFieldErrors, toCreatePlotRequest } from "@/features/plots/schemas";
+import { formatPlotName } from "@/lib/format";
 
 /** `/plots/new`: tạo thửa đất (Chủ hộ). */
 export function PlotCreatePage() {
@@ -14,7 +15,7 @@ export function PlotCreatePage() {
   const handleSubmit: PlotFormSubmit = async (values, setError) => {
     try {
       const plot = await createPlot.mutateAsync(toCreatePlotRequest(values, saoAreaM2));
-      showSuccess(`Đã thêm thửa đất ${plot.code}.`);
+      showSuccess(`Đã thêm thửa đất ${formatPlotName(plot.code, plot.locationDescription)}.`);
       // Thay trang form trong lịch sử: bấm quay lại từ trang chi tiết về danh sách, không mở lại form trống.
       void navigate(`/plots/${plot.id}`, { replace: true });
     } catch (error) {

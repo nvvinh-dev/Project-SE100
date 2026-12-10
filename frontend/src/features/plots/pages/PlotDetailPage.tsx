@@ -22,6 +22,7 @@ import { ApiError } from "@/lib/api-error";
 import { ACCESS, canAccess } from "@/lib/auth/access";
 import { useCurrentUser } from "@/lib/auth/use-current-user";
 import { soilTypeLabels, waterSourceLabels } from "@/lib/enum-labels";
+import { formatPlotName } from "@/lib/format";
 
 /** `/plots/:id`: chi tiết thửa đất (mẫu trang chi tiết) và danh sách mùa vụ trên thửa (FR-PLOT-04). */
 export function PlotDetailPage() {
@@ -49,8 +50,7 @@ export function PlotDetailPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title={data.code}
-        description={data.locationDescription ?? undefined}
+        title={formatPlotName(data.code, data.locationDescription)}
         backTo="/plots"
         action={
           // Thao tác phụ nằm trong menu ⋯; thao tác không được phép thì ẩn hẳn.

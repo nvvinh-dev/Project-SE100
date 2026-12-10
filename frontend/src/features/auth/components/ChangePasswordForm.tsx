@@ -3,9 +3,9 @@ import { Loader2Icon } from "lucide-react";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { ErrorAlert } from "@/components/common/ErrorAlert";
+import { PasswordInput } from "@/components/common/PasswordInput";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
 import { useChangePassword } from "@/features/auth/queries";
 import { type ChangePasswordFormValues, changePasswordSchema } from "@/features/auth/schemas";
 import { setFieldErrors } from "@/lib/form-errors";
@@ -44,10 +44,9 @@ export function ChangePasswordForm() {
                 Mật khẩu hiện tại
                 <RequiredMark />
               </FieldLabel>
-              <Input
+              <PasswordInput
                 {...field}
                 id="account-current-password"
-                type="password"
                 autoComplete="current-password"
                 required
                 aria-invalid={fieldState.invalid}
@@ -65,10 +64,9 @@ export function ChangePasswordForm() {
                 Mật khẩu mới
                 <RequiredMark />
               </FieldLabel>
-              <Input
+              <PasswordInput
                 {...field}
                 id="account-new-password"
-                type="password"
                 autoComplete="new-password"
                 required
                 aria-invalid={fieldState.invalid}
