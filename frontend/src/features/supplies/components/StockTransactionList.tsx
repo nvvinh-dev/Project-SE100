@@ -67,7 +67,7 @@ export function StockTransactionList({ items, showSupply = true }: StockTransact
       return <span className="text-sm whitespace-nowrap text-muted-foreground">Sửa qua công việc</span>;
     }
     return (
-      <Button type="button" variant="outline" size="sm" className="min-h-11 md:min-h-8" onClick={() => openVoid(item)}>
+      <Button type="button" variant="outline" size="sm" className="min-h-11" onClick={() => openVoid(item)}>
         Hủy giao dịch
       </Button>
     );

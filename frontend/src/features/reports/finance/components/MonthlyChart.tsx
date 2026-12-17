@@ -13,8 +13,8 @@ import { formatMoney } from "@/lib/format";
 
 // Doanh thu xanh lá, chi phí vàng cam (`06-ui-screens.md` mục 8).
 const chartConfig = {
-  revenue: { label: "Doanh thu", color: "oklch(0.627 0.194 149.214)" },
-  cost: { label: "Chi phí", color: "oklch(0.769 0.188 70.08)" },
+  revenue: { label: "Doanh thu", color: "var(--chart-1)" },
+  cost: { label: "Chi phí", color: "var(--chart-3)" },
 } satisfies ChartConfig;
 
 /**

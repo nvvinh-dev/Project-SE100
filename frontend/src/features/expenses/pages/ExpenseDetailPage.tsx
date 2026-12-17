@@ -118,7 +118,7 @@ export function ExpenseDetailPage() {
           </InfoRow>
           <InfoRow label="Mùa vụ">
             {data.seasonId ? (
-              <Link to={`/seasons/${data.seasonId}`} className="text-primary underline-offset-4 hover:underline">
+              <Link to={`/seasons/${data.seasonId}`} className="inline-flex min-h-11 items-center text-primary underline-offset-4 hover:underline">
                 {seasonLabel(data)}
               </Link>
             ) : (

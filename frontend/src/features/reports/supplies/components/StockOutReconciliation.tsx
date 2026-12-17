@@ -1,3 +1,4 @@
+import { EmptyState } from "@/components/common/EmptyState";
 import { DateText } from "@/components/common/DateText";
 import { QuantityText } from "@/components/common/QuantityText";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -24,7 +25,7 @@ function Difference({ item }: { item: SupplyReconciliationItem }) {
 /** Bảng đối chiếu tổng xuất kho với lượng ghi trong công việc, theo vật tư và mùa vụ (FR-RPT-SUP-03, BR-RPT-06). */
 export function ReconciliationList({ items }: { items: readonly SupplyReconciliationItem[] }) {
   if (items.length === 0) {
-    return <p className="text-sm text-muted-foreground">Không có lần xuất kho nào trong kỳ.</p>;
+    return <EmptyState message="Không có lần xuất kho nào trong kỳ." />;
   }
 
   return (
@@ -95,7 +96,7 @@ export function ReconciliationList({ items }: { items: readonly SupplyReconcilia
 /** Danh sách các lần xuất thủ công trong kỳ để người dùng kiểm tra (BR-RPT-06). */
 export function ManualOutList({ items }: { items: readonly SupplyManualOutItem[] }) {
   if (items.length === 0) {
-    return <p className="text-sm text-muted-foreground">Không có lần xuất thủ công nào trong kỳ.</p>;
+    return <EmptyState message="Không có lần xuất thủ công nào trong kỳ." />;
   }
 
   return (

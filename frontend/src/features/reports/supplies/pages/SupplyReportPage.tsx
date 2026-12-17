@@ -1,3 +1,4 @@
+import { StatTile } from "@/components/common/StatTile";
 import { useSearchParams } from "react-router";
 import { ErrorAlert } from "@/components/common/ErrorAlert";
 import { LoadingState } from "@/components/common/LoadingState";
@@ -59,7 +60,7 @@ export function SupplyReportPage() {
             </label>
             <NativeSelect
               id="report-filter-group"
-              className="min-h-11 w-full md:min-h-9 md:w-auto"
+              className="min-h-11 w-full md:w-auto"
               value={query.group ?? ""}
               onChange={(event) => changeQuery({ group: (event.target.value || undefined) as SupplyGroup | undefined })}
             >
@@ -113,10 +114,11 @@ function SupplyReportContent({ report }: { report: SupplyReportResponse }) {
         title="Nhập, xuất, tồn theo nhóm vật tư"
         description="Lượng theo đơn vị của từng vật tư, theo ngày giao dịch trong kỳ. Dòng tổng nhóm chỉ cộng giá trị."
       >
-        <div className="flex flex-col gap-1 rounded-lg border p-3 sm:max-w-xs">
-          <span className="text-sm text-muted-foreground">Tổng giá trị tồn hiện tại</span>
-          <MoneyText amount={report.totalStockValue} className="text-lg font-semibold" />
-        </div>
+        <StatTile
+          label="Tổng giá trị tồn hiện tại"
+          illustration="statStock"
+          value={<MoneyText amount={report.totalStockValue} className="whitespace-normal" />}
+        />
         <SupplyStockGroups groups={report.groups} />
         <p className="text-xs text-muted-foreground">Giá trị tồn tính theo giá vốn bình quân hiện tại.</p>
       </ReportSection>

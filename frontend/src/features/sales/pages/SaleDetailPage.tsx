@@ -1,3 +1,4 @@
+import { EmptyState } from "@/components/common/EmptyState";
 import { BanIcon, EllipsisVerticalIcon, HandCoinsIcon, PencilIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Link, useParams } from "react-router";
@@ -142,7 +143,7 @@ export function SaleDetailPage() {
         </div>
         <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
           <InfoRow label="Mùa vụ">
-            <Link to={`/seasons/${data.seasonId}`} className="text-primary underline-offset-4 hover:underline">
+            <Link to={`/seasons/${data.seasonId}`} className="inline-flex min-h-11 items-center text-primary underline-offset-4 hover:underline">
               {seasonShortLabel(data)}
             </Link>
           </InfoRow>
@@ -228,7 +229,7 @@ function PaymentsSection({
     <section className="flex flex-col gap-3">
       <h2 className="text-base font-semibold">Các lần thanh toán</h2>
       {sale.payments.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Chưa có lần thanh toán nào.</p>
+        <EmptyState message="Chưa có lần thanh toán nào." />
       ) : (
         <ul className="flex flex-col divide-y rounded-lg border">
           {sale.payments.map((payment) => (

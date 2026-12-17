@@ -1,3 +1,4 @@
+import { StatTile } from "@/components/common/StatTile";
 import { DataList } from "@/components/common/DataList";
 import { DateText } from "@/components/common/DateText";
 import { EmptyState } from "@/components/common/EmptyState";
@@ -23,17 +24,13 @@ export function DebtListPage() {
         <ErrorAlert error={debts.error} onRetry={() => void debts.refetch()} />
       ) : (
         <>
-          <section className="grid grid-cols-2 gap-3">
-            <div className="rounded-lg border p-4">
-              <p className="text-sm text-muted-foreground">Số giao dịch còn nợ</p>
-              <p className="text-xl font-semibold">{debts.data.totalCount}</p>
-            </div>
-            <div className="rounded-lg border p-4">
-              <p className="text-sm text-muted-foreground">Tổng còn nợ</p>
-              <p className="text-xl font-semibold">
-                <MoneyText amount={debts.data.totalOutstanding} />
-              </p>
-            </div>
+          <section className="grid gap-3 sm:grid-cols-2">
+            <StatTile label="Số giao dịch còn nợ" illustration="statMoney" value={debts.data.totalCount} />
+            <StatTile
+              label="Tổng còn nợ"
+              illustration="statMoney"
+              value={<MoneyText amount={debts.data.totalOutstanding} className="whitespace-normal" />}
+            />
           </section>
 
           {debts.data.items.length === 0 ? (

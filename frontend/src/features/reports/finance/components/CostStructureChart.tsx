@@ -6,9 +6,9 @@ import { formatMoney } from "@/lib/format";
 
 // Ba loại chi phí tô ba màu, có chú thích màu bên dưới (`06-ui-screens.md` mục 8).
 const KIND_COLORS = {
-  supply: "oklch(0.627 0.194 149.214)",
-  expense: "oklch(0.769 0.188 70.08)",
-  general: "oklch(0.556 0 0)",
+  supply: "var(--chart-1)",
+  expense: "var(--chart-3)",
+  general: "var(--chart-5)",
 } as const;
 
 const KIND_LABELS = {

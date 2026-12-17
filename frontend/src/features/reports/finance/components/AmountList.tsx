@@ -1,3 +1,4 @@
+import { EmptyState } from "@/components/common/EmptyState";
 import { MoneyText } from "@/components/common/MoneyText";
 import { cn } from "@/lib/utils";
 
@@ -12,7 +13,7 @@ export interface AmountRow {
 /** Bảng hai cột "nhãn - số tiền", đọc được trên màn hình 360px. */
 export function AmountList({ rows, emptyMessage }: { rows: readonly AmountRow[]; emptyMessage: string }) {
   if (rows.length === 0) {
-    return <p className="text-sm text-muted-foreground">{emptyMessage}</p>;
+    return <EmptyState message={emptyMessage} />;
   }
 
   return (
