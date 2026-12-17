@@ -1,3 +1,4 @@
+using HouseholdFarm.Api.Common.Responses;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -8,6 +9,18 @@ namespace HouseholdFarm.Api.Features.Notifications;
 [Authorize]
 public sealed class NotificationsController(INotificationInboxService inbox) : ControllerBase
 {
+    [HttpGet]
+    public async Task<ActionResult<PagedResult<NotificationListItem>>> GetListAsync(
+        [FromQuery] NotificationQuery query, CancellationToken ct) =>
+        Ok(await inbox.GetListAsync(query, ct));
+
+    [HttpDelete("{id:guid}")]
+    public async Task<IActionResult> DeleteAsync(Guid id, CancellationToken ct)
+    {
+        await inbox.DeleteAsync(id, ct);
+        return NoContent();
+    }
+
     [HttpGet("unread-count")]
     public async Task<ActionResult<NotificationSummaryResponse>> GetSummaryAsync(CancellationToken ct) =>
         Ok(await inbox.GetSummaryAsync(ct));

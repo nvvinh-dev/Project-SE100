@@ -6,6 +6,7 @@ import type {
   ExtraPermission,
   FarmTaskStatus,
   FarmTaskType,
+  NotificationType,
   PaymentStatus,
   ProduceAdjustmentReason,
   QualityGrade,
@@ -22,6 +23,22 @@ import type {
 } from "@/lib/enums";
 
 // Nhãn tiếng Việt của mọi enum, đúng glossary. Không viết nhãn enum ở chỗ khác.
+
+export const notificationTypeLabels: Record<NotificationType, string> = {
+  TaskAssigned: "Được giao việc",
+  TaskUpdated: "Công việc được sửa",
+  TaskCancelled: "Công việc bị hủy",
+  TaskAccepted: "Đã nhận việc",
+  TaskRejected: "Đã từ chối việc",
+  TaskCompleted: "Đã hoàn thành việc",
+  TaskDueSoon: "Việc sắp đến hạn",
+  TaskOverdue: "Việc trễ hạn",
+  TaskUnrecordedSupply: "Việc xong chưa ghi vật tư",
+  LowStock: "Vật tư dưới ngưỡng",
+  HarvestUpcoming: "Sắp đến ngày thu hoạch",
+  SeasonAssigned: "Được phân công vào mùa vụ",
+  PermissionsChanged: "Quyền hạn thay đổi",
+};
 
 export const userRoleLabels: Record<UserRole, string> = {
   Owner: "Chủ hộ",
