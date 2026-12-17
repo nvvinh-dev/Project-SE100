@@ -40,12 +40,15 @@ public static class ErrorCodes
     public const string PaymentExceedsOutstanding = "PAYMENT_EXCEEDS_OUTSTANDING";
     public const string AIQuotaExceeded = "AI_QUOTA_EXCEEDED";
     public const string AIUnavailable = "AI_UNAVAILABLE";
+    public const string FileInvalid = "FILE_INVALID";
+    public const string FileStorageUnavailable = "FILE_STORAGE_UNAVAILABLE";
     public const string InternalError = "INTERNAL_ERROR";
 
     // 409 là xung đột với dữ liệu của người khác hoặc bản ghi khác; 422 là vi phạm quy tắc nghiệp vụ.
     private static readonly Dictionary<string, (int Status, string Title)> _definitions = new()
     {
         [ValidationError] = (StatusCodes.Status400BadRequest, "Dữ liệu không hợp lệ"),
+        [FileInvalid] = (StatusCodes.Status400BadRequest, "Tệp ảnh không hợp lệ"),
         [Unauthenticated] = (StatusCodes.Status401Unauthorized, "Chưa đăng nhập"),
         [InvalidCredentials] = (StatusCodes.Status401Unauthorized, "Sai thông tin đăng nhập"),
         [InvalidRefreshToken] = (StatusCodes.Status401Unauthorized, "Phiên đăng nhập không hợp lệ"),
@@ -80,6 +83,7 @@ public static class ErrorCodes
         [AIQuotaExceeded] = (StatusCodes.Status429TooManyRequests, "Hết lượt AI trong ngày"),
         [InternalError] = (StatusCodes.Status500InternalServerError, "Lỗi hệ thống"),
         [AIUnavailable] = (StatusCodes.Status503ServiceUnavailable, "Dịch vụ AI không phản hồi"),
+        [FileStorageUnavailable] = (StatusCodes.Status503ServiceUnavailable, "Kho lưu ảnh không phản hồi"),
     };
 
     /// <summary>Tất cả mã lỗi đã khai báo.</summary>

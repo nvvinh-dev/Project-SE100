@@ -7,6 +7,7 @@ using HouseholdFarm.Api.Common.Auth;
 using HouseholdFarm.Api.Common.Errors;
 using HouseholdFarm.Api.Common.Persistence;
 using HouseholdFarm.Api.Common.Responses;
+using HouseholdFarm.Api.Common.Storage;
 using HouseholdFarm.Api.Common.Time;
 using HouseholdFarm.Api.Common.Validation;
 using HouseholdFarm.Api.Data;
@@ -144,6 +145,9 @@ builder.Services.AddScoped<IAISeasonSummaryService, AISeasonSummaryService>();
 builder.Services.AddScoped<IAITaskEntryDraftService, AITaskEntryDraftService>();
 builder.Services.AddScoped<IAITaskPlanDraftService, AITaskPlanDraftService>();
 
+// Kho lưu tệp ảnh riêng tư: thư mục trên máy khi phát triển, test; Supabase Storage khi demo (D-57).
+builder.Services.AddFileStorage(builder.Configuration);
+
 builder.Services.AddScoped<DevDataSeeder>();
 
 var app = builder.Build();
@@ -153,6 +157,14 @@ if (args.Contains("--seed"))
 {
     await using var scope = app.Services.CreateAsyncScope();
     await scope.ServiceProvider.GetRequiredService<DevDataSeeder>().SeedAsync(app.Lifetime.ApplicationStopping);
+    return;
+}
+
+// `dotnet run -- --backup-files <thư mục>`, `--restore-files <thư mục>`: sao lưu, khôi phục tệp của kho lưu tệp rồi thoát.
+if (FileBackupCommand.Parse(args) is { } fileBackupCommand)
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    await scope.ServiceProvider.GetRequiredService<FileBackup>().RunAsync(fileBackupCommand, app.Lifetime.ApplicationStopping);
     return;
 }
 
