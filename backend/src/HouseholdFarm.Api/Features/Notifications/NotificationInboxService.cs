@@ -10,6 +10,7 @@ namespace HouseholdFarm.Api.Features.Notifications;
 public sealed class NotificationInboxService(
     AppDbContext db,
     ICurrentUser currentUser,
+    TimeNotificationService timeNotifications,
     IAppClock clock) : INotificationInboxService
 {
     // BR-NTF-01: bộ lọc theo hộ vẫn cho thấy thông báo của người khác trong cùng hộ.
@@ -22,6 +23,7 @@ public sealed class NotificationInboxService(
     public async Task<NotificationSummaryResponse> GetSummaryAsync(CancellationToken ct)
     {
         var mine = Mine();
+        await timeNotifications.CreateMissingAsync(ct);
         var unreadCount = await mine.CountAsync(n => n.ReadAt == null, ct);
         var recent = await mine.OrderByDescending(n => n.CreatedAt).ThenByDescending(n => n.Id)
             .Take(10)

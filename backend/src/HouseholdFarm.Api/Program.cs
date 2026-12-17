@@ -147,6 +147,7 @@ builder.Services.AddScoped<IAITaskPlanDraftService, AITaskPlanDraftService>();
 
 builder.Services.AddScoped<INotificationService, NotificationService>();
 builder.Services.AddScoped<INotificationInboxService, NotificationInboxService>();
+builder.Services.AddScoped<TimeNotificationService>();
 builder.Services.AddScoped<DevDataSeeder>();
 
 var app = builder.Build();
