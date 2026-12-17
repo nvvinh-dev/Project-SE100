@@ -4,6 +4,7 @@ import { FarmTaskCreatePage } from "@/features/farm-tasks/pages/FarmTaskCreatePa
 import { FarmTaskDetailPage } from "@/features/farm-tasks/pages/FarmTaskDetailPage";
 import { FarmTaskEditPage } from "@/features/farm-tasks/pages/FarmTaskEditPage";
 import { FarmTaskListPage } from "@/features/farm-tasks/pages/FarmTaskListPage";
+import { FarmTaskRejectPage } from "@/features/farm-tasks/pages/FarmTaskRejectPage";
 import { FarmTaskResultPage } from "@/features/farm-tasks/pages/FarmTaskResultPage";
 import { ACCESS } from "@/lib/auth/access";
 
@@ -23,6 +24,11 @@ export const farmTaskRoutes: RouteObject[] = [
     path: "/tasks/:id/edit",
     element: <FarmTaskEditPage />,
     handle: { access: ACCESS.household, form: true } satisfies RouteHandle,
+  },
+  {
+    path: "/tasks/:id/reject",
+    element: <FarmTaskRejectPage />,
+    handle: { access: { roles: ["Member", "Worker"] }, form: true } satisfies RouteHandle,
   },
   {
     path: "/tasks/:id/result",

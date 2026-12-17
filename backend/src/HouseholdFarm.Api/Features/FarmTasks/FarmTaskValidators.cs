@@ -1,7 +1,19 @@
 using FluentValidation;
+using HouseholdFarm.Api.Common.Storage;
 using HouseholdFarm.Api.Domain.Enums;
 
 namespace HouseholdFarm.Api.Features.FarmTasks;
+
+public sealed class RejectFarmTaskRequestValidator : AbstractValidator<RejectFarmTaskRequest>
+{
+    public RejectFarmTaskRequestValidator()
+    {
+        RuleFor(x => x.Reason).NotEmpty().WithMessage("Vui lòng nhập lý do từ chối việc.");
+        RuleFor(x => x.Version).NotNull().WithMessage("Thiếu phiên bản công việc. Vui lòng tải lại.");
+        RuleFor(x => x.Photos).Must(photos => photos.Count <= StorageOptions.MaxEvidencePhotos)
+            .WithMessage($"Chỉ gửi được tối đa {StorageOptions.MaxEvidencePhotos} ảnh minh chứng.");
+    }
+}
 
 public sealed class FarmTaskPlannedSupplyInputValidator : AbstractValidator<FarmTaskPlannedSupplyInput>
 {
