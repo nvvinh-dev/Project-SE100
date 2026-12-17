@@ -1,3 +1,4 @@
+using HouseholdFarm.Api.Common.LookupCodes;
 using HouseholdFarm.Api.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -12,6 +13,10 @@ public class ApplicationUserConfiguration : IEntityTypeConfiguration<Application
         builder.Property(u => u.FullName).HasMaxLength(200);
         builder.Property(u => u.Role).HasConversion<string>().HasMaxLength(50);
         builder.Property(u => u.Version).IsRowVersion();
+        builder.Property(u => u.Code).HasMaxLength(LookupCode.MaxLength);
+
+        // BR-GEN-15: mã tra cứu duy nhất trong hộ; Owner, SystemAdmin không có mã nên chỉ xét dòng có mã.
+        builder.HasIndex(u => new { u.HouseholdId, u.Code }).IsUnique().HasFilter("code IS NOT NULL");
 
         builder.HasOne(u => u.Household).WithMany().HasForeignKey(u => u.HouseholdId);
 

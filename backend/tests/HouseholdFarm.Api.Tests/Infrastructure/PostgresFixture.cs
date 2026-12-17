@@ -1,4 +1,5 @@
 using HouseholdFarm.Api.Common.Auth;
+using HouseholdFarm.Api.Common.LookupCodes;
 using HouseholdFarm.Api.Common.Persistence;
 using HouseholdFarm.Api.Data;
 using HouseholdFarm.Api.Tests.Infrastructure;
@@ -36,10 +37,13 @@ public sealed class PostgresFixture : IAsyncLifetime
     public AppDbContext CreateDbContext(ICurrentUser? currentUser = null)
     {
         currentUser ??= TestCurrentUser.Anonymous;
+        var clock = TestClock.At(TimeProvider.System.GetUtcNow());
         var options = new DbContextOptionsBuilder<AppDbContext>()
             .UseNpgsql(ConnectionString)
             .UseSnakeCaseNamingConvention()
-            .AddInterceptors(new CommonColumnsInterceptor(currentUser, TestClock.At(TimeProvider.System.GetUtcNow())))
+            .AddInterceptors(
+                new CommonColumnsInterceptor(currentUser, clock),
+                new LookupCodeInterceptor(new LookupCodeGenerator(), clock))
             .Options;
         return new AppDbContext(options, currentUser);
     }
