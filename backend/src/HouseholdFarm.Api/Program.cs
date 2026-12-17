@@ -20,6 +20,7 @@ using HouseholdFarm.Api.Features.Expenses;
 using HouseholdFarm.Api.Features.FarmTasks;
 using HouseholdFarm.Api.Features.Harvests;
 using HouseholdFarm.Api.Features.Households;
+using HouseholdFarm.Api.Features.Notifications;
 using HouseholdFarm.Api.Features.Plots;
 using HouseholdFarm.Api.Features.Reports.Common;
 using HouseholdFarm.Api.Features.Reports.FarmTasks;
@@ -144,6 +145,7 @@ builder.Services.AddScoped<IAISeasonSummaryService, AISeasonSummaryService>();
 builder.Services.AddScoped<IAITaskEntryDraftService, AITaskEntryDraftService>();
 builder.Services.AddScoped<IAITaskPlanDraftService, AITaskPlanDraftService>();
 
+builder.Services.AddScoped<INotificationService, NotificationService>();
 builder.Services.AddScoped<DevDataSeeder>();
 
 var app = builder.Build();
