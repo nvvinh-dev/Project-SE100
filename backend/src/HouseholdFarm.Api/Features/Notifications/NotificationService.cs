@@ -10,7 +10,24 @@ namespace HouseholdFarm.Api.Features.Notifications;
 
 public sealed class NotificationService(AppDbContext db, ICurrentUser currentUser) : INotificationService
 {
-    public async Task<IReadOnlyList<Guid>> NotifyAsync(NotificationEvent notification, CancellationToken ct)
+    public async Task NotifyAssigneesAsync(Guid seasonId, NotificationType type, IReadOnlyList<AssigneeNotification> items, CancellationToken ct)
+    {
+        if (items.Count == 0)
+        {
+            return;
+        }
+
+        var audience = NotificationAudience.ForUsers(seasonId, items.Select(i => (Guid?)i.AssigneeId).ToArray());
+        var recipients = (await ResolveRecipientsAsync(audience, ct)).ToHashSet();
+        foreach (var item in items.Where(i => recipients.Contains(i.AssigneeId)))
+        {
+            var notification = new NotificationEvent(type, item.TaskId, item.Message, audience);
+            Validate(notification);
+            Add(notification, item.AssigneeId);
+        }
+    }
+
+    private static void Validate(NotificationEvent notification)
     {
         if (string.IsNullOrWhiteSpace(notification.Message) || notification.Message.Length > NotificationConfiguration.MessageMaxLength)
         {
@@ -21,7 +38,11 @@ public sealed class NotificationService(AppDbContext db, ICurrentUser currentUse
         {
             throw new ArgumentException("Khóa chống lặp quá 200 ký tự.", nameof(notification));
         }
+    }
 
+    public async Task<IReadOnlyList<Guid>> NotifyAsync(NotificationEvent notification, CancellationToken ct)
+    {
+        Validate(notification);
         var recipients = await ResolveRecipientsAsync(notification.Audience, ct);
 
         if (notification.DedupKey is { } dedupKey && recipients.Count > 0)
@@ -36,22 +57,24 @@ public sealed class NotificationService(AppDbContext db, ICurrentUser currentUse
             recipients = recipients.Except(notified).ToList();
         }
 
-        Guid? actorId = currentUser.IsAuthenticated ? currentUser.UserId : null;
         foreach (var recipientId in recipients)
         {
-            db.Notifications.Add(new Notification
-            {
-                RecipientId = recipientId,
-                Type = notification.Type,
-                TargetId = notification.TargetId,
-                Message = notification.Message,
-                ActorId = actorId,
-                DedupKey = notification.DedupKey,
-            });
+            Add(notification, recipientId);
         }
 
         return recipients;
     }
+
+    private void Add(NotificationEvent notification, Guid recipientId) =>
+        db.Notifications.Add(new Notification
+        {
+            RecipientId = recipientId,
+            Type = notification.Type,
+            TargetId = notification.TargetId,
+            Message = notification.Message,
+            ActorId = currentUser.IsAuthenticated ? currentUser.UserId : null,
+            DedupKey = notification.DedupKey,
+        });
 
     private async Task<List<Guid>> ResolveRecipientsAsync(NotificationAudience audience, CancellationToken ct)
     {
