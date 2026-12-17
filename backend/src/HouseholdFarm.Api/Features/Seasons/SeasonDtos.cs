@@ -90,10 +90,12 @@ public sealed record UpdateSeasonRequest(
 /// </summary>
 public sealed record SeasonResponse(
     Guid Id,
+    string Code,
     Guid PlotId,
     string PlotCode,
     string? PlotLocationDescription,
     Guid CropId,
+    string CropCode,
     string CropName,
     Unit YieldUnit,
     DateOnly StartDate,
@@ -125,10 +127,12 @@ public record SeasonStateResponse(
 /// </summary>
 public sealed record SeasonListItem(
     Guid Id,
+    string Code,
     Guid PlotId,
     string PlotCode,
     string? PlotLocationDescription,
     Guid CropId,
+    string CropCode,
     string CropName,
     Unit YieldUnit,
     DateOnly StartDate,
@@ -170,12 +174,14 @@ public sealed record SeasonOptionQuery(
 /// </summary>
 public sealed record SeasonOptionItem(
     Guid Id,
+    string Code,
     string Label,
     SeasonStatus Status,
     Guid PlotId,
     string PlotCode,
     string? PlotLocationDescription,
     Guid CropId,
+    string CropCode,
     string CropName,
     Unit YieldUnit,
     DateOnly StartDate,
@@ -203,7 +209,9 @@ public sealed record SeasonFinancialSummary(
 public sealed record SeasonAssignmentResponse(
     Guid Id,
     Guid SeasonId,
+    string SeasonCode,
     Guid UserId,
+    string? UserCode,
     string FullName,
     UserRole Role,
     string PhoneNumber,
@@ -215,10 +223,12 @@ public sealed record SeasonAssignmentResponse(
 public sealed record UserSeasonAssignmentResponse(
     Guid Id,
     Guid SeasonId,
+    string SeasonCode,
     Guid PlotId,
     string PlotCode,
     string? PlotLocationDescription,
     Guid CropId,
+    string CropCode,
     string CropName,
     DateOnly StartDate,
     DateOnly ExpectedHarvestDate,
@@ -230,10 +240,12 @@ public sealed record UserSeasonAssignmentResponse(
 /// </summary>
 public sealed record SeasonDetailResponse(
     Guid Id,
+    string Code,
     Guid PlotId,
     string PlotCode,
     string? PlotLocationDescription,
     Guid CropId,
+    string CropCode,
     string CropName,
     Unit YieldUnit,
     DateOnly StartDate,
@@ -279,8 +291,10 @@ public sealed record UnassignSeasonAssignmentRequest(
 public sealed record SeasonNoteResponse(
     Guid Id,
     Guid SeasonId,
+    string SeasonCode,
     string Content,
     Guid CreatedById,
+    string? CreatedByCode,
     string AuthorName,
     DateTime CreatedAt,
     DateTime? UpdatedAt,
@@ -307,6 +321,7 @@ public sealed record UpdateSeasonNoteRequest(
 public sealed record SeasonSupplyPlanResponse(
     Guid Id,
     Guid SeasonId,
+    string SeasonCode,
     Guid SupplyId,
     string SupplyName,
     Unit Unit,

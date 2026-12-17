@@ -25,6 +25,15 @@ public sealed class StockTransactionService(
 
         var transactions = db.StockTransactions.AsNoTracking();
 
+        if (!string.IsNullOrWhiteSpace(query.Search))
+        {
+            var prefix = query.Search.Trim().ToUpperInvariant();
+            var pattern = SearchPatterns.Contains(query.Search);
+            transactions = transactions.Where(t => t.Code.StartsWith(prefix)
+                || EF.Functions.ILike(t.Supply.Name, pattern, SearchPatterns.EscapeCharacter)
+                || EF.Functions.ILike(t.Supply.Code, pattern, SearchPatterns.EscapeCharacter));
+        }
+
         if (query.IncludeVoided != true)
         {
             transactions = transactions.Where(t => t.VoidedAt == null);
@@ -61,6 +70,7 @@ public sealed class StockTransactionService(
             .ThenBy(t => t.Id)
             .Select(t => new StockTransactionListItem(
                 t.Id,
+                t.Code,
                 t.TransactionDate,
                 t.SupplyId,
                 t.Supply.Code,
@@ -71,6 +81,7 @@ public sealed class StockTransactionService(
                 t.UnitCost,
                 t.TotalCost,
                 t.SeasonId,
+                t.Season == null ? null : t.Season.Code,
                 t.Season == null ? null : t.Season.Crop.Name,
                 t.Season == null ? null : t.Season.Plot.Code,
                 t.Season == null ? null : t.Season.StartDate,
@@ -88,7 +99,7 @@ public sealed class StockTransactionService(
 
         var transaction = await db.StockTransactions.AsNoTracking().SingleOrDefaultAsync(t => t.Id == id, ct)
             ?? throw AppException.NotFound("giao dịch kho");
-        return ToResponse(transaction);
+        return await ToResponseAsync(transaction, ct);
     }
 
     public Task<StockTransactionResponse> CreateAsync(CreateStockTransactionRequest request, CancellationToken ct)
@@ -151,7 +162,7 @@ public sealed class StockTransactionService(
 
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
-        return ToResponse(transaction);
+        return await ToResponseAsync(transaction, ct);
     }
 
     private async Task<StockTransactionResponse> StockInAsync(CreateStockTransactionRequest request, CancellationToken ct)
@@ -164,7 +175,7 @@ public sealed class StockTransactionService(
         // Tìm sau khi khóa: yêu cầu gửi trùng đang chờ khóa phải thấy giao dịch lần trước vừa lưu (BR-GEN-10).
         if (await db.StockTransactions.FindByRequestIdAsync(request.RequestId, ct) is { } existing)
         {
-            return ToResponse(existing);
+            return await ToResponseAsync(existing, ct);
         }
 
         EnsureActive(supply);
@@ -274,7 +285,7 @@ public sealed class StockTransactionService(
         var created = result.Where(t => !existing.ContainsKey(t.RequestId)).ToList();
         if (created.Count == 0)
         {
-            return result.Select(ToResponse).ToList();
+            return result.Select(t => StockTransactionResponse.From(t)).ToList();
         }
 
         // Yêu cầu trùng chạy song song lọt qua bước tìm: giao dịch database đã bị hủy, đọc lại các dòng đã lưu lần trước.
@@ -283,11 +294,11 @@ public sealed class StockTransactionService(
             var saved = await db.StockTransactions.AsNoTracking()
                 .Where(t => requestIds.Contains(t.RequestId))
                 .ToDictionaryAsync(t => t.RequestId, ct);
-            return lines.Where(l => saved.ContainsKey(l.RequestId)).Select(l => ToResponse(saved[l.RequestId])).ToList();
+            return lines.Where(l => saved.ContainsKey(l.RequestId)).Select(l => StockTransactionResponse.From(saved[l.RequestId])).ToList();
         }
 
         await tx.CommitAsync(ct);
-        return result.Select(ToResponse).ToList();
+        return result.Select(t => StockTransactionResponse.From(t)).ToList();
     }
 
     private async Task<StockTransactionResponse> StockOutAsync(CreateStockTransactionRequest request, CancellationToken ct)
@@ -295,7 +306,7 @@ public sealed class StockTransactionService(
         // Yêu cầu gửi lại khi mùa vụ đã chốt vẫn phải nhận kết quả lần trước, nên tìm trước cả bước kiểm tra mùa vụ.
         if (await db.StockTransactions.AsNoTracking().FindByRequestIdAsync(request.RequestId, ct) is { } earlier)
         {
-            return ToResponse(earlier);
+            return await ToResponseAsync(earlier, ct);
         }
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
@@ -308,7 +319,7 @@ public sealed class StockTransactionService(
         // Tìm lại sau khi khóa: yêu cầu trùng chạy song song đang chờ khóa phải thấy giao dịch vừa lưu (BR-GEN-10).
         if (await db.StockTransactions.FindByRequestIdAsync(request.RequestId, ct) is { } existing)
         {
-            return ToResponse(existing);
+            return await ToResponseAsync(existing, ct);
         }
 
         EnsureActive(supply);
@@ -333,7 +344,7 @@ public sealed class StockTransactionService(
 
         if (await db.StockTransactions.FindByRequestIdAsync(request.RequestId, ct) is { } existing)
         {
-            return ToResponse(existing);
+            return await ToResponseAsync(existing, ct);
         }
 
         // BR-GEN-13: vật tư Inactive vẫn điều chỉnh được, để dọn tồn còn lại, nên không kiểm tra trạng thái.
@@ -378,11 +389,11 @@ public sealed class StockTransactionService(
     {
         if (await db.SaveChangesOrFindDuplicateAsync(transaction, ct) is { } duplicate)
         {
-            return ToResponse(duplicate);
+            return await ToResponseAsync(duplicate, ct);
         }
 
         await commitAsync(ct);
-        return ToResponse(transaction);
+        return await ToResponseAsync(transaction, ct);
     }
 
     // BR-GEN-13: vật tư ngừng sử dụng không chọn được cho giao dịch mới.
@@ -398,7 +409,13 @@ public sealed class StockTransactionService(
         }
     }
 
-    private static StockTransactionResponse ToResponse(StockTransaction t) => StockTransactionResponse.From(t);
+    private async Task<StockTransactionResponse> ToResponseAsync(StockTransaction t, CancellationToken ct)
+    {
+        var seasonCode = t.SeasonId is { } id
+            ? await db.Seasons.Where(s => s.Id == id).Select(s => s.Code).SingleAsync(ct)
+            : null;
+        return StockTransactionResponse.From(t, seasonCode);
+    }
 
     private static string? TrimToNull(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

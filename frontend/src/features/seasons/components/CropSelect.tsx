@@ -13,7 +13,7 @@ interface CropSelectProps {
   onChange: (cropId: string, crop?: CropOptionItem) => void;
   disabled?: boolean;
   invalid?: boolean;
-  selectedCropFallback?: { id: string; name: string; yieldUnit: string };
+  selectedCropFallback?: { id: string; code: string; name: string; yieldUnit: string };
 }
 
 /** Ô chọn cây trồng dùng Combobox (FR-SEA-01, FR-SEA-02): chỉ chọn cây Active, có lối tạo mới khi rỗng. */
@@ -34,6 +34,7 @@ export function CropSelect({
       allCrops.map((crop) => ({
         value: crop.id,
         label: `${crop.name} (${unitLabels[crop.yieldUnit] ?? crop.yieldUnit})`,
+        code: crop.code,
       })),
     [allCrops],
   );
@@ -55,8 +56,9 @@ export function CropSelect({
         onChange={handleChange}
         options={options}
         selectedLabel={selectedLabel}
+        selectedCode={selectedLabel ? selectedCropFallback?.code : undefined}
         placeholder="Chọn cây trồng"
-        searchPlaceholder="Tìm cây trồng theo tên..."
+        searchPlaceholder="Tìm theo tên hoặc mã"
         emptyText={isEmpty ? "Chưa có cây trồng nào." : "Không tìm thấy cây trồng phù hợp."}
         loading={cropsQuery.isPending}
         createAction={{

@@ -8,6 +8,7 @@ export interface AccessTokenResponse {
 /** Người đang đăng nhập (`GET /api/auth/me`). */
 export interface CurrentUserResponse {
   id: string;
+  code: string | null;
   fullName: string;
   phone: string;
   role: UserRole;

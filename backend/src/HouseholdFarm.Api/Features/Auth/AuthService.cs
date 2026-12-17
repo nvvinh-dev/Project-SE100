@@ -60,6 +60,7 @@ public sealed class AuthService(
         // UC-AUTH-01: chưa bắt đầu phiên, người dùng đăng nhập ở bước sau.
         return new CurrentUserResponse(
             owner.Id,
+            owner.Code,
             owner.FullName,
             phone,
             owner.Role,
@@ -222,6 +223,7 @@ public sealed class AuthService(
             .Where(u => u.Id == currentUser.UserId)
             .Select(u => new CurrentUserResponse(
                 u.Id,
+                u.Code,
                 u.FullName,
                 u.PhoneNumber!,
                 u.Role,

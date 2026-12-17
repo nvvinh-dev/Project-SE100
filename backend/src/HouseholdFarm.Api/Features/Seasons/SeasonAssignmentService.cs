@@ -33,7 +33,9 @@ public sealed class SeasonAssignmentService(
             .Select(a => new SeasonAssignmentResponse(
                 a.Id,
                 a.SeasonId,
+                a.Season.Code,
                 a.UserId,
+                a.User.Code,
                 a.User.FullName,
                 a.User.Role,
                 a.User.PhoneNumber ?? string.Empty,
@@ -65,10 +67,12 @@ public sealed class SeasonAssignmentService(
             .Select(a => new UserSeasonAssignmentResponse(
                 a.Id,
                 a.SeasonId,
+                a.Season.Code,
                 a.Season.PlotId,
                 a.Season.Plot.Code,
                 a.Season.Plot.LocationDescription,
                 a.Season.CropId,
+                a.Season.Crop.Code,
                 a.Season.Crop.Name,
                 a.Season.StartDate,
                 a.Season.ExpectedHarvestDate,
@@ -153,7 +157,9 @@ public sealed class SeasonAssignmentService(
         return new SeasonAssignmentResponse(
             assignment.Id,
             assignment.SeasonId,
+            season.Code,
             user.Id,
+            user.Code,
             user.FullName,
             user.Role,
             user.PhoneNumber ?? string.Empty,

@@ -55,6 +55,7 @@ export function PlotSeasonsSection({ plotId, canCreate }: PlotSeasonsSectionProp
           <DataList
             items={seasons.data.items}
             getKey={(season) => season.id}
+            getCode={(item) => item.code}
             getHref={(season) => `/seasons/${season.id}`}
             title={(season) => season.cropName}
             subtitle={(season) => (

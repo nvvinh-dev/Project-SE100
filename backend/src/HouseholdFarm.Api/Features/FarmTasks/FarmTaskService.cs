@@ -102,8 +102,10 @@ public sealed class FarmTaskService(
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
             var pattern = SearchPatterns.Contains(query.Search);
+            var prefix = query.Search.Trim().ToUpperInvariant();
             tasks = tasks.Where(t =>
-                EF.Functions.ILike(t.Season.Plot.Code, pattern, SearchPatterns.EscapeCharacter)
+                t.Code.StartsWith(prefix)
+                || EF.Functions.ILike(t.Season.Plot.Code, pattern, SearchPatterns.EscapeCharacter)
                 || EF.Functions.ILike(t.Season.Crop.Name, pattern, SearchPatterns.EscapeCharacter)
                 || (t.TypeOther != null && EF.Functions.ILike(t.TypeOther, pattern, SearchPatterns.EscapeCharacter))
                 || (t.Note != null && EF.Functions.ILike(t.Note, pattern, SearchPatterns.EscapeCharacter))
@@ -165,17 +167,21 @@ public sealed class FarmTaskService(
         bool includeUnrecordedSupplies) =>
         query.Select(t => new FarmTaskListItem(
             t.Id,
+            t.Code,
             t.SeasonId,
+            t.Season.Code,
             t.Season.PlotId,
             t.Season.Plot.Code,
             t.Season.Plot.LocationDescription,
             t.Season.CropId,
+            t.Season.Crop.Code,
             t.Season.Crop.Name,
             t.Type,
             t.TypeOther,
             t.ScheduledDate,
             t.PlannedDurationMinutes,
             t.AssigneeId,
+            t.Assignee == null ? null : t.Assignee.Code,
             t.Assignee != null ? t.Assignee.FullName : null,
             t.Status,
             (t.Status == FarmTaskStatus.Pending || t.Status == FarmTaskStatus.WaitingForSupply)
@@ -227,7 +233,7 @@ public sealed class FarmTaskService(
                 .Where(u => !u.IsLocked && (u.Role == UserRole.Owner || assignedIds.Contains(u.Id)))
                 .OrderBy(u => u.Role)
                 .ThenBy(u => u.FullName)
-                .Select(u => new FarmTaskAssigneeOption(u.Id, u.FullName, u.Role))
+                .Select(u => new FarmTaskAssigneeOption(u.Id, u.Code, u.FullName, u.Role))
                 .ToListAsync(ct);
         }
 
@@ -239,7 +245,7 @@ public sealed class FarmTaskService(
                 .Where(u => !u.IsLocked)
                 .OrderBy(u => u.Role)
                 .ThenBy(u => u.FullName)
-                .Select(u => new FarmTaskAssigneeOption(u.Id, u.FullName, u.Role))
+                .Select(u => new FarmTaskAssigneeOption(u.Id, u.Code, u.FullName, u.Role))
                 .ToListAsync(ct);
         }
 
@@ -260,7 +266,7 @@ public sealed class FarmTaskService(
             .Where(u => !u.IsLocked && (u.Role == UserRole.Owner || visibleAssignedIds.Contains(u.Id)))
             .OrderBy(u => u.Role)
             .ThenBy(u => u.FullName)
-            .Select(u => new FarmTaskAssigneeOption(u.Id, u.FullName, u.Role))
+            .Select(u => new FarmTaskAssigneeOption(u.Id, u.Code, u.FullName, u.Role))
             .ToListAsync(ct);
     }
 
@@ -396,11 +402,11 @@ public sealed class FarmTaskService(
             .Distinct()
             .ToList();
         var stockBySupply = await LoadStockLookupAsync(supplyIds, ct);
-        var createdByName = await GetUserDisplayNameAsync(loaded[0].CreatedById, ct);
+        var creator = await GetCreatorAsync(loaded[0].CreatedById, ct);
         var today = clock.Today;
 
         return loaded
-            .Select(t => MapOwnerOrMemberResponse(t, today, createdByName, stockBySupply))
+            .Select(t => MapOwnerOrMemberResponse(t, today, creator, stockBySupply))
             .ToList();
     }
 
@@ -885,13 +891,17 @@ public sealed class FarmTaskService(
 
             return new WorkerFarmTaskResponse(
                 task.Id,
+                task.Code,
                 task.SeasonId,
+                task.Season.Code,
                 task.Season.PlotId,
                 task.Season.Plot.Code,
                 task.Season.Plot.LocationDescription,
                 task.Season.CropId,
+                task.Season.Crop.Code,
                 task.Season.Crop.Name,
                 task.AssigneeId,
+                task.Assignee?.Code,
                 task.Assignee?.FullName,
                 task.Type,
                 task.TypeOther,
@@ -916,7 +926,8 @@ public sealed class FarmTaskService(
         .Include(t => t.Season).ThenInclude(s => s.Plot)
         .Include(t => t.Season).ThenInclude(s => s.Crop)
         .Include(t => t.Assignee)
-        .Include(t => t.SupplyUsages).ThenInclude(u => u.Supply);
+        .Include(t => t.SupplyUsages).ThenInclude(u => u.StockTransaction)
+            .Include(t => t.SupplyUsages).ThenInclude(u => u.Supply);
 
     private async Task EnsureAssigneeValidAsync(Guid seasonId, Guid? assigneeId, CancellationToken ct)
     {
@@ -1008,9 +1019,9 @@ public sealed class FarmTaskService(
     {
         var supplyIds = task.SupplyUsages.Select(u => u.SupplyId).Distinct().ToList();
         var stockBySupply = await LoadStockLookupAsync(supplyIds, ct);
-        var createdByName = await GetUserDisplayNameAsync(task.CreatedById, ct);
+        var creator = await GetCreatorAsync(task.CreatedById, ct);
 
-        return MapOwnerOrMemberResponse(task, today, createdByName, stockBySupply);
+        return MapOwnerOrMemberResponse(task, today, creator, stockBySupply);
     }
 
     private async Task<IReadOnlyDictionary<Guid, SupplyStockResponse>> LoadStockLookupAsync(
@@ -1026,18 +1037,20 @@ public sealed class FarmTaskService(
         return stocks.ToDictionary(s => s.SupplyId);
     }
 
-    private async Task<string?> GetUserDisplayNameAsync(Guid userId, CancellationToken ct) =>
+    private sealed record TaskCreator(string FullName, string? Code);
+
+    private async Task<TaskCreator?> GetCreatorAsync(Guid userId, CancellationToken ct) =>
         await db.Users
             .AsNoTracking()
             .InCurrentHousehold(currentUser)
             .Where(u => u.Id == userId)
-            .Select(u => u.FullName)
+            .Select(u => new TaskCreator(u.FullName, u.Code))
             .FirstOrDefaultAsync(ct);
 
     private static FarmTaskResponse MapOwnerOrMemberResponse(
         FarmTask task,
         DateOnly today,
-        string? createdByName,
+        TaskCreator? creator,
         IReadOnlyDictionary<Guid, SupplyStockResponse> stockBySupply)
     {
         var supplies = task.SupplyUsages
@@ -1054,6 +1067,7 @@ public sealed class FarmTaskService(
                     u.PlannedQuantity,
                     u.ActualQuantity,
                     u.StockTransactionId,
+                    u.StockTransaction?.Code,
                     stock?.StockQuantity ?? 0m,
                     stock?.MinStockLevel ?? 0m);
             })
@@ -1061,13 +1075,17 @@ public sealed class FarmTaskService(
 
         return new FarmTaskResponse(
             task.Id,
+            task.Code,
             task.SeasonId,
+            task.Season.Code,
             task.Season.PlotId,
             task.Season.Plot.Code,
             task.Season.Plot.LocationDescription,
             task.Season.CropId,
+            task.Season.Crop.Code,
             task.Season.Crop.Name,
             task.AssigneeId,
+            task.Assignee?.Code,
             task.Assignee?.FullName,
             task.Type,
             task.TypeOther,
@@ -1085,7 +1103,8 @@ public sealed class FarmTaskService(
             task.RecurrenceGroupId,
             task.CreatedAt,
             task.CreatedById,
-            createdByName,
+            creator?.Code,
+            creator?.FullName,
             task.UpdatedAt,
             task.Version,
             supplies);

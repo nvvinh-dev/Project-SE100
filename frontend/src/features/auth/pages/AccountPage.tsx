@@ -21,7 +21,7 @@ export function AccountPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Tài khoản" backTo={backPathFor(user)} />
+      <PageHeader code={user.code} title="Tài khoản" backTo={backPathFor(user)} />
 
       <Section title="Thông tin cá nhân">
         <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">

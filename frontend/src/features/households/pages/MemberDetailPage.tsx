@@ -81,6 +81,7 @@ function MemberDetail({ member, onReload }: { member: MemberResponse; onReload: 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
+        code={member.code}
         title={member.fullName}
         description={member.phone}
         backTo="/members"

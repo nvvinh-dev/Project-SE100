@@ -50,6 +50,7 @@ export function UnrecordedSupplyTasksCard() {
               className="flex min-h-11 flex-col gap-1 py-2.5 text-sm hover:underline"
             >
               <div className="flex items-center justify-between gap-2">
+                {task.code && <span className="block font-mono text-xs break-all text-muted-foreground">{task.code}</span>}
                 <span className="font-medium">{formatFarmTaskTitle(task)}</span>
                 <Badge className="shrink-0 bg-amber-100 text-amber-800">Chưa ghi vật tư</Badge>
               </div>

@@ -44,7 +44,7 @@ export function FinanceSeasonList({ items }: { items: readonly FinanceSeasonItem
         {items.map((item) => (
           <li key={item.season.seasonId} className="flex flex-col gap-2 rounded-lg border p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-medium">{seasonTitle(item)}</span>
+              <span className="font-medium">{seasonTitle(item)}<span className="block font-mono text-sm text-muted-foreground">{item.season.seasonCode}</span></span>
               <ReportSeasonStatusBadge status={item.season.status} isProvisional={false} />
             </div>
             <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm">
@@ -75,6 +75,7 @@ export function FinanceSeasonList({ items }: { items: readonly FinanceSeasonItem
         <Table>
           <TableHeader>
             <TableRow>
+              <TableHead>Mã</TableHead>
               <TableHead>Mùa vụ</TableHead>
               <TableHead>Trạng thái</TableHead>
               <TableHead className="text-right whitespace-normal">Chi phí vật tư</TableHead>
@@ -90,6 +91,7 @@ export function FinanceSeasonList({ items }: { items: readonly FinanceSeasonItem
           <TableBody>
             {items.map((item) => (
               <TableRow key={item.season.seasonId}>
+                <TableCell className="font-mono">{item.season.seasonCode}</TableCell>
                 <TableCell className="font-medium">{seasonTitle(item)}</TableCell>
                 <TableCell>
                   <ReportSeasonStatusBadge status={item.season.status} isProvisional={false} />

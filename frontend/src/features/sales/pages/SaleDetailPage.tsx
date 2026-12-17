@@ -103,6 +103,7 @@ export function SaleDetailPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
+        code={data.code}
         title={`Bán ${seasonShortLabel(data)}`}
         description={<MoneyText amount={data.revenue} />}
         backTo="/sales"
@@ -234,6 +235,7 @@ function PaymentsSection({
           {sale.payments.map((payment) => (
             <li key={payment.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
               <div className="flex flex-col gap-0.5">
+                {payment.code && <span className="block font-mono text-xs break-all text-muted-foreground">{payment.code}</span>}
                 <span className={payment.voidedAt ? "line-through" : "font-medium"}>
                   <MoneyText amount={payment.amount} />
                 </span>
@@ -273,6 +275,7 @@ function HarvestLinksSection({ sale }: { sale: SaleResponse }) {
         <ul className="flex flex-col divide-y rounded-lg border">
           {sale.harvestLinks.map((link) => (
             <li key={link.harvestRecordId} className="flex min-h-11 items-center justify-between gap-3 px-4 py-2">
+              {link.harvestRecordCode && <span className="block font-mono text-xs break-all text-muted-foreground">{link.harvestRecordCode}</span>}
               <DateText value={link.harvestDate} />
               <QuantityText value={link.quantity} unit={sale.yieldUnit} />
             </li>

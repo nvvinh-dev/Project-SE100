@@ -10,6 +10,7 @@ namespace HouseholdFarm.Api.Features.Admin;
 /// <param name="IsLocked">Khóa do Chủ hộ hoặc Quản trị thực hiện, khác khóa tạm do đăng nhập sai (BR-USR-15).</param>
 public sealed record AdminAccountResponse(
     Guid Id,
+    string? Code,
     string FullName,
     string Phone,
     UserRole Role,
@@ -70,10 +71,11 @@ public sealed record SupportPlotItem(
     WaterSource WaterSource,
     RecordStatus Status);
 
-public sealed record SupportCropItem(Guid Id, string Name, CropGroup Group, Unit YieldUnit, RecordStatus Status);
+public sealed record SupportCropItem(Guid Id, string Code, string Name, CropGroup Group, Unit YieldUnit, RecordStatus Status);
 
 public sealed record SupportSeasonItem(
     Guid Id,
+    string Code,
     string PlotCode,
     string? PlotLocationDescription,
     string CropName,

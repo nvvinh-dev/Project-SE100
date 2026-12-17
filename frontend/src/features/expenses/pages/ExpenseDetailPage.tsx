@@ -70,6 +70,7 @@ export function ExpenseDetailPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
+        code={data.code}
         title={expenseTitle(data)}
         description={<MoneyText amount={data.amount} />}
         backTo="/expenses"

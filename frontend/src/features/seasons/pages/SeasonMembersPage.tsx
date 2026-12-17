@@ -191,6 +191,7 @@ export function SeasonMembersPage() {
             >
               <div className="space-y-0.5">
                 <div className="flex items-center gap-2">
+                  {assignment.userCode && <span className="block font-mono text-xs break-all text-muted-foreground">{assignment.userCode}</span>}
                   <span className="font-semibold text-sm">{assignment.fullName}</span>
                   <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-medium">
                     {userRoleLabels[assignment.role]}
@@ -258,6 +259,7 @@ export function SeasonMembersPage() {
                     />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
+                        {m.code && <span className="block font-mono text-xs break-all text-muted-foreground">{m.code}</span>}
                         <span className="truncate font-medium">{m.fullName}</span>
                         <span className="shrink-0 rounded-full bg-secondary px-2 py-0.5 text-[10px] font-medium">
                           {userRoleLabels[m.role]}

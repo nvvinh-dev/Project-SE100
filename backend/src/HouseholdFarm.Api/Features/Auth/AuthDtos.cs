@@ -11,6 +11,7 @@ public sealed record AccessTokenResponse(string AccessToken);
 /// <param name="Household">Để trống với Quản trị hệ thống.</param>
 public sealed record CurrentUserResponse(
     Guid Id,
+    string? Code,
     string FullName,
     string Phone,
     UserRole Role,

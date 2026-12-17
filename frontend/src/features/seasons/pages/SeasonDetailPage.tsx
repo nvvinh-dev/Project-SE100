@@ -217,6 +217,7 @@ export function SeasonDetailPage() {
     <div className="space-y-4 pb-12">
       {/* Header */}
       <PageHeader
+        code={season.code}
         title={formatSeasonName(season)}
         backTo="/seasons"
         action={
@@ -580,6 +581,7 @@ export function SeasonDetailPage() {
                       key={a.id}
                       className="inline-flex items-center rounded-full bg-secondary px-2.5 py-0.5 text-xs font-medium"
                     >
+                      {a.userCode && <span className="block font-mono text-xs break-all text-muted-foreground">{a.userCode}</span>}
                       {a.fullName} ({userRoleLabels[a.role]})
                     </span>
                   ))}

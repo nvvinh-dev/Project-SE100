@@ -24,6 +24,7 @@ public sealed class AdminService(
 {
     private static readonly Expression<Func<ApplicationUser, AdminAccountResponse>> _toResponse = u => new AdminAccountResponse(
         u.Id,
+        u.Code,
         u.FullName,
         u.PhoneNumber!,
         u.Role,
@@ -54,8 +55,10 @@ public sealed class AdminService(
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
             var pattern = SearchPatterns.Contains(query.Search);
+            var prefix = query.Search.Trim().ToUpperInvariant();
             accounts = accounts.Where(u =>
-                EF.Functions.ILike(u.FullName, pattern, SearchPatterns.EscapeCharacter)
+                (u.Code != null && u.Code.StartsWith(prefix))
+                || EF.Functions.ILike(u.FullName, pattern, SearchPatterns.EscapeCharacter)
                 || EF.Functions.ILike(u.PhoneNumber!, pattern, SearchPatterns.EscapeCharacter)
                 || EF.Functions.ILike(u.Household!.Code, pattern, SearchPatterns.EscapeCharacter)
                 || EF.Functions.ILike(u.Household!.Name, pattern, SearchPatterns.EscapeCharacter));
@@ -171,13 +174,14 @@ public sealed class AdminService(
 
         var crops = await OfHousehold(db.Crops, householdId)
             .OrderBy(c => c.Name)
-            .Select(c => new SupportCropItem(c.Id, c.Name, c.Group, c.YieldUnit, c.Status))
+            .Select(c => new SupportCropItem(c.Id, c.Code, c.Name, c.Group, c.YieldUnit, c.Status))
             .ToListAsync(ct);
 
         var seasons = await OfHousehold(db.Seasons, householdId)
             .OrderByDescending(s => s.StartDate).ThenBy(s => s.Id)
             .Select(s => new SupportSeasonItem(
                 s.Id,
+                s.Code,
                 s.Plot.Code,
                 s.Plot.LocationDescription,
                 s.Crop.Name,

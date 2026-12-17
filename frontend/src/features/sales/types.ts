@@ -5,6 +5,7 @@ import type { PaymentStatus, QualityGrade, RecordStatus, SalesChannel, SeasonSta
 
 export interface CustomerResponse {
   id: string;
+  code: string;
   name: string;
   phone: string | null;
   note: string | null;
@@ -16,6 +17,7 @@ export interface CustomerResponse {
 
 export interface CustomerListItem {
   id: string;
+  code: string;
   name: string;
   phone: string | null;
   status: RecordStatus;
@@ -41,6 +43,7 @@ export interface UpdateCustomerRequest extends CreateCustomerRequest {
 
 export interface SaleHarvestLinkItem {
   harvestRecordId: string;
+  harvestRecordCode: string;
   harvestDate: string;
   quantity: number;
 }
@@ -48,13 +51,16 @@ export interface SaleHarvestLinkItem {
 /** Doanh thu, đã thu, công nợ, trạng thái thanh toán là giá trị tính ở backend, không tự tính lại. */
 export interface SaleResponse {
   id: string;
+  code: string;
   seasonId: string;
+  seasonCode: string;
   cropName: string;
   plotCode: string;
   seasonStartDate: string;
   seasonStatus: SeasonStatus;
   yieldUnit: Unit;
   customerId: string | null;
+  customerCode: string | null;
   customerName: string | null;
   channel: SalesChannel | null;
   channelOther: string | null;
@@ -78,11 +84,14 @@ export interface SaleResponse {
 
 export interface SaleListItem {
   id: string;
+  code: string;
   saleDate: string;
   seasonId: string;
+  seasonCode: string;
   cropName: string;
   plotCode: string;
   customerId: string | null;
+  customerCode: string | null;
   customerName: string | null;
   channel: SalesChannel | null;
   channelOther: string | null;
@@ -151,7 +160,9 @@ export interface VoidSaleRequest {
 
 export interface PaymentResponse {
   id: string;
+  code: string;
   saleId: string;
+  saleCode: string;
   amount: number;
   paymentDate: string;
   note: string | null;
