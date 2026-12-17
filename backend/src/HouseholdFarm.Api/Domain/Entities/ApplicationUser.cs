@@ -28,6 +28,9 @@ public class ApplicationUser : IdentityUser<Guid>
     // Khóa do Chủ hộ hoặc Quản trị thực hiện, không tự hết; khác khóa tạm LockoutEnd của Identity (BR-USR-15).
     public bool IsLocked { get; set; }
 
+    // Khóa tệp ảnh đại diện trong kho lưu tệp; để trống là chưa có ảnh (FR-AUTH-08).
+    public string? AvatarObjectKey { get; set; }
+
     public DateTime CreatedAt { get; set; }
 
     public DateTime? UpdatedAt { get; set; }

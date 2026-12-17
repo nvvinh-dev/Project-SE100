@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/common/PageHeader";
 import { Pagination } from "@/components/common/Pagination";
 import { type ActiveFilter, SearchFilterBar } from "@/components/common/SearchFilterBar";
 import { StatusBadge } from "@/components/common/StatusBadge";
+import { UserAvatar } from "@/components/common/UserAvatar";
 import { buttonVariants } from "@/components/ui/button";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { useMembers } from "@/features/households/queries";
@@ -114,11 +115,11 @@ export function MemberListPage() {
             items={members.data.items}
             getKey={(member) => member.id}
             getHref={(member) => `/members/${member.id}`}
-            title={(member) => member.fullName}
+            title={(member) => <MemberName member={member} />}
             subtitle={memberSummary}
             badge={(member) => member.isLocked && <StatusBadge kind="Locked" />}
             columns={[
-              { header: "Họ tên", cell: (member) => member.fullName },
+              { header: "Họ tên", cell: (member) => <MemberName member={member} /> },
               { header: "Số điện thoại", cell: (member) => member.phone ?? "" },
               { header: "Vai trò", cell: (member) => userRoleLabels[member.role] },
               { header: "Trạng thái", cell: (member) => member.isLocked && <StatusBadge kind="Locked" /> },
@@ -128,6 +129,16 @@ export function MemberListPage() {
         </>
       )}
     </div>
+  );
+}
+
+// Ảnh đại diện cạnh họ tên giúp nhận ra người trong hộ nhanh hơn (FR-AUTH-08).
+function MemberName({ member }: { member: MemberListItem }) {
+  return (
+    <span className="flex min-w-0 items-center gap-2">
+      <UserAvatar fullName={member.fullName} userId={member.id} avatarVersion={member.avatarVersion} size="sm" />
+      <span className="min-w-0 break-words">{member.fullName}</span>
+    </span>
   );
 }
 

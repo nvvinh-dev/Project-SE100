@@ -66,7 +66,8 @@ public sealed class AuthService(
             new CurrentUserHousehold(household.Code, household.Name),
             CanManageStock: false,
             CanManageFinance: false,
-            CanCloseSeason: false);
+            CanCloseSeason: false,
+            AvatarVersion: null);
     }
 
     public async Task<AuthSession> LoginAsync(LoginRequest request, CancellationToken ct)
@@ -228,7 +229,8 @@ public sealed class AuthService(
                 u.Household == null ? null : new CurrentUserHousehold(u.Household.Code, u.Household.Name),
                 u.CanManageStock,
                 u.CanManageFinance,
-                u.CanCloseSeason))
+                u.CanCloseSeason,
+                AvatarVersions.Of(u.AvatarObjectKey)))
             .SingleAsync(ct);
     }
 

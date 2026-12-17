@@ -54,6 +54,7 @@ public sealed record MemberResponse(
 /// <remarks>
 /// Thành viên hộ chỉ thấy họ tên và vai trò (ma trận phân quyền, ghi chú 1): với Thành viên hộ các trường còn lại để trống.
 /// </remarks>
+/// <param name="AvatarVersion">Đổi mỗi lần người đó đổi ảnh đại diện, để trống khi chưa có ảnh (FR-AUTH-08).</param>
 public sealed record MemberListItem(
     Guid Id,
     string FullName,
@@ -62,7 +63,8 @@ public sealed record MemberListItem(
     bool? CanManageStock,
     bool? CanManageFinance,
     bool? CanCloseSeason,
-    bool? IsLocked);
+    bool? IsLocked,
+    string? AvatarVersion);
 
 /// <summary>
 /// Tham số của danh sách người trong hộ: <c>search</c> tìm theo họ tên, số điện thoại; sắp xếp theo

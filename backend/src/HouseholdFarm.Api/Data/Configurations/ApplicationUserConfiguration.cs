@@ -11,6 +11,7 @@ public class ApplicationUserConfiguration : IEntityTypeConfiguration<Application
     {
         builder.Property(u => u.FullName).HasMaxLength(200);
         builder.Property(u => u.Role).HasConversion<string>().HasMaxLength(50);
+        builder.Property(u => u.AvatarObjectKey).HasMaxLength(300);
         builder.Property(u => u.Version).IsRowVersion();
 
         builder.HasOne(u => u.Household).WithMany().HasForeignKey(u => u.HouseholdId);

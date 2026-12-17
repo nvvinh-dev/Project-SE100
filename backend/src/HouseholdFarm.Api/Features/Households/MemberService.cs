@@ -6,6 +6,7 @@ using HouseholdFarm.Api.Common.Responses;
 using HouseholdFarm.Api.Data;
 using HouseholdFarm.Api.Domain.Entities;
 using HouseholdFarm.Api.Domain.Enums;
+using HouseholdFarm.Api.Features.Auth;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -23,18 +24,14 @@ public sealed class MemberService(
     {
         currentUser.EnsureNotWorker();
 
-        // asp_net_users không có Global Query Filter: lọc theo hộ bằng hàm dùng chung.
-        var users = db.Users.AsNoTracking().InCurrentHousehold(currentUser);
+        // asp_net_users không có Global Query Filter: lọc theo hộ và theo ghi chú 1 của ma trận phân quyền bằng hàm dùng chung.
+        var users = db.Users.AsNoTracking().VisibleInMemberList(db, currentUser);
         var isOwner = currentUser.Role == UserRole.Owner;
 
         if (!isOwner)
         {
-            // Ma trận phân quyền, ghi chú 1: Thành viên hộ chỉ thấy Chủ hộ và người cùng được phân công vào mùa vụ của mình,
-            // chỉ họ tên và vai trò. Trạng thái khóa không được thấy nên cũng không lọc, không tìm theo số điện thoại được.
-            var me = currentUser.UserId;
-            var mySeasonIds = db.SeasonAssignments.Where(a => a.UserId == me).Select(a => a.SeasonId);
-            users = users.Where(u => u.Role == UserRole.Owner
-                || db.SeasonAssignments.Any(a => a.UserId == u.Id && mySeasonIds.Contains(a.SeasonId)));
+            // Thành viên hộ chỉ thấy họ tên và vai trò: trạng thái khóa không được thấy nên cũng không lọc,
+            // không tìm theo số điện thoại được.
             query = query with { IsLocked = null };
         }
 
@@ -68,7 +65,8 @@ public sealed class MemberService(
                 isOwner ? u.CanManageStock : null,
                 isOwner ? u.CanManageFinance : null,
                 isOwner ? u.CanCloseSeason : null,
-                isOwner ? u.IsLocked : null))
+                isOwner ? u.IsLocked : null,
+                AvatarVersions.Of(u.AvatarObjectKey)))
             .ToPagedResultAsync(query, ct);
     }
 

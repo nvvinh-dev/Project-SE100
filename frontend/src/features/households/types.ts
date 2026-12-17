@@ -61,6 +61,8 @@ export interface MemberListItem {
   canManageFinance: boolean | null;
   canCloseSeason: boolean | null;
   isLocked: boolean | null;
+  /** Đổi mỗi lần người đó đổi ảnh đại diện, `null` khi chưa có ảnh. */
+  avatarVersion: string | null;
 }
 
 /** Tham số danh sách; `sort`: `fullName` (mặc định), `createdAt`, thêm `-` để giảm dần. */
