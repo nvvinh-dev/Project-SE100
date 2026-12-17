@@ -42,12 +42,14 @@ public class ErrorCodesTests
     [InlineData("AI_QUOTA_EXCEEDED", 429)]
     [InlineData("INTERNAL_ERROR", 500)]
     [InlineData("AI_UNAVAILABLE", 503)]
+    [InlineData("FILE_INVALID", 400)]
+    [InlineData("FILE_STORAGE_UNAVAILABLE", 503)]
     public void StatusOf_MatchesConvention(string code, int status)
     {
         Assert.Equal(status, ErrorCodes.StatusOf(code));
     }
 
-    [Fact(DisplayName = "ErrorCodes có đủ 36 mã của danh mục, mỗi hằng số đều có mã HTTP và tiêu đề tiếng Việt")]
+    [Fact(DisplayName = "ErrorCodes có đủ 38 mã của danh mục, mỗi hằng số đều có mã HTTP và tiêu đề tiếng Việt")]
     public void Constants_AllHaveStatusAndTitle()
     {
         var constants = typeof(ErrorCodes)
@@ -56,7 +58,7 @@ public class ErrorCodesTests
             .Select(f => (string)f.GetRawConstantValue()!)
             .ToList();
 
-        Assert.Equal(36, constants.Count);
+        Assert.Equal(38, constants.Count);
         Assert.Equal(constants.Order(), ErrorCodes.All.Order());
         Assert.All(constants, code => Assert.False(string.IsNullOrWhiteSpace(ErrorCodes.TitleOf(code))));
     }
