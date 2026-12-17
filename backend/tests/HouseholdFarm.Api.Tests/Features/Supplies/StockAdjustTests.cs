@@ -124,6 +124,33 @@ public class StockAdjustTests(ApiFactory factory) : IClassFixture<ApiFactory>
         await response.AssertProblemAsync(HttpStatusCode.Forbidden, ErrorCodes.Forbidden, ct);
     }
 
+    [Fact(DisplayName = "BR-NTF-04: chỉ báo khi xuống dưới ngưỡng, phục hồi rồi xuống tiếp thì báo lại")]
+    public async Task Adjust_CrossesThresholdTwice_NotifiesOncePerCrossing()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var household = await factory.CreateHouseholdAsync(ct);
+        var supply = await SupplyTestData.CreateSupplyAsync(factory.Postgres, household, "VT001", ct, minStockLevel: 30m);
+        await SupplyTestData.CreateTransactionAsync(factory.Postgres, household, supply, StockTransactionType.In, 40m, ct);
+        var client = factory.CreateClientFor(household.MemberWithAllPermissions);
+        await using var db = factory.Postgres.CreateDbContext();
+        var notices = db.Notifications.IgnoreQueryFilters().Where(n => n.TargetId == supply.Id);
+
+        foreach (var (quantity, count) in new[] { (-10m, 0), (-1m, 1), (-2m, 1), (3m, 1), (-5m, 2) })
+        {
+            var request = Adjust(supply.Id, quantity);
+            var response = await client.PostAsJsonAsync(TransactionsPath, request, ct);
+            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+            (await client.PostAsJsonAsync(TransactionsPath, request, ct)).EnsureSuccessStatusCode();
+            Assert.Equal(count, await notices.CountAsync(ct));
+        }
+
+        Assert.All(await notices.ToListAsync(ct), notice =>
+        {
+            Assert.Equal(NotificationType.LowStock, notice.Type);
+            Assert.Equal(household.Owner.Id, notice.RecipientId);
+        });
+    }
+
     private static object Adjust(Guid supplyId, decimal quantity, string reason = "Kiểm kê") => new
     {
         type = "Adjustment",

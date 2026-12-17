@@ -336,13 +336,7 @@ public sealed class StockTransactionService(
             return ToResponse(existing);
         }
 
-        // BR-GEN-13: vật tư Inactive vẫn điều chỉnh được, để dọn tồn còn lại, nên không kiểm tra trạng thái.
-        if (request.Quantity < 0)
-        {
-            var stock = await db.StockTransactions.StockQuantityOfAsync(supply.Id, ct);
-            await ledger.CheckDecreaseAsync(supply, stock, -request.Quantity, "giảm", ct);
-        }
-
+        // BR-GEN-13: vật tư Inactive vẫn điều chỉnh được để dọn tồn còn lại.
         // BR-SUP-09: đơn giá là giá bình quân hiện tại, giá bình quân không đổi; không gắn mùa vụ.
         var reason = request.Reason!.Trim();
         var transaction = new StockTransaction
@@ -358,6 +352,11 @@ public sealed class StockTransactionService(
             Note = TrimToNull(request.Note),
             RequestId = request.RequestId,
         };
+        if (transaction.Quantity < 0)
+        {
+            await operations.CheckDecreaseAndNotifyAsync(supply, transaction, "giảm", ct);
+        }
+
         db.StockTransactions.Add(transaction);
 
         audit.Log(

@@ -6,6 +6,7 @@ using HouseholdFarm.Api.Common.Responses;
 using HouseholdFarm.Api.Data;
 using HouseholdFarm.Api.Domain.Entities;
 using HouseholdFarm.Api.Domain.Enums;
+using HouseholdFarm.Api.Features.Notifications;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -17,7 +18,8 @@ public sealed class MemberService(
     UserManager<ApplicationUser> userManager,
     RefreshTokenRevoker refreshTokenRevoker,
     ICurrentUser currentUser,
-    IAuditLogger audit) : IMemberService
+    IAuditLogger audit,
+    INotificationService notifications) : IMemberService
 {
     public async Task<PagedResult<MemberListItem>> GetListAsync(MemberQuery query, CancellationToken ct)
     {
@@ -145,6 +147,7 @@ public sealed class MemberService(
 
             var changes = ChangedValues.Of(db.Entry(user));
             audit.Log(AuditActions.ApplicationUserChangeRole, user.Id, changes.OldValues, changes.NewValues, reason: null);
+            await NotifyPermissionsChangedAsync(user.Id, "Vai trò của bạn trong hộ đã thay đổi.", ct);
             await SaveAsync(ct);
 
             // BR-USR-04: kết thúc mọi phiên để thành viên đăng nhập lại và nhận vai trò mới.
@@ -169,6 +172,7 @@ public sealed class MemberService(
             var changes = ChangedValues.Of(db.Entry(user));
             if (!changes.IsEmpty)
             {
+                await NotifyPermissionsChangedAsync(user.Id, "Quyền bổ sung của bạn trong hộ đã thay đổi.", ct);
                 audit.Log(
                     AuditActions.ApplicationUserChangePermissions,
                     user.Id,
@@ -179,6 +183,11 @@ public sealed class MemberService(
 
             await SaveAsync(ct);
         }, ct);
+
+    // BR-NTF-03: chỉ người bị đổi nhận thông báo, mở trang tài khoản nên không có đối tượng đích.
+    private Task NotifyPermissionsChangedAsync(Guid userId, string message, CancellationToken ct) =>
+        notifications.NotifyAsync(new NotificationEvent(
+            NotificationType.PermissionsChanged, null, message, NotificationAudience.ForUsers(null, userId)), ct);
 
     public Task<MemberResponse> LockAsync(Guid id, CancellationToken ct) =>
         ChangeMemberAsync(id, version: null, async user =>
