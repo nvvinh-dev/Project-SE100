@@ -5,6 +5,7 @@ import {
   createFarmTask,
   getFarmTask,
   getFarmTaskAssignees,
+  getFarmTaskAssignments,
   getFarmTaskReminders,
   getFarmTasks,
   recordFarmTaskResult,
@@ -27,6 +28,7 @@ export const farmTaskKeys = {
   list: (query: FarmTaskQuery) => [...farmTaskKeys.all, "list", query] as const,
   reminders: (mine: boolean) => [...farmTaskKeys.all, "reminders", mine] as const,
   detail: (id: string) => [...farmTaskKeys.all, "detail", id] as const,
+  assignments: (id: string) => [...farmTaskKeys.all, "assignments", id] as const,
   assignees: (seasonId?: string) => [...farmTaskKeys.all, "assignees", seasonId ?? "all"] as const,
 };
 
@@ -52,6 +54,15 @@ export function useFarmTaskAssignees(seasonId?: string, enabled = true) {
     queryKey: farmTaskKeys.assignees(seasonId),
     queryFn: () => getFarmTaskAssignees(seasonId),
     enabled,
+  });
+}
+
+export function useFarmTaskAssignments(id: string) {
+  return useQuery({
+    queryKey: farmTaskKeys.assignments(id),
+    queryFn: ({ signal }) => getFarmTaskAssignments(id, signal),
+    staleTime: 0,
+    gcTime: 0,
   });
 }
 

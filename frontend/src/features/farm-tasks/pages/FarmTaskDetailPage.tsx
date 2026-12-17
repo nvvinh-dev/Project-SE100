@@ -19,6 +19,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { FarmTaskAssignmentHistory } from "@/features/farm-tasks/components/FarmTaskAssignmentHistory";
 import { useAcceptFarmTask, useCancelFarmTask, useFarmTask, useFarmTasks } from "@/features/farm-tasks/queries";
 import { canRejectFarmTask } from "@/features/farm-tasks/rejection";
 import { formatDurationMinutes, formatFarmTaskTitle } from "@/features/farm-tasks/task-format";
@@ -257,6 +258,8 @@ export function FarmTaskDetailPage() {
           </InfoRow>
         </dl>
       </section>
+
+      {isHouseholdRole && <FarmTaskAssignmentHistory key={task.id} taskId={task.id} />}
 
       <section className="flex flex-col gap-3 rounded-lg border p-4">
         <h2 className="text-sm font-semibold">Vật tư của công việc</h2>

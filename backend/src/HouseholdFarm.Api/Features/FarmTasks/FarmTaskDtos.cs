@@ -3,6 +3,20 @@ using HouseholdFarm.Api.Domain.Enums;
 
 namespace HouseholdFarm.Api.Features.FarmTasks;
 
+public sealed record FarmTaskAssignmentListItem(
+    Guid Id,
+    Guid AssignedById,
+    string AssignedByName,
+    Guid AssigneeId,
+    string AssigneeName,
+    FarmTaskAssignmentStatus Status,
+    DateTime CreatedAt,
+    DateTime? AcceptedAt,
+    DateTime? RejectedAt,
+    DateTime? ClosedAt,
+    string? RejectReason,
+    IReadOnlyList<Guid> PhotoIds);
+
 public sealed class RejectFarmTaskRequest
 {
     public string? Reason { get; init; }
