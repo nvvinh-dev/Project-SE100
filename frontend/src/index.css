@@ -2,7 +2,7 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-/* Không có chế độ tối (D-42): lớp dark: của component chỉ bật khi có class .dark, mà ứng dụng không bao giờ gắn class này.
+/* Không có chế độ tối (D-42, D-58): lớp dark: của component chỉ bật khi có class .dark, mà ứng dụng không bao giờ gắn class này.
    Bỏ dòng này thì dark: chạy theo chế độ tối của máy. */
 @custom-variant dark (&:is(.dark *));
 
@@ -50,39 +50,40 @@
 }
 
 :root {
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.145 0 0);
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.145 0 0);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.145 0 0);
-    /* Màu chủ đạo green-700, màu nguy hiểm red-600 (D-42). */
-    --primary: var(--color-green-700);
-    --primary-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0.97 0 0);
-    --secondary-foreground: oklch(0.205 0 0);
-    --muted: oklch(0.97 0 0);
-    --muted-foreground: oklch(0.556 0 0);
-    --accent: oklch(0.97 0 0);
-    --accent-foreground: oklch(0.205 0 0);
+    /* Bảng màu D-58. Chữ thường trên nền và bề mặt đạt tương phản tối thiểu 4,5:1; chữ phụ cũng vậy. */
+    --background: #f0f3e7;
+    --foreground: #1b382c;
+    --card: #fffef8;
+    --card-foreground: #1b382c;
+    --popover: #fffef8;
+    --popover-foreground: #1b382c;
+    --primary: #306647;
+    --primary-foreground: #fffef8;
+    /* Nền xanh nhạt cho mục đang chọn, nút phụ: nhạt hơn nút chính để không chói. */
+    --secondary: #e3ecd9;
+    --secondary-foreground: #1b382c;
+    --muted: #f6f8ef;
+    --muted-foreground: #56675c;
+    --accent: #e3ecd9;
+    --accent-foreground: #1b382c;
     --destructive: var(--color-red-600);
-    --border: oklch(0.922 0 0);
-    --input: oklch(0.922 0 0);
-    --ring: oklch(0.708 0 0);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
-    --radius: 0.625rem;
-    --sidebar: oklch(0.985 0 0);
-    --sidebar-foreground: oklch(0.145 0 0);
-    --sidebar-primary: var(--color-green-700);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.97 0 0);
-    --sidebar-accent-foreground: oklch(0.205 0 0);
-    --sidebar-border: oklch(0.922 0 0);
-    --sidebar-ring: oklch(0.708 0 0);
+    --border: #dfe5d6;
+    --input: #dfe5d6;
+    --ring: #306647;
+    --chart-1: #306647;
+    --chart-2: #8db255;
+    --chart-3: #c9a227;
+    --chart-4: #a0643b;
+    --chart-5: #4e7fa6;
+    --radius: 0.75rem;
+    --sidebar: #fffef8;
+    --sidebar-foreground: #1b382c;
+    --sidebar-primary: #306647;
+    --sidebar-primary-foreground: #fffef8;
+    --sidebar-accent: #e3ecd9;
+    --sidebar-accent-foreground: #1b382c;
+    --sidebar-border: #dfe5d6;
+    --sidebar-ring: #306647;
     /* Dưới 768px còn thanh tab hoặc thanh nút dính đáy (64px): toast đẩy lên trên chúng, cộng vùng an toàn của màn hình
        tai thỏ. Đổi theo breakpoint md vì sonner chỉ đổi khoảng cách ở mốc 600px riêng của nó. */
     --toast-bottom: calc(5rem + env(safe-area-inset-bottom));
@@ -99,7 +100,14 @@
     @apply border-border outline-ring/50;
     }
   body {
-    @apply bg-background text-foreground;
+    /* Chữ nội dung 15px cho dễ đọc ngoài trời; ô nhập vẫn 16px để điện thoại không tự phóng to. */
+    @apply bg-background text-[0.9375rem] text-foreground;
+    }
+  /* Khung viền trong vùng nội dung (thẻ, khối, bảng) là bề mặt trắng ngà trên nền xanh kem. Đặt ở lớp base nên
+     khung nào đã có màu nền riêng (cảnh báo vàng, đỏ...) vẫn giữ màu của nó; nút có viền trong suốt nên không tính. */
+  main :is(div, section, article, ul, ol, li, dl, form, fieldset).rounded-lg.border,
+  main :is(div, section, article, ul, ol, li, dl, form, fieldset).rounded-xl.border {
+    background-color: var(--color-card);
     }
   html {
     @apply font-sans;
