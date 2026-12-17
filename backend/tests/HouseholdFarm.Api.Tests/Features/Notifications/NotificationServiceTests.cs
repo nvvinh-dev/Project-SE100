@@ -13,6 +13,7 @@ namespace HouseholdFarm.Api.Tests.Features.Notifications;
 public class NotificationServiceTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
     private const string Message = "Được giao việc Bón phân, ngày 18/12/2026.";
+    private static readonly DateTime ReadAt = new(2026, 12, 17, 3, 0, 0, DateTimeKind.Utc);
 
     [Fact(DisplayName = "BR-NTF-03: Giao việc báo người được giao; người làm thao tác không tự nhận dù có tên trong nhóm")]
     public async Task Notify_NamedUsers_SkipsActor()
@@ -220,7 +221,7 @@ public class NotificationServiceTests(ApiFactory factory) : IClassFixture<ApiFac
         {
             await db.Notifications
                 .Where(n => n.RecipientId == household.Owner.Id && n.DedupKey == firstKey)
-                .ExecuteUpdateAsync(n => n.SetProperty(x => x.ReadAt, DateTime.UtcNow), ct);
+                .ExecuteUpdateAsync(n => n.SetProperty(x => x.ReadAt, ReadAt), ct);
         }
 
         Assert.Empty(await NotifyAsync(household.Worker, LowStock(firstKey), ct));
