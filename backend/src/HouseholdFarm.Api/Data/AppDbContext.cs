@@ -41,6 +41,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUser c
 
     public DbSet<FarmTaskSupplyUsage> FarmTaskSupplyUsages => Set<FarmTaskSupplyUsage>();
 
+    public DbSet<FarmTaskAssignment> FarmTaskAssignments => Set<FarmTaskAssignment>();
+
+    public DbSet<FarmTaskAssignmentPhoto> FarmTaskAssignmentPhotos => Set<FarmTaskAssignmentPhoto>();
+
     public DbSet<HarvestRecord> HarvestRecords => Set<HarvestRecord>();
 
     public DbSet<ProduceStockAdjustment> ProduceStockAdjustments => Set<ProduceStockAdjustment>();

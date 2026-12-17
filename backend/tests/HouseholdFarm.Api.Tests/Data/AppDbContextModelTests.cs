@@ -16,7 +16,8 @@ public class AppDbContextModelTests(WebApplicationFactory<Program> factory)
 {
     private static readonly string[] _householdFilteredTables =
     [
-        "ai_season_summaries", "ai_usages", "audit_logs", "crops", "customers", "expenses", "farm_task_supply_usages",
+        "ai_season_summaries", "ai_usages", "audit_logs", "crops", "customers", "expenses", "farm_task_assignment_photos",
+        "farm_task_assignments", "farm_task_supply_usages",
         "farm_tasks", "harvest_records", "payments", "plots", "produce_stock_adjustments", "report_exports",
         "sale_harvest_links", "sales", "season_assignments", "season_notes", "season_supply_plans", "seasons",
         "stock_transactions", "supplies",
@@ -33,7 +34,7 @@ public class AppDbContextModelTests(WebApplicationFactory<Program> factory)
         .ConfigureAppConfiguration(config => config.AddInMemoryCollection(
             new Dictionary<string, string?> { ["ConnectionStrings:Default"] = "Host=localhost;Database=model_only" })));
 
-    [Fact(DisplayName = "Model có đúng 24 bảng của data model cùng 3 bảng phụ của Identity")]
+    [Fact(DisplayName = "Model có đúng 26 bảng của data model cùng 3 bảng phụ của Identity")]
     public void Model_HasExpectedTables()
     {
         var model = GetDesignTimeModel();
@@ -66,7 +67,7 @@ public class AppDbContextModelTests(WebApplicationFactory<Program> factory)
         var withVersion = entityTypes.Where(e => e.FindProperty("Version") is not null).ToList();
 
         Assert.Equal(withUpdatedAt.Order(), withVersion.Select(e => e.GetTableName()).Order());
-        Assert.Equal(17, withVersion.Count);
+        Assert.Equal(18, withVersion.Count);
         Assert.All(withVersion, e =>
         {
             var version = e.FindProperty("Version")!;

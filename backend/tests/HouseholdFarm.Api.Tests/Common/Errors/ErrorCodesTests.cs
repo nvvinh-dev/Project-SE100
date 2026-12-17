@@ -28,6 +28,7 @@ public class ErrorCodesTests
     [InlineData("SEASON_PRODUCE_REMAINING", 422)]
     [InlineData("SEASON_HAS_HARVEST", 422)]
     [InlineData("TASK_INVALID_STATE", 422)]
+    [InlineData("TASK_NOT_ACCEPTED", 422)]
     [InlineData("ASSIGNEE_NOT_IN_SEASON", 422)]
     [InlineData("INSUFFICIENT_STOCK", 422)]
     [InlineData("STOCK_TX_NOT_LAST", 422)]
@@ -46,7 +47,7 @@ public class ErrorCodesTests
         Assert.Equal(status, ErrorCodes.StatusOf(code));
     }
 
-    [Fact(DisplayName = "ErrorCodes có đủ 35 mã của danh mục, mỗi hằng số đều có mã HTTP và tiêu đề tiếng Việt")]
+    [Fact(DisplayName = "ErrorCodes có đủ 36 mã của danh mục, mỗi hằng số đều có mã HTTP và tiêu đề tiếng Việt")]
     public void Constants_AllHaveStatusAndTitle()
     {
         var constants = typeof(ErrorCodes)
@@ -55,7 +56,7 @@ public class ErrorCodesTests
             .Select(f => (string)f.GetRawConstantValue()!)
             .ToList();
 
-        Assert.Equal(35, constants.Count);
+        Assert.Equal(36, constants.Count);
         Assert.Equal(constants.Order(), ErrorCodes.All.Order());
         Assert.All(constants, code => Assert.False(string.IsNullOrWhiteSpace(ErrorCodes.TitleOf(code))));
     }

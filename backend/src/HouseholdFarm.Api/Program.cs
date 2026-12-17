@@ -116,6 +116,7 @@ builder.Services.AddScoped<ISeasonAssignmentService, SeasonAssignmentService>();
 builder.Services.AddScoped<ISeasonNoteService, SeasonNoteService>();
 builder.Services.AddScoped<ISeasonSupplyPlanService, SeasonSupplyPlanService>();
 builder.Services.AddScoped<IFarmTaskService, FarmTaskService>();
+builder.Services.AddScoped<IFarmTaskAssignmentService, FarmTaskAssignmentService>();
 builder.Services.AddScoped<ISupplyService, SupplyService>();
 builder.Services.AddScoped<IHarvestService, HarvestService>();
 builder.Services.AddScoped<IProduceStockAdjustmentService, ProduceStockAdjustmentService>();

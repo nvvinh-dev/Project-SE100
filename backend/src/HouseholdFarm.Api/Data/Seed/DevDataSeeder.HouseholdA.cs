@@ -203,6 +203,8 @@ public sealed partial class DevDataSeeder
         // Nhân công báo xong việc bón phân: Nhân công không ghi vật tư nên việc còn dòng vật tư chưa ghi lượng thực dùng (BR-TSK-13).
         var workerFertilizing = await NewTaskAsync(rice3, FarmTaskType.Fertilizing, -30, users.Worker.Id, (urea, 30m));
         await SignInAsync(users.Worker, ct);
+        // Nhân công được giao phải nhận việc trước khi tự báo xong (BR-TSK-16).
+        await farmTasks.AcceptAsync(workerFertilizing.Id, ct);
         await RecordAsync(workerFertilizing, FarmTaskStatus.Done, -30, 60, fieldNote: "Đã rải hết phân theo hàng");
         await SignInAsync(users.Owner, ct);
 

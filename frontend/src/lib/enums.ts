@@ -40,6 +40,9 @@ export type FarmTaskType = (typeof farmTaskTypes)[number];
 export const farmTaskStatuses = ["Pending", "WaitingForSupply", "Done", "Cancelled"] as const;
 export type FarmTaskStatus = (typeof farmTaskStatuses)[number];
 
+export const farmTaskAssignmentStatuses = ["Pending", "Accepted", "Rejected", "Closed"] as const;
+export type FarmTaskAssignmentStatus = (typeof farmTaskAssignmentStatuses)[number];
+
 // Thu hoạch và nông sản
 export const qualityGrades = ["Grade1", "Grade2", "Grade3"] as const;
 export type QualityGrade = (typeof qualityGrades)[number];
