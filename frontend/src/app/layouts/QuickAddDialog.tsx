@@ -3,6 +3,7 @@ import { Link, useMatch } from "react-router";
 import type { UserNavItem } from "@/app/navigation";
 import { PermissionHint } from "@/components/common/PermissionGate";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { cn } from "@/lib/utils";
 
 interface QuickAddDialogProps {
   open: boolean;
@@ -40,7 +41,9 @@ export function QuickAddDialog({ open, onOpenChange, items }: QuickAddDialogProp
               <li key={item.to}>
                 {item.missingPermission ? (
                   <div aria-disabled className="flex min-h-14 items-center gap-3 rounded-lg border px-4 py-2">
-                    <item.icon className="size-5 text-muted-foreground opacity-50" aria-hidden />
+                    <span className="flex size-9 items-center justify-center rounded-lg bg-muted">
+                      <item.icon className="size-5 text-muted-foreground opacity-50" aria-hidden />
+                    </span>
                     <span className="flex flex-1 flex-col">
                       <span className="font-medium opacity-50">{item.label}</span>
                       <PermissionHint permission={item.missingPermission} />
@@ -50,9 +53,11 @@ export function QuickAddDialog({ open, onOpenChange, items }: QuickAddDialogProp
                 <Link
                   to={withSeason(item.to, seasonId)}
                   onClick={() => onOpenChange(false)}
-                  className="flex min-h-14 items-center gap-3 rounded-lg border px-4 font-medium hover:bg-muted"
+                  className="flex min-h-14 items-center gap-3 rounded-lg border bg-card px-4 font-medium hover:bg-muted"
                 >
-                  <item.icon className="size-5 text-primary" aria-hidden />
+                  <span className="flex size-9 items-center justify-center rounded-lg bg-muted">
+                    <item.icon className={cn("size-5", item.iconClassName)} aria-hidden />
+                  </span>
                   <span className="flex-1">{item.label}</span>
                   <ChevronRightIcon className="size-4 text-muted-foreground" aria-hidden />
                 </Link>

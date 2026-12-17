@@ -8,7 +8,10 @@ import {
   formatQuantity,
   formatSeasonName,
   formatWeekdayDate,
+  greetingOf,
+  initialOf,
   parseDecimalInput,
+  shortNameOf,
   todayInVietnam,
 } from "@/lib/format";
 
@@ -157,5 +160,31 @@ describe("formatSeasonName", () => {
 
   it("withStartDate mà không có ngày thì bỏ phần ngày", () => {
     expect(formatSeasonName({ cropName: "Lúa ST25", plotCode: "TD001" }, { withStartDate: true })).toBe("Lúa ST25 · TD001");
+  });
+});
+
+describe("greetingOf", () => {
+  it.each([
+    // Giờ UTC + 7 = giờ Việt Nam.
+    ["2026-12-16T22:30:00Z", "Chào buổi sáng"],
+    ["2026-12-17T03:59:00Z", "Chào buổi sáng"],
+    ["2026-12-17T04:00:00Z", "Chào buổi trưa"],
+    ["2026-12-17T07:00:00Z", "Chào buổi chiều"],
+    ["2026-12-17T11:00:00Z", "Chào buổi tối"],
+    ["2026-12-17T16:59:00Z", "Chào buổi tối"],
+  ])("%s → %s", (instant, expected) => {
+    expect(greetingOf(new Date(instant))).toBe(expected);
+  });
+});
+
+describe("shortNameOf, initialOf", () => {
+  it.each([
+    ["Nguyễn Văn An", "An", "A"],
+    ["  Trần   thị đào ", "đào", "Đ"],
+    ["Vinh", "Vinh", "V"],
+    ["", "", ""],
+  ])("%j → %j, %j", (fullName, shortName, initial) => {
+    expect(shortNameOf(fullName)).toBe(shortName);
+    expect(initialOf(fullName)).toBe(initial);
   });
 });

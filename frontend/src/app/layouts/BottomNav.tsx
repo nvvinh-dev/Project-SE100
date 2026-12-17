@@ -13,7 +13,7 @@ export function BottomNav({ entries, onQuickAdd }: BottomNavProps) {
   return (
     <nav
       aria-label="Điều hướng chính"
-      className="fixed inset-x-0 bottom-0 z-40 border-t bg-background pb-[env(safe-area-inset-bottom)] md:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t bg-card pb-[env(safe-area-inset-bottom)] md:hidden"
     >
       <ul className="flex h-16">
         {entries.map((entry) =>
@@ -23,7 +23,7 @@ export function BottomNav({ entries, onQuickAdd }: BottomNavProps) {
                 type="button"
                 onClick={onQuickAdd}
                 aria-label={quickAddButton.label}
-                className="flex size-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-md"
+                className="flex size-12 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-md outline-none focus-visible:ring-3 focus-visible:ring-ring/30 active:bg-primary/90"
               >
                 <quickAddButton.icon className="size-6" aria-hidden />
               </button>
@@ -46,12 +46,15 @@ function TabLink({ item }: { item: NavItem }) {
       end={item.end}
       className={({ isActive }) =>
         cn(
-          "flex flex-1 flex-col items-center justify-center gap-1 text-xs",
-          isActive ? "font-medium text-primary" : "text-muted-foreground",
+          "group flex flex-1 flex-col items-center justify-center gap-0.5 text-xs outline-none focus-visible:bg-muted",
+          isActive ? "font-semibold text-primary" : "text-muted-foreground",
         )
       }
     >
-      <item.icon className="size-5" aria-hidden />
+      {/* Tab đang chọn có vạch nền nhạt phía sau biểu tượng. */}
+      <span className="flex h-7 w-12 items-center justify-center rounded-full group-aria-[current=page]:bg-accent">
+        <item.icon className="size-5" aria-hidden />
+      </span>
       {item.label}
     </NavLink>
   );
