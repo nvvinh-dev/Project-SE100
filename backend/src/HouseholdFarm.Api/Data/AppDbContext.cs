@@ -1,5 +1,6 @@
 using System.Reflection;
 using HouseholdFarm.Api.Common.Auth;
+using HouseholdFarm.Api.Common.LookupCodes;
 using HouseholdFarm.Api.Domain.Common;
 using HouseholdFarm.Api.Domain.Entities;
 using Microsoft.AspNetCore.Identity;
@@ -71,6 +72,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUser c
 
     public DbSet<AISeasonSummary> AISeasonSummaries => Set<AISeasonSummary>();
 
+    public DbSet<LookupCodeCounter> LookupCodeCounters => Set<LookupCodeCounter>();
+
     // EF đọc lại thuộc tính này ở mỗi truy vấn (không chụp giá trị lúc dựng model), nên filter luôn theo người của yêu cầu hiện tại.
     private Guid? CurrentHouseholdId => currentUser.HouseholdId;
 
@@ -104,6 +107,14 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUser c
             {
                 modelBuilder.Entity(clrType).HasOne(typeof(ApplicationUser)).WithMany().HasForeignKey(nameof(IVersioned.UpdatedById));
                 modelBuilder.Entity(clrType).Property(nameof(IVersioned.Version)).IsRowVersion();
+            }
+
+            if (typeof(ILookupCoded).IsAssignableFrom(clrType))
+            {
+                // BR-GEN-15: mã tra cứu duy nhất trong hộ; chỉ mục này cũng phục vụ tìm theo mã.
+                var entity = modelBuilder.Entity(clrType);
+                entity.Property(nameof(ILookupCoded.Code)).HasMaxLength(LookupCode.MaxLength);
+                entity.HasIndex(nameof(IHouseholdOwned.HouseholdId), nameof(ILookupCoded.Code)).IsUnique();
             }
 
             if (typeof(IVoidable).IsAssignableFrom(clrType))
