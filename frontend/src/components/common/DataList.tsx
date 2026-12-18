@@ -13,6 +13,7 @@ export interface DataListColumn<T> {
 interface DataListProps<T> {
   items: readonly T[];
   getKey: (item: T) => string;
+  getCode?: (item: T) => string | null;
   /** Đường dẫn trang chi tiết; có thì chạm cả thẻ, bấm cả hàng để mở. */
   getHref?: (item: T) => string;
   /** Thẻ trên điện thoại: dòng chính (đậm). */
@@ -26,7 +27,7 @@ interface DataListProps<T> {
 }
 
 /** Danh sách bản ghi: thẻ trên điện thoại, bảng từ màn hình `md`. Danh sách trống do trang hiện `EmptyState`. */
-export function DataList<T>({ items, getKey, getHref, title, subtitle, badge, columns }: DataListProps<T>) {
+export function DataList<T>({ items, getKey, getCode, getHref, title, subtitle, badge, columns }: DataListProps<T>) {
   const navigate = useNavigate();
 
   return (
@@ -39,6 +40,7 @@ export function DataList<T>({ items, getKey, getHref, title, subtitle, badge, co
             <>
               <div className="min-w-0 flex-1">
                 <p className="font-medium break-words">{title(item)}</p>
+                {getCode?.(item) && <p className="mt-0.5 font-mono text-sm break-all text-muted-foreground">{getCode(item)}</p>}
                 {subtitle && <div className="mt-0.5 text-sm text-muted-foreground">{subtitle(item)}</div>}
               </div>
               {badge && <div className="shrink-0">{badge(item)}</div>}
@@ -62,6 +64,7 @@ export function DataList<T>({ items, getKey, getHref, title, subtitle, badge, co
         <Table>
           <TableHeader>
             <TableRow>
+              {getCode && <TableHead>Mã</TableHead>}
               {columns.map((column, index) => (
                 <TableHead key={index} className={column.className}>
                   {column.header}
@@ -78,6 +81,7 @@ export function DataList<T>({ items, getKey, getHref, title, subtitle, badge, co
                   className={cn(href && "cursor-pointer")}
                   onClick={href ? () => void navigate(href) : undefined}
                 >
+                  {getCode && <TableCell className="font-mono whitespace-nowrap">{getCode(item) ?? "—"}</TableCell>}
                   {columns.map((column, index) => (
                     <TableCell key={index} className={column.className}>
                       {/* Ô đầu là liên kết để mở được bằng bàn phím; bấm chỗ khác trên hàng do onClick của hàng xử lý. */}

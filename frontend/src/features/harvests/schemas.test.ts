@@ -93,7 +93,9 @@ describe("harvest request mappers", () => {
   it("chuyển HarvestRecordResponse sang giá trị form để chỉnh sửa", () => {
     const record: HarvestRecordResponse = {
       id: "h-1",
+      code: "TH010826-001",
       seasonId: "s-1",
+      seasonCode: "MV010826-001",
       cropName: "Lúa",
       plotCode: "T-01",
       seasonStartDate: "2026-08-01",

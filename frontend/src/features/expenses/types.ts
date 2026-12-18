@@ -6,7 +6,9 @@ import type { ExpenseCategory, SeasonStatus } from "@/lib/enums";
 /** Chi tiết một khoản chi. `seasonId` trống nghĩa là chi phí chung của hộ, khi đó các trường mùa vụ cũng trống. */
 export interface ExpenseResponse {
   id: string;
+  code: string;
   seasonId: string | null;
+  seasonCode: string | null;
   cropName: string | null;
   plotCode: string | null;
   seasonStartDate: string | null;
@@ -26,11 +28,13 @@ export interface ExpenseResponse {
 
 export interface ExpenseListItem {
   id: string;
+  code: string;
   category: ExpenseCategory;
   categoryOther: string | null;
   amount: number;
   expenseDate: string;
   seasonId: string | null;
+  seasonCode: string | null;
   cropName: string | null;
   plotCode: string | null;
   seasonStartDate: string | null;

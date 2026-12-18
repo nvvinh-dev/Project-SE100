@@ -37,6 +37,9 @@ public class StockOutTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var log = await db.AuditLogs.IgnoreQueryFilters().SingleAsync(l => l.EntityId == id, ct);
         Assert.Equal(AuditActions.StockTransactionStockOut, log.Action);
         Assert.Equal(household.Household.Id, log.HouseholdId);
+        var notice = await db.Notifications.IgnoreQueryFilters().SingleAsync(n => n.TargetId == supply.Id, ct);
+        Assert.Equal(NotificationType.LowStock, notice.Type);
+        Assert.Equal($"LowStock:{supply.Id}:{id}", notice.DedupKey);
     }
 
     [Fact(DisplayName = "TC-05: tồn 5 kg, hộ bật âm kho, xuất 8 kg thành công, tồn -3 kg, cảnh báo NEGATIVE_STOCK")]

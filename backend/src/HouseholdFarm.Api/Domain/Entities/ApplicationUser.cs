@@ -32,6 +32,9 @@ public class ApplicationUser : IdentityUser<Guid>
     // Owner, SystemAdmin không có mã.
     public string? Code { get; set; }
 
+    // Khóa tệp ảnh đại diện trong kho lưu tệp; để trống là chưa có ảnh (FR-AUTH-08).
+    public string? AvatarObjectKey { get; set; }
+
     public DateTime CreatedAt { get; set; }
 
     public DateTime? UpdatedAt { get; set; }

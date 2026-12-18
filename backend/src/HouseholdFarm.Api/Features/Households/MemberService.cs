@@ -6,6 +6,8 @@ using HouseholdFarm.Api.Common.Responses;
 using HouseholdFarm.Api.Data;
 using HouseholdFarm.Api.Domain.Entities;
 using HouseholdFarm.Api.Domain.Enums;
+using HouseholdFarm.Api.Features.Auth;
+using HouseholdFarm.Api.Features.Notifications;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -17,24 +19,21 @@ public sealed class MemberService(
     UserManager<ApplicationUser> userManager,
     RefreshTokenRevoker refreshTokenRevoker,
     ICurrentUser currentUser,
-    IAuditLogger audit) : IMemberService
+    IAuditLogger audit,
+    INotificationService notifications) : IMemberService
 {
     public async Task<PagedResult<MemberListItem>> GetListAsync(MemberQuery query, CancellationToken ct)
     {
         currentUser.EnsureNotWorker();
 
-        // asp_net_users không có Global Query Filter: lọc theo hộ bằng hàm dùng chung.
-        var users = db.Users.AsNoTracking().InCurrentHousehold(currentUser);
+        // asp_net_users không có Global Query Filter: lọc theo hộ và theo ghi chú 1 của ma trận phân quyền bằng hàm dùng chung.
+        var users = db.Users.AsNoTracking().VisibleInMemberList(db, currentUser);
         var isOwner = currentUser.Role == UserRole.Owner;
 
         if (!isOwner)
         {
-            // Ma trận phân quyền, ghi chú 1: Thành viên hộ chỉ thấy Chủ hộ và người cùng được phân công vào mùa vụ của mình,
-            // chỉ họ tên và vai trò. Trạng thái khóa không được thấy nên cũng không lọc, không tìm theo số điện thoại được.
-            var me = currentUser.UserId;
-            var mySeasonIds = db.SeasonAssignments.Where(a => a.UserId == me).Select(a => a.SeasonId);
-            users = users.Where(u => u.Role == UserRole.Owner
-                || db.SeasonAssignments.Any(a => a.UserId == u.Id && mySeasonIds.Contains(a.SeasonId)));
+            // Thành viên hộ chỉ thấy họ tên và vai trò: trạng thái khóa không được thấy nên cũng không lọc,
+            // không tìm theo số điện thoại được.
             query = query with { IsLocked = null };
         }
 
@@ -51,10 +50,13 @@ public sealed class MemberService(
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
             var pattern = SearchPatterns.Contains(query.Search);
+            var prefix = query.Search.Trim().ToUpperInvariant();
             users = isOwner
-                ? users.Where(u => EF.Functions.ILike(u.FullName, pattern, SearchPatterns.EscapeCharacter)
+                ? users.Where(u => (u.Code != null && u.Code.StartsWith(prefix))
+                    || EF.Functions.ILike(u.FullName, pattern, SearchPatterns.EscapeCharacter)
                     || EF.Functions.ILike(u.PhoneNumber!, pattern, SearchPatterns.EscapeCharacter))
-                : users.Where(u => EF.Functions.ILike(u.FullName, pattern, SearchPatterns.EscapeCharacter));
+                : users.Where(u => (u.Code != null && u.Code.StartsWith(prefix))
+                    || EF.Functions.ILike(u.FullName, pattern, SearchPatterns.EscapeCharacter));
         }
 
         // Sắp thêm theo Id để thứ tự giữa các trang ổn định khi giá trị sắp xếp trùng nhau.
@@ -62,13 +64,15 @@ public sealed class MemberService(
             .ThenBy(u => u.Id)
             .Select(u => new MemberListItem(
                 u.Id,
+                u.Code,
                 u.FullName,
                 isOwner ? u.PhoneNumber : null,
                 u.Role,
                 isOwner ? u.CanManageStock : null,
                 isOwner ? u.CanManageFinance : null,
                 isOwner ? u.CanCloseSeason : null,
-                isOwner ? u.IsLocked : null))
+                isOwner ? u.IsLocked : null,
+                AvatarVersions.Of(u.AvatarObjectKey)))
             .ToPagedResultAsync(query, ct);
     }
 
@@ -145,6 +149,7 @@ public sealed class MemberService(
 
             var changes = ChangedValues.Of(db.Entry(user));
             audit.Log(AuditActions.ApplicationUserChangeRole, user.Id, changes.OldValues, changes.NewValues, reason: null);
+            await NotifyPermissionsChangedAsync(user.Id, "Vai trò của bạn trong hộ đã thay đổi.", ct);
             await SaveAsync(ct);
 
             // BR-USR-04: kết thúc mọi phiên để thành viên đăng nhập lại và nhận vai trò mới.
@@ -169,6 +174,7 @@ public sealed class MemberService(
             var changes = ChangedValues.Of(db.Entry(user));
             if (!changes.IsEmpty)
             {
+                await NotifyPermissionsChangedAsync(user.Id, "Quyền bổ sung của bạn trong hộ đã thay đổi.", ct);
                 audit.Log(
                     AuditActions.ApplicationUserChangePermissions,
                     user.Id,
@@ -179,6 +185,11 @@ public sealed class MemberService(
 
             await SaveAsync(ct);
         }, ct);
+
+    // BR-NTF-03: chỉ người bị đổi nhận thông báo, mở trang tài khoản nên không có đối tượng đích.
+    private Task NotifyPermissionsChangedAsync(Guid userId, string message, CancellationToken ct) =>
+        notifications.NotifyAsync(new NotificationEvent(
+            NotificationType.PermissionsChanged, null, message, NotificationAudience.ForUsers(null, userId)), ct);
 
     public Task<MemberResponse> LockAsync(Guid id, CancellationToken ct) =>
         ChangeMemberAsync(id, version: null, async user =>
@@ -337,6 +348,7 @@ public sealed class MemberService(
 
     private static MemberResponse ToResponse(ApplicationUser u) => new(
         u.Id,
+        u.Code,
         u.FullName,
         u.PhoneNumber!,
         u.Role,
