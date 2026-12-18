@@ -1,6 +1,7 @@
 import { Loader2Icon } from "lucide-react";
-import { useState } from "react";
+import { useContext, useLayoutEffect, useState } from "react";
 import { useNavigate } from "react-router";
+import { FormLeaveContext } from "@/app/layouts/page-context";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { Button } from "@/components/ui/button";
 
@@ -21,7 +22,18 @@ interface FormActionBarProps {
  */
 export function FormActionBar({ backTo, isDirty, submitLabel, pending }: FormActionBarProps) {
   const navigate = useNavigate();
-  const [confirmOpen, setConfirmOpen] = useState(false);
+  const guardRef = useContext(FormLeaveContext);
+  const [leave, setLeave] = useState<(() => void) | null>(null);
+
+  useLayoutEffect(() => {
+    if (!guardRef || (!isDirty && !pending)) return;
+    guardRef.current = (action) => {
+      if (!pending) setLeave(() => action);
+    };
+    return () => {
+      guardRef.current = null;
+    };
+  }, [guardRef, isDirty, pending]);
 
   function goBack() {
     void navigate(backTo);
@@ -37,7 +49,7 @@ export function FormActionBar({ backTo, isDirty, submitLabel, pending }: FormAct
           variant="outline"
           className="flex-1 md:flex-none"
           disabled={pending}
-          onClick={() => (isDirty ? setConfirmOpen(true) : goBack())}
+          onClick={() => (isDirty ? setLeave(() => goBack) : goBack())}
         >
           Quay lại
         </Button>
@@ -48,13 +60,18 @@ export function FormActionBar({ backTo, isDirty, submitLabel, pending }: FormAct
       </div>
 
       <ConfirmDialog
-        open={confirmOpen}
-        onOpenChange={setConfirmOpen}
+        open={leave !== null}
+        onOpenChange={(open) => {
+          if (!open) setLeave(null);
+        }}
         title="Bỏ các thay đổi chưa lưu?"
         description="Dữ liệu vừa nhập trên form này sẽ không được lưu."
         confirmLabel="Bỏ thay đổi"
         destructive
-        onConfirm={goBack}
+        onConfirm={() => {
+          setLeave(null);
+          leave?.();
+        }}
       />
     </>
   );

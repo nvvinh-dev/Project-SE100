@@ -50,6 +50,7 @@
 }
 
 :root {
+    --offline-height: 0px;
     /* Bảng màu D-58. Chữ thường trên nền và bề mặt đạt tương phản tối thiểu 4,5:1; chữ phụ cũng vậy. */
     --background: #f0f3e7;
     --foreground: #1b382c;
@@ -111,5 +112,14 @@
     }
   html {
     @apply font-sans;
+    /* Chừa thanh trên và thanh thao tác dưới khi trình duyệt cuộn tới ô lỗi hoặc phần đổi mật khẩu. */
+    scroll-padding-top: calc(var(--offline-height) + 5rem);
+    scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom));
     }
+}
+
+@media (width >= 48rem) {
+  html {
+    scroll-padding-bottom: 1rem;
+  }
 }

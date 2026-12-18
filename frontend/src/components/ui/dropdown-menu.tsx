@@ -1,4 +1,6 @@
 import * as React from "react"
+import { createPortal } from "react-dom"
+import { DropdownMenuTriggerContainer } from "@/components/ui/dropdown-menu-context"
 import { cn } from "cn"
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui"
 import { CheckIcon, ChevronRightIcon } from "lucide-react"
@@ -20,12 +22,14 @@ function DropdownMenuPortal({
 function DropdownMenuTrigger({
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Trigger>) {
-  return (
+  const container = React.useContext(DropdownMenuTriggerContainer)
+  const trigger = (
     <DropdownMenuPrimitive.Trigger
       data-slot="dropdown-menu-trigger"
       {...props}
     />
   )
+  return container ? createPortal(trigger, container) : trigger
 }
 
 function DropdownMenuContent({

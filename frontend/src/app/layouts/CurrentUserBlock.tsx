@@ -30,7 +30,7 @@ export function CurrentUserBlock({ user, className }: CurrentUserBlockProps) {
         type="button"
         variant="outline"
         size="sm"
-        className="h-11 shrink-0 md:h-8"
+        className="h-11 shrink-0"
         disabled={logout.isPending}
         onClick={() => logout.mutate(undefined, { onError: showError })}
       >

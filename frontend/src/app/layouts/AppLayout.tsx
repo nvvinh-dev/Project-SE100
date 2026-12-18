@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Outlet, ScrollRestoration } from "react-router";
 import { AppHeader } from "@/app/layouts/AppHeader";
 import { AppSidebar } from "@/app/layouts/AppSidebar";
 import { BottomNav } from "@/app/layouts/BottomNav";
+import { FormLeaveContext, type LeaveGuard, PageTitleContext } from "@/app/layouts/page-context";
 import { QuickAddDialog } from "@/app/layouts/QuickAddDialog";
 import { navigationFor } from "@/app/navigation";
 import { ForbiddenState } from "@/app/pages/ForbiddenState";
@@ -24,6 +25,8 @@ export function AppLayout() {
   const { data: user } = useCurrentUser();
   const handle = useRouteHandle();
   const [quickAddOpen, setQuickAddOpen] = useState(false);
+  const [titleSlot, setTitleSlot] = useState<HTMLDivElement | null>(null);
+  const leaveGuard = useRef<LeaveGuard | null>(null);
 
   // RequireAuth chỉ dựng khung này khi đã có người dùng hiện tại.
   if (!user) {
@@ -42,27 +45,14 @@ export function AppLayout() {
     <ForbiddenState role={user.role} missingPermission={access.missingPermission} />
   );
 
-  // Sang trang mới thì cuộn lên đầu trang; quay lại bằng nút Back thì về đúng vị trí cũ.
-  const scrollRestoration = <ScrollRestoration />;
-
-  if (!navigation) {
-    return (
-      <>
-        {scrollRestoration}
-        <AppHeader user={user} hasSidebar={false} />
-        <main className="mx-auto w-full max-w-5xl p-4 md:py-6">{content}</main>
-      </>
-    );
-  }
-
-  const showBottomNav = !handle.form;
+  const showBottomNav = navigation && !handle.form;
 
   return (
-    <>
-      {scrollRestoration}
-      <AppSidebar items={navigation.sidebarItems} groups={navigation.groups} onQuickAdd={openQuickAdd} />
-      <div className="md:pl-60">
-        <AppHeader user={user} hasSidebar />
+    <FormLeaveContext value={leaveGuard}>
+      <ScrollRestoration />
+      {navigation && <AppSidebar items={navigation.sidebarItems} groups={navigation.groups} onQuickAdd={openQuickAdd} />}
+      <div className={cn(navigation && "md:pl-60")}>
+        <AppHeader user={user} titleRef={setTitleSlot} />
         <main
           className={cn(
             "mx-auto w-full max-w-5xl p-4 md:py-6",
@@ -70,11 +60,11 @@ export function AppLayout() {
             showBottomNav && "pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-6",
           )}
         >
-          {content}
+          <PageTitleContext value={titleSlot}>{content}</PageTitleContext>
         </main>
       </div>
       {showBottomNav && <BottomNav entries={navigation.tabs} onQuickAdd={() => setQuickAddOpen(true)} />}
-      <QuickAddDialog open={quickAddOpen} onOpenChange={setQuickAddOpen} items={navigation.quickAddItems} />
-    </>
+      {navigation && <QuickAddDialog open={quickAddOpen} onOpenChange={setQuickAddOpen} items={navigation.quickAddItems} />}
+    </FormLeaveContext>
   );
 }

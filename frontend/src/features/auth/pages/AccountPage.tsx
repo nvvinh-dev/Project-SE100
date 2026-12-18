@@ -14,14 +14,14 @@ import { userRoleLabels } from "@/lib/enum-labels";
 /** `/account`: thông tin cá nhân, đổi mật khẩu, đăng xuất. Mọi vai trò, kể cả Quản trị, dùng được. */
 export function AccountPage() {
   const { data: user } = useCurrentUser();
-  const { hash } = useLocation();
+  const { hash, key } = useLocation();
 
   // Mục "Đổi mật khẩu" của menu tài khoản mở trang này kèm #doi-mat-khau: cuộn tới đúng phần đó.
   useEffect(() => {
     if (hash) {
       document.getElementById(hash.slice(1))?.scrollIntoView({ block: "start" });
     }
-  }, [hash]);
+  }, [hash, key]);
 
   // AppLayout chỉ dựng trang khi đã có người dùng hiện tại.
   if (!user) {
@@ -98,8 +98,7 @@ interface SectionProps {
 
 function Section({ id, title, description, children }: SectionProps) {
   return (
-    // scroll-mt: chừa chỗ cho thanh trên dính ở đầu trang khi cuộn tới phần này.
-    <section id={id} className="flex scroll-mt-20 flex-col gap-4 rounded-lg border p-4">
+    <section id={id} className="flex flex-col gap-4 rounded-lg border p-4">
       <div>
         <h2 className="font-semibold">{title}</h2>
         {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}

@@ -1,7 +1,10 @@
 import { ChevronLeftIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useContext } from "react";
+import { createPortal } from "react-dom";
 import { Link } from "react-router";
+import { PageTitleContext, useFormNavigation } from "@/app/layouts/page-context";
 import { buttonVariants } from "@/components/ui/button";
+import { DropdownMenuTriggerContainer } from "@/components/ui/dropdown-menu-context";
 
 interface PageHeaderProps {
   title: ReactNode;
@@ -14,18 +17,34 @@ interface PageHeaderProps {
 }
 
 export function PageHeader({ title, description, backTo, action }: PageHeaderProps) {
-  return (
-    <header className="flex items-start gap-2">
+  const slot = useContext(PageTitleContext);
+  const { onLinkClick } = useFormNavigation();
+  const heading = (
+    <>
       {backTo && (
-        <Link to={backTo} aria-label="Quay lại" className={buttonVariants({ variant: "ghost", size: "icon", className: "-ml-2" })}>
+        <Link to={backTo} onClick={onLinkClick} aria-label="Quay lại" className={buttonVariants({ variant: "ghost", size: "icon", className: "-ml-2" })}>
           <ChevronLeftIcon />
         </Link>
       )}
-      <div className="min-w-0 flex-1 self-center">
-        <h1 className="text-xl font-semibold break-words md:text-2xl">{title}</h1>
-        {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
-      </div>
-      {action && <div className="shrink-0">{action}</div>}
-    </header>
+      <h1 className="line-clamp-2 min-w-0 flex-1 text-lg leading-tight font-semibold break-words md:text-xl" title={typeof title === "string" ? title : undefined}>
+        {title}
+      </h1>
+    </>
+  );
+
+  return (
+    <>
+      {slot && createPortal(heading, slot)}
+      {(description || action) && (
+        <div className="flex flex-wrap items-center gap-2 has-[>:only-child:empty]:hidden">
+          {description && <p className="min-w-0 flex-1 text-sm text-muted-foreground">{description}</p>}
+          {action && (
+            <div className="ml-auto empty:hidden">
+              <DropdownMenuTriggerContainer value={slot}>{action}</DropdownMenuTriggerContainer>
+            </div>
+          )}
+        </div>
+      )}
+    </>
   );
 }
