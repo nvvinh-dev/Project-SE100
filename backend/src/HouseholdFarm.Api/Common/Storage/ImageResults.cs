@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Net.Http.Headers;
 
 namespace HouseholdFarm.Api.Common.Storage;
 
@@ -17,7 +18,7 @@ public static class ImageResults
         var headers = controller.Response.Headers;
         headers.CacheControl = "private, max-age=3600";
         headers.XContentTypeOptions = "nosniff";
-        headers.Vary = "Authorization";
+        headers.Append(HeaderNames.Vary, HeaderNames.Authorization);
         return controller.File(file.Content, file.ContentType);
     }
 }

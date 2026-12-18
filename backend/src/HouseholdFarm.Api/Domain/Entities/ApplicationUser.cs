@@ -28,6 +28,10 @@ public class ApplicationUser : IdentityUser<Guid>
     // Khóa do Chủ hộ hoặc Quản trị thực hiện, không tự hết; khác khóa tạm LockoutEnd của Identity (BR-USR-15).
     public bool IsLocked { get; set; }
 
+    // Mã tra cứu TV (BR-GEN-15): hệ thống cấp khi tạo tài khoản Member, Worker; giữ nguyên khi đổi qua lại hai vai trò này.
+    // Owner, SystemAdmin không có mã.
+    public string? Code { get; set; }
+
     // Khóa tệp ảnh đại diện trong kho lưu tệp; để trống là chưa có ảnh (FR-AUTH-08).
     public string? AvatarObjectKey { get; set; }
 
