@@ -5,6 +5,7 @@ using FluentValidation;
 using HouseholdFarm.Api.Common.Auditing;
 using HouseholdFarm.Api.Common.Auth;
 using HouseholdFarm.Api.Common.Errors;
+using HouseholdFarm.Api.Common.LookupCodes;
 using HouseholdFarm.Api.Common.Persistence;
 using HouseholdFarm.Api.Common.Responses;
 using HouseholdFarm.Api.Common.Storage;
@@ -21,6 +22,7 @@ using HouseholdFarm.Api.Features.Expenses;
 using HouseholdFarm.Api.Features.FarmTasks;
 using HouseholdFarm.Api.Features.Harvests;
 using HouseholdFarm.Api.Features.Households;
+using HouseholdFarm.Api.Features.Notifications;
 using HouseholdFarm.Api.Features.Plots;
 using HouseholdFarm.Api.Features.Reports.Common;
 using HouseholdFarm.Api.Features.Reports.FarmTasks;
@@ -84,12 +86,16 @@ builder.Services.AddAppAuthentication();
 // Chuỗi kết nối đọc lúc tạo DbContext, không đọc lúc khởi động, để test thay được bằng database của Testcontainers.
 // Không bật EnableRetryOnFailure: cơ chế tự thử lại không chạy được với giao dịch database mở bằng tay.
 builder.Services.AddScoped<CommonColumnsInterceptor>();
+builder.Services.AddSingleton<ILookupCodeGenerator, LookupCodeGenerator>();
+builder.Services.AddScoped<LookupCodeInterceptor>();
 builder.Services.AddSingleton<AuditLogImmutabilityInterceptor>();
 builder.Services.AddDbContext<AppDbContext>((services, options) => options
     .UseNpgsql(services.GetRequiredService<IConfiguration>().GetConnectionString("Default"))
     .UseSnakeCaseNamingConvention()
     .AddInterceptors(
         services.GetRequiredService<CommonColumnsInterceptor>(),
+        // Sau CommonColumnsInterceptor: mã tra cứu lấy ngày từ CreatedAt, hộ từ HouseholdId vừa điền (BR-GEN-15).
+        services.GetRequiredService<LookupCodeInterceptor>(),
         services.GetRequiredService<AuditLogImmutabilityInterceptor>()));
 
 // Scoped để dùng chung AppDbContext với service gọi nó: nhật ký được lưu cùng lần SaveChangesAsync của thao tác (BR-GEN-07).
@@ -147,9 +153,10 @@ builder.Services.AddScoped<IAISeasonSummaryService, AISeasonSummaryService>();
 builder.Services.AddScoped<IAITaskEntryDraftService, AITaskEntryDraftService>();
 builder.Services.AddScoped<IAITaskPlanDraftService, AITaskPlanDraftService>();
 
+builder.Services.AddScoped<INotificationService, NotificationService>();
+
 // Kho lưu tệp ảnh riêng tư: thư mục trên máy khi phát triển, test; Supabase Storage khi demo (D-57).
 builder.Services.AddFileStorage(builder.Configuration);
-
 builder.Services.AddScoped<DevDataSeeder>();
 
 var app = builder.Build();

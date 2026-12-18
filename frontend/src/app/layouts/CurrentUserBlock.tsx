@@ -1,6 +1,7 @@
-import { CircleUserIcon, Loader2Icon, LogOutIcon } from "lucide-react";
+import { Loader2Icon, LogOutIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { showError } from "@/components/common/toast";
+import { UserAvatar } from "@/components/common/UserAvatar";
 import { useLogout } from "@/features/auth/queries";
 import type { CurrentUserResponse } from "@/lib/auth/types";
 import { userRoleLabels } from "@/lib/enum-labels";
@@ -12,15 +13,15 @@ interface CurrentUserBlockProps {
 }
 
 /**
- * Người đang đăng nhập: họ tên, vai trò, nút "Đăng xuất". Đặt ở cuối menu trái và đầu trang "Thêm"
- * để máy dùng chung trong hộ dễ đổi người, và người dùng biết mình đang là ai.
+ * Người đang đăng nhập: ảnh đại diện, họ tên, vai trò, nút "Đăng xuất". Đặt ở đầu trang "Thêm" để máy dùng chung trong hộ
+ * dễ đổi người, và người dùng biết mình đang là ai; trên máy tính phần này nằm trong menu tài khoản ở thanh trên.
  */
 export function CurrentUserBlock({ user, className }: CurrentUserBlockProps) {
   const logout = useLogout();
 
   return (
     <section aria-label="Tài khoản đang đăng nhập" className={cn("flex flex-wrap items-center gap-3 rounded-lg border p-3", className)}>
-      <CircleUserIcon className="size-8 shrink-0 text-muted-foreground" aria-hidden />
+      <UserAvatar fullName={user.fullName} />
       <div className="min-w-32 flex-1">
         <p className="truncate font-medium">{user.fullName}</p>
         <p className="truncate text-sm text-muted-foreground">{userRoleLabels[user.role]}</p>

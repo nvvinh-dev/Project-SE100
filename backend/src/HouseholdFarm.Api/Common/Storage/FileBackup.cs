@@ -72,6 +72,11 @@ public sealed class FileBackup(
         var count = 0;
         await foreach (var objectKey in storage.ListAsync(ct))
         {
+            if (!ObjectKeys.IsValid(objectKey))
+            {
+                continue;
+            }
+
             var file = await storage.ReadAsync(objectKey, ct);
             if (file is null)
             {
