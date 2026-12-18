@@ -7,6 +7,8 @@ namespace HouseholdFarm.Api.Features.Auth;
 
 internal sealed class AvatarFileReferenceSource(AppDbContext db) : IFileReferenceSource
 {
+    public FileReferenceKind Kind => FileReferenceKind.Avatar;
+
     public async IAsyncEnumerable<string> ListObjectKeysAsync([EnumeratorCancellation] CancellationToken ct)
     {
         // D-57: khi khôi phục cần cả ảnh tài khoản bị khóa và tài khoản không thuộc hộ.

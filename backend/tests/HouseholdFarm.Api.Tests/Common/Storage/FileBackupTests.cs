@@ -64,6 +64,51 @@ public sealed class FileBackupTests : IDisposable
         Assert.Null(await _storage.ReadAsync(notReferenced, ct));
     }
 
+    [Theory(DisplayName = "D-57: thiếu nguồn tham chiếu phải dừng trước khi khôi phục bất kỳ tệp nào")]
+    [InlineData(null, "ảnh đại diện")]
+    [InlineData(FileReferenceKind.Avatar, "ảnh minh chứng")]
+    [InlineData(FileReferenceKind.Evidence, "ảnh đại diện")]
+    public async Task Restore_MissingReferenceSource_StopsBeforeWriting(FileReferenceKind? configured, string missing)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var key = configured == FileReferenceKind.Evidence
+            ? ObjectKeys.ForEvidence(Guid.CreateVersion7(), Guid.CreateVersion7(), ImageFormat.Png)
+            : ObjectKeys.ForAvatar(Guid.CreateVersion7(), ImageFormat.Png);
+        await WriteBackup(key, StorageTestFiles.Png());
+        IFileReferenceSource[] sources = configured is { } kind ? [new FixedReferences(kind, [key])] : [];
+        var backup = new FileBackup(_storage, sources, new CapturingLogger<FileBackup>());
+
+        var command = FileBackupCommand.Parse(["--restore-files", _backupRoot])!;
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => backup.RunAsync(command, ct));
+        Assert.Contains(missing, error.Message);
+        Assert.Null(await _storage.ReadAsync(key, ct));
+    }
+
+    [Fact(DisplayName = "D-57: đủ nguồn nhưng chưa có ảnh thì bỏ qua tệp hết tham chiếu")]
+    public async Task Restore_NoReferences_SkipsOrphan()
+    {
+        var key = ObjectKeys.ForAvatar(Guid.CreateVersion7(), ImageFormat.Png);
+        await WriteBackup(key, StorageTestFiles.Png());
+        Assert.Equal((0, 1), await Backup([]).RestoreAsync(_backupRoot, TestContext.Current.CancellationToken));
+    }
+
+    [Fact(DisplayName = "D-57: hai lệnh sao lưu và khôi phục giữ nguyên nội dung tệp trong kho tạm")]
+    public async Task RunCommands_RestoresOriginalBytes()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var key = ObjectKeys.ForAvatar(Guid.CreateVersion7(), ImageFormat.Png);
+        var content = StorageTestFiles.Png();
+        await _storage.SaveAsync(key, content, ct);
+        var backup = Backup([key]);
+
+        await backup.RunAsync(FileBackupCommand.Parse(["--backup-files", _backupRoot])!, ct);
+        Assert.Equal(content, await File.ReadAllBytesAsync(BackupPath(key), ct));
+        await _storage.DeleteAsync(key, ct);
+        Assert.Null(await _storage.ReadAsync(key, ct));
+        await backup.RunAsync(FileBackupCommand.Parse(["--restore-files", _backupRoot])!, ct);
+        Assert.Equal(content, (await _storage.ReadAsync(key, ct))!.Content);
+    }
+
     [Fact(DisplayName = "Khôi phục từ thư mục không có thì báo lỗi, không đụng tới kho")]
     public async Task Restore_MissingDirectory_Throws()
     {
@@ -121,7 +166,8 @@ public sealed class FileBackupTests : IDisposable
     }
 
     private FileBackup Backup(string[] referencedKeys) =>
-        new(_storage, [new FixedReferences(referencedKeys)], new CapturingLogger<FileBackup>());
+        new(_storage, [new FixedReferences(FileReferenceKind.Avatar, referencedKeys),
+            new FixedReferences(FileReferenceKind.Evidence, [])], new CapturingLogger<FileBackup>());
 
     private string BackupPath(string objectKey) =>
         Path.Combine(_backupRoot, objectKey.Replace('/', Path.DirectorySeparatorChar));
@@ -133,8 +179,10 @@ public sealed class FileBackupTests : IDisposable
         await File.WriteAllBytesAsync(path, content, TestContext.Current.CancellationToken);
     }
 
-    private sealed class FixedReferences(string[] keys) : IFileReferenceSource
+    private sealed class FixedReferences(FileReferenceKind kind, string[] keys) : IFileReferenceSource
     {
+        public FileReferenceKind Kind => kind;
+
         public async IAsyncEnumerable<string> ListObjectKeysAsync([EnumeratorCancellation] CancellationToken ct)
         {
             foreach (var key in keys)

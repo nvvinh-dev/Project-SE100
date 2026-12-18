@@ -1,11 +1,19 @@
 namespace HouseholdFarm.Api.Common.Storage;
 
+public enum FileReferenceKind
+{
+    Avatar,
+    Evidence,
+}
+
 /// <summary>
 /// Nguồn khóa tệp đang được database tham chiếu. Mỗi module có cột khóa tệp đăng ký một nguồn,
 /// để lệnh khôi phục chỉ đưa lại những tệp còn được dùng.
 /// </summary>
 public interface IFileReferenceSource
 {
+    FileReferenceKind Kind { get; }
+
     /// <summary>Liệt kê khóa đang dùng của mọi hộ cho lệnh khôi phục ngoài yêu cầu HTTP.</summary>
     IAsyncEnumerable<string> ListObjectKeysAsync(CancellationToken ct);
 }
@@ -103,8 +111,19 @@ public sealed class FileBackup(
             throw new DirectoryNotFoundException("Không có thư mục sao lưu tệp.");
         }
 
+        // D-57: thiếu nguồn khác với nguồn đã cấu hình nhưng chưa có ảnh.
+        var sources = referenceSources.ToArray();
+        foreach (var kind in Enum.GetValues<FileReferenceKind>())
+        {
+            if (!sources.Any(source => source.Kind == kind))
+            {
+                var name = kind == FileReferenceKind.Avatar ? "ảnh đại diện" : "ảnh minh chứng";
+                throw new InvalidOperationException($"Thiếu nguồn tham chiếu {name}. Chưa khôi phục tệp nào.");
+            }
+        }
+
         var referenced = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var source in referenceSources)
+        foreach (var source in sources)
         {
             await foreach (var objectKey in source.ListObjectKeysAsync(ct))
             {

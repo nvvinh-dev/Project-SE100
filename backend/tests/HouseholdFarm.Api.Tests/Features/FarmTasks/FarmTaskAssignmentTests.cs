@@ -635,7 +635,7 @@ public class FarmTaskAssignmentTests(ApiFactory factory) : IClassFixture<ApiFact
     private static void AssertRecipients(IEnumerable<Notification> notices, NotificationType type, params Guid[] expected) =>
         Assert.Equal(expected.Order(), notices.Where(n => n.Type == type).Select(n => n.RecipientId).Order());
 
-    [Fact(DisplayName = "D-57: khôi phục ảnh đại diện và ảnh từ chối của nhiều hộ, bỏ qua tệp thừa và tệp đã có")]
+    [Fact(DisplayName = "D-57: khôi phục ảnh đại diện, ảnh từ chối của nhiều hộ và ảnh Quản trị không thuộc hộ")]
     public async Task RestoreFiles_RegisteredSources_RestoreOnlyReferencedImagesAcrossHouseholds()
     {
         var ct = TestContext.Current.CancellationToken;
@@ -670,12 +670,21 @@ public class FarmTaskAssignmentTests(ApiFactory factory) : IClassFixture<ApiFact
                 expected.Add((reader, $"/api/farm-task-assignment-photos/{proof.Id}/content", photo));
             }
 
+            var admin = await factory.CreateSystemAdminAsync(ct);
+            Assert.Null(admin.HouseholdId);
+            using var adminClient = app.CreateClientFor(admin);
+            var adminAvatar = StorageTestFiles.WebP();
+            using var adminUpload = new MultipartFormDataContent();
+            adminUpload.Add(new ByteArrayContent(adminAvatar), "file", "admin.webp");
+            Assert.Equal(HttpStatusCode.OK, (await adminClient.PutAsync("/api/auth/avatar", adminUpload, ct)).StatusCode);
+            expected.Add((restored.CreateClientFor(admin), $"/api/avatars/{admin.Id}", adminAvatar));
+
             var orphan = ObjectKeys.ForAvatar(Guid.CreateVersion7(), ImageFormat.Png);
             await storage.SaveAsync(orphan, StorageTestFiles.Png(), ct);
-            Assert.Equal(5, await command.BackupAsync(backup, ct));
+            Assert.Equal(6, await command.BackupAsync(backup, ct));
             await using var restoreScope = restored.Services.CreateAsyncScope();
             var restore = restoreScope.ServiceProvider.GetRequiredService<FileBackup>();
-            Assert.Equal((4, 1), await restore.RestoreAsync(backup, ct));
+            Assert.Equal((5, 1), await restore.RestoreAsync(backup, ct));
             var destination = restoreScope.ServiceProvider.GetRequiredService<IFileStorage>();
             Assert.Null(await destination.ReadAsync(orphan, ct));
             using var outsider = restored.CreateClientFor((await factory.CreateHouseholdAsync(ct)).Owner);
@@ -685,7 +694,7 @@ public class FarmTaskAssignmentTests(ApiFactory factory) : IClassFixture<ApiFact
                 await (await outsider.GetAsync(path, ct)).AssertProblemAsync(HttpStatusCode.NotFound, ErrorCodes.NotFound, ct);
             }
 
-            Assert.Equal((0, 5), await restore.RestoreAsync(backup, ct));
+            Assert.Equal((0, 6), await restore.RestoreAsync(backup, ct));
         }
         finally
         {

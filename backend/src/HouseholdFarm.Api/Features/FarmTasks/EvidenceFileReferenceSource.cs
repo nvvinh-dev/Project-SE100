@@ -8,6 +8,8 @@ namespace HouseholdFarm.Api.Features.FarmTasks;
 
 internal sealed class EvidenceFileReferenceSource(AppDbContext db, DbContextOptions<AppDbContext> options) : IFileReferenceSource
 {
+    public FileReferenceKind Kind => FileReferenceKind.Evidence;
+
     public async IAsyncEnumerable<string> ListObjectKeysAsync([EnumeratorCancellation] CancellationToken ct)
     {
         // D-57: đọc từng hộ trong ngữ cảnh riêng để vẫn áp dụng bộ lọc theo hộ.
