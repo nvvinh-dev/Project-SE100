@@ -111,6 +111,33 @@ public class SaleInitialPaymentTests(ApiFactory factory) : IClassFixture<ApiFact
         Assert.Equal(1, await db.Payments.IgnoreQueryFilters().CountAsync(p => p.SaleId == firstId, ct));
     }
 
+    [Fact(DisplayName = "TC-24: gửi lại sau khi mất phản hồi chỉ trừ tồn và ghi thanh toán một lần")]
+    public async Task TC24_RetryAfterLostResponse_DeductsStockAndRecordsPaymentOnce()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (household, season) = await ArrangeSeasonAsync(factory, SeasonStatus.InProgress, ct);
+        await CreateHarvestAsync(factory.Postgres, household, season.Id, 100m, ct);
+        var client = factory.CreateClientFor(household.Owner);
+        var body = WithInitialPayment(Create(season.Id, requestId: Guid.CreateVersion7()), 300_000m);
+
+        // Máy chủ đã ghi giao dịch nhưng bên gửi chưa nhận được mã giao dịch.
+        using (var first = await client.PostAsJsonAsync(SalesPath, body, ct))
+        {
+            Assert.Equal(HttpStatusCode.Created, first.StatusCode);
+        }
+
+        var retry = await client.PostAsJsonAsync(SalesPath, body, ct);
+        Assert.Equal(HttpStatusCode.Created, retry.StatusCode);
+        var id = (await retry.ReadJsonAsync(ct)).GetProperty("data").GetProperty("id").GetGuid();
+        await using var db = factory.Postgres.CreateDbContext(TestCurrentUser.For(household.Owner));
+        Assert.Equal(id, (await db.Sales.SingleAsync(ct)).Id);
+        Assert.Equal(300_000m, (await db.Payments.SingleAsync(p => p.SaleId == id, ct)).Amount);
+        var stock = await client.GetAsync($"/api/produce-stock?seasonId={season.Id}&qualityGrade=Grade1&onlyPositive=false", ct);
+        var row = Assert.Single((await stock.ReadJsonAsync(ct)).GetProperty("data").EnumerateArray());
+        Assert.Equal(100m, row.GetProperty("totalSold").GetDecimal());
+        Assert.Equal(0m, row.GetProperty("quantity").GetDecimal());
+    }
+
     // Thêm trường initialPayment vào thân yêu cầu tạo giao dịch bán của SaleTestData.Create.
     private static Dictionary<string, object?> WithInitialPayment(object create, decimal amount, string? note = null)
     {
