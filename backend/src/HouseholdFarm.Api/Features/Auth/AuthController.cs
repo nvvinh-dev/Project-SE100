@@ -1,4 +1,5 @@
 using HouseholdFarm.Api.Common.Auth;
+using HouseholdFarm.Api.Common.Storage;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -7,7 +8,10 @@ namespace HouseholdFarm.Api.Features.Auth;
 [ApiController]
 [Route("api/auth")]
 [Authorize]
-public sealed class AuthController(IAuthService authService, RefreshTokenCookie refreshTokenCookie) : ControllerBase
+public sealed class AuthController(
+    IAuthService authService,
+    IAvatarService avatarService,
+    RefreshTokenCookie refreshTokenCookie) : ControllerBase
 {
     // Không có địa chỉ để xem lại riêng tài khoản vừa tạo: người dùng đăng nhập rồi đọc /api/auth/me.
     [AllowAnonymous]
@@ -59,4 +63,16 @@ public sealed class AuthController(IAuthService authService, RefreshTokenCookie 
     [HttpPut("me")]
     public async Task<ActionResult<CurrentUserResponse>> UpdateProfileAsync(UpdateProfileRequest request, CancellationToken ct) =>
         Ok(await authService.UpdateProfileAsync(request, ct));
+
+    // Multipart, trường "file"; ảnh quá 2 MB vẫn nhận vào để trả FILE_INVALID gắn vào ô chọn ảnh thay cho lỗi 413.
+    [HttpPut("avatar")]
+    [Consumes("multipart/form-data")]
+    public async Task<ActionResult<CurrentUserResponse>> UploadAvatarAsync(
+        [FromForm(Name = ImageFileReader.AvatarField)] IFormFile? file,
+        CancellationToken ct) =>
+        Ok(await avatarService.UploadAsync(file, ct));
+
+    [HttpDelete("avatar")]
+    public async Task<ActionResult<CurrentUserResponse>> RemoveAvatarAsync(CancellationToken ct) =>
+        Ok(await avatarService.RemoveAsync(ct));
 }
