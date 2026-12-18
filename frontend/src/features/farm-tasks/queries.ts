@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  acceptFarmTask,
   cancelFarmTask,
   createFarmTask,
   getFarmTask,
@@ -89,6 +90,18 @@ export function useCancelFarmTask(id: string) {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: farmTaskKeys.all });
       void queryClient.invalidateQueries({ queryKey: seasonKeys.all });
+    },
+  });
+}
+
+export function useAcceptFarmTask(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => acceptFarmTask(id),
+    onSuccess: (detail) => {
+      queryClient.setQueryData(farmTaskKeys.detail(id), detail);
+      // Danh sách, nhắc việc, trang Hôm nay cùng nằm dưới farmTaskKeys.all.
+      void queryClient.invalidateQueries({ queryKey: farmTaskKeys.all });
     },
   });
 }
