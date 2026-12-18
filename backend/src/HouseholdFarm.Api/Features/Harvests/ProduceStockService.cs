@@ -265,7 +265,10 @@ public class ProduceStockService(AppDbContext db, ICurrentUser currentUser) : IP
             .Select(g => new { g.Key.SeasonId, g.Key.QualityGrade, Total = g.Sum(a => a.Quantity) })
             .ToDictionaryAsync(x => (x.SeasonId, x.QualityGrade), x => x.Total, ct);
 
-        var codes = await db.Seasons.Where(s => distinctIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id, s => s.Code, ct);
+        var codes = await db.Seasons
+            .AsNoTracking()
+            .Where(s => distinctIds.Contains(s.Id))
+            .ToDictionaryAsync(s => s.Id, s => s.Code, ct);
         var result = new List<ProduceStockResponse>(distinctIds.Count * AllGrades.Length);
         foreach (var sid in distinctIds)
         {

@@ -10,6 +10,21 @@ namespace HouseholdFarm.Api.Tests.Features.Expenses;
 /// <summary>Danh sách chi phí, lọc (FR-EXP-03).</summary>
 public class ExpenseListTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
+    [Fact(DisplayName = "BR-GEN-15: tìm chi phí theo mã đầy đủ hoặc tiền tố, không lộ chi phí hộ khác")]
+    public async Task SearchCode_MatchesExpenseInCurrentHousehold()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var household = await factory.CreateHouseholdAsync(ct);
+        var expense = await CreateExpenseAsync(factory.Postgres, household, ct);
+        var other = await factory.CreateHouseholdAsync(ct);
+        await CreateExpenseAsync(factory.Postgres, other, ct);
+        var client = factory.CreateClientFor(household.Owner);
+
+        Assert.Equal([expense.Id], await IdsAsync(client, $"search={expense.Code}", ct));
+        Assert.Equal([expense.Id], await IdsAsync(client, $"search={expense.Code[..8].ToLowerInvariant()}", ct));
+        Assert.Empty(await IdsAsync(client, $"search={expense.Code[2..]}", ct));
+    }
+
     [Fact(DisplayName = "FR-EXP-03: lọc theo nhóm, mùa vụ, chi phí chung, khoảng ngày; mặc định bỏ khoản chi đã hủy")]
     public async Task GetList_Filters()
     {

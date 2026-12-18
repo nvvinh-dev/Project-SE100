@@ -579,10 +579,10 @@ export function SeasonDetailPage() {
                   {season.assignments.map((a) => (
                     <span
                       key={a.id}
-                      className="inline-flex items-center rounded-full bg-secondary px-2.5 py-0.5 text-xs font-medium"
+                      className="inline-flex max-w-full flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-full bg-secondary px-2.5 py-0.5 text-xs font-medium"
                     >
                       {a.userCode && <span className="block font-mono text-xs break-all text-muted-foreground">{a.userCode}</span>}
-                      {a.fullName} ({userRoleLabels[a.role]})
+                      <span className="wrap-anywhere">{a.fullName} ({userRoleLabels[a.role]})</span>
                     </span>
                   ))}
                 </div>

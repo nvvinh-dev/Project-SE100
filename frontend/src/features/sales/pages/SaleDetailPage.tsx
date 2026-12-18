@@ -274,7 +274,7 @@ function HarvestLinksSection({ sale }: { sale: SaleResponse }) {
       ) : (
         <ul className="flex flex-col divide-y rounded-lg border">
           {sale.harvestLinks.map((link) => (
-            <li key={link.harvestRecordId} className="flex min-h-11 items-center justify-between gap-3 px-4 py-2">
+            <li key={link.harvestRecordId} className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-2">
               {link.harvestRecordCode && <span className="block font-mono text-xs break-all text-muted-foreground">{link.harvestRecordCode}</span>}
               <DateText value={link.harvestDate} />
               <QuantityText value={link.quantity} unit={sale.yieldUnit} />
