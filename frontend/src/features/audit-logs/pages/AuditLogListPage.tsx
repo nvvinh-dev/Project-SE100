@@ -85,14 +85,14 @@ export function AuditLogListPage() {
         <FilterField id={ids.actor} label="Người thực hiện">
           <NativeSelect
             id={ids.actor}
-            className="w-full"
+            className="w-full font-mono"
             value={query.actorId ?? ""}
             onChange={(event) => updateParams({ actorId: event.target.value || undefined })}
           >
             <NativeSelectOption value="">Tất cả</NativeSelectOption>
             {members.data?.items.map((member) => (
               <NativeSelectOption key={member.id} value={member.id}>
-                {member.fullName}
+                {member.code && member.code + " · "}{member.fullName}
               </NativeSelectOption>
             ))}
           </NativeSelect>

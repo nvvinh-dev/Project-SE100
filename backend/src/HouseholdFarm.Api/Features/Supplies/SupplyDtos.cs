@@ -91,9 +91,11 @@ public record SupplyStockResponse(Guid SupplyId, decimal StockQuantity, decimal 
 // UnitCost, TotalCost chỉ được đưa ra API cho Chủ hộ và Thành viên có quyền Quản lý kho.
 public record StockTransactionResponse(
     Guid Id,
+    string Code,
     Guid SupplyId,
     StockTransactionType Type,
     Guid? SeasonId,
+    string? SeasonCode,
     DateOnly TransactionDate,
     decimal Quantity,
     decimal UnitCost,
@@ -103,11 +105,13 @@ public record StockTransactionResponse(
     DateTime? VoidedAt,
     uint Version)
 {
-    internal static StockTransactionResponse From(StockTransaction t) => new(
+    internal static StockTransactionResponse From(StockTransaction t, string? seasonCode = null) => new(
         t.Id,
+        t.Code,
         t.SupplyId,
         t.Type,
         t.SeasonId,
+        seasonCode,
         t.TransactionDate,
         t.Quantity,
         t.UnitCost,
@@ -123,6 +127,7 @@ public record StockTransactionResponse(
 /// <param name="IsFromFarmTask">Giao dịch xuất sinh từ công việc, chỉ hủy được qua công việc (BR-TSK-11).</param>
 public sealed record StockTransactionListItem(
     Guid Id,
+    string Code,
     DateOnly TransactionDate,
     Guid SupplyId,
     string SupplyCode,
@@ -133,6 +138,7 @@ public sealed record StockTransactionListItem(
     decimal UnitCost,
     decimal TotalCost,
     Guid? SeasonId,
+    string? SeasonCode,
     string? CropName,
     string? PlotCode,
     DateOnly? SeasonStartDate,

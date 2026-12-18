@@ -41,7 +41,9 @@ public sealed record VoidExpenseRequest(string Reason);
 /// <param name="SeasonStatus">Để giao diện biết còn điều chỉnh, hủy được không (BR-EXP-02).</param>
 public sealed record ExpenseResponse(
     Guid Id,
+    string Code,
     Guid? SeasonId,
+    string? SeasonCode,
     string? CropName,
     string? PlotCode,
     DateOnly? SeasonStartDate,
@@ -60,11 +62,13 @@ public sealed record ExpenseResponse(
 /// <param name="SeasonId">Trống nghĩa là chi phí chung của hộ.</param>
 public sealed record ExpenseListItem(
     Guid Id,
+    string Code,
     ExpenseCategory Category,
     string? CategoryOther,
     decimal Amount,
     DateOnly ExpenseDate,
     Guid? SeasonId,
+    string? SeasonCode,
     string? CropName,
     string? PlotCode,
     DateOnly? SeasonStartDate,

@@ -36,6 +36,7 @@ export function CustomerSelect({ id, value, onChange, invalid = false, keepCurre
     ...items.map((customer) => ({
       value: customer.id,
       label: customer.name,
+      code: customer.code,
       description: customer.phone ?? undefined,
     })),
   ];
@@ -54,8 +55,9 @@ export function CustomerSelect({ id, value, onChange, invalid = false, keepCurre
         onChange={onChange}
         options={options}
         selectedLabel={currentLabel}
+        selectedCode={current.data?.code}
         placeholder="Chọn khách hàng"
-        searchPlaceholder="Gõ tên hoặc số điện thoại"
+        searchPlaceholder="Tìm theo tên hoặc mã"
         emptyText="Chưa có khách hàng phù hợp."
         onSearchChange={setSearch}
         loading={customers.isPending}

@@ -93,6 +93,7 @@ export function StockTransactionList({ items, showSupply = true }: StockTransact
       <DataList
         items={items}
         getKey={(item) => item.id}
+        getCode={(item) => item.code}
         title={(item) => (showSupply ? `${stockTransactionTypeLabels[item.type]} · ${item.supplyName}` : stockTransactionTypeLabels[item.type])}
         subtitle={(item) => <Summary item={item} />}
         badge={action}

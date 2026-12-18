@@ -62,20 +62,23 @@ public sealed record SaleDebtsResponse(int TotalCount, decimal TotalOutstanding,
 
 /// <summary>Một phiếu thu hoạch đã liên kết với giao dịch bán (FR-SAL-03).</summary>
 /// <param name="Quantity">Sản lượng của phiếu, theo đơn vị sản lượng của cây.</param>
-public sealed record SaleHarvestLinkItem(Guid HarvestRecordId, DateOnly HarvestDate, decimal Quantity);
+public sealed record SaleHarvestLinkItem(Guid HarvestRecordId, string HarvestRecordCode, DateOnly HarvestDate, decimal Quantity);
 
 /// <summary>Chi tiết một giao dịch bán. Doanh thu, đã thu, công nợ, trạng thái thanh toán là giá trị tính, không lưu.</summary>
 /// <param name="YieldUnit">Đơn vị sản lượng của cây, là đơn vị của số lượng bán.</param>
 /// <param name="SeasonStatus">Để giao diện biết còn điều chỉnh, hủy, ghi thanh toán được không (mục 4.3).</param>
 public sealed record SaleResponse(
     Guid Id,
+    string Code,
     Guid SeasonId,
+    string SeasonCode,
     string CropName,
     string PlotCode,
     DateOnly SeasonStartDate,
     SeasonStatus SeasonStatus,
     Unit YieldUnit,
     Guid? CustomerId,
+    string? CustomerCode,
     string? CustomerName,
     SalesChannel? Channel,
     string? ChannelOther,
@@ -98,11 +101,14 @@ public sealed record SaleResponse(
 /// <summary>Một dòng của danh sách giao dịch bán (FR-SAL-09).</summary>
 public sealed record SaleListItem(
     Guid Id,
+    string Code,
     DateOnly SaleDate,
     Guid SeasonId,
+    string SeasonCode,
     string CropName,
     string PlotCode,
     Guid? CustomerId,
+    string? CustomerCode,
     string? CustomerName,
     SalesChannel? Channel,
     string? ChannelOther,

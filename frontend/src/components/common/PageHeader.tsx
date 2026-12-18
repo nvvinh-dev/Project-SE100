@@ -5,6 +5,7 @@ import { buttonVariants } from "@/components/ui/button";
 
 interface PageHeaderProps {
   title: ReactNode;
+  code?: string | null;
   /** Dòng mô tả ngắn dưới tiêu đề. */
   description?: ReactNode;
   /** Trang chi tiết, form: đường dẫn của nút quay lại. */
@@ -13,7 +14,7 @@ interface PageHeaderProps {
   action?: ReactNode;
 }
 
-export function PageHeader({ title, description, backTo, action }: PageHeaderProps) {
+export function PageHeader({ title, code, description, backTo, action }: PageHeaderProps) {
   return (
     <header className="flex items-start gap-2">
       {backTo && (
@@ -23,6 +24,7 @@ export function PageHeader({ title, description, backTo, action }: PageHeaderPro
       )}
       <div className="min-w-0 flex-1 self-center">
         <h1 className="text-xl font-semibold break-words md:text-2xl">{title}</h1>
+        {code && <p className="mt-1 font-mono text-sm break-all text-muted-foreground">{code}</p>}
         {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
       </div>
       {action && <div className="shrink-0">{action}</div>}

@@ -38,7 +38,8 @@ export function SupplySelect({ id, value, onChange, status, invalid = false, emp
   const options: ComboboxOption[] = items.map((supply) => ({
     value: supply.id,
     label: supply.name,
-    description: `${supply.code} · ${unitLabels[supply.unit]}`,
+    code: supply.code,
+    description: unitLabels[supply.unit],
   }));
   if (emptyLabel !== undefined) {
     options.unshift({ value: "", label: emptyLabel });
@@ -51,7 +52,8 @@ export function SupplySelect({ id, value, onChange, status, invalid = false, emp
       onChange={onChange}
       options={options}
       // Vật tư đang chọn có thể không nằm trong kết quả tìm, vẫn phải hiện tên trong ô.
-      selectedLabel={selected.data ? `${selected.data.name} (${selected.data.code})` : undefined}
+      selectedLabel={selected.data ? selected.data.name : undefined}
+      selectedCode={selected.data?.code}
       placeholder={emptyLabel ?? "Chọn vật tư"}
       searchPlaceholder="Gõ mã hoặc tên vật tư"
       emptyText={storeIsEmpty ? emptyStoreText : "Không có vật tư phù hợp."}

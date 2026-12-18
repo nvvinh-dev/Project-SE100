@@ -88,6 +88,7 @@ export function SeasonSelect({
       return {
         value: opt.id,
         label: baseLabel,
+        code: opt.code,
         description: opt.status === "InProgress" ? undefined : seasonStatusLabels[opt.status],
       };
     });
@@ -117,8 +118,9 @@ export function SeasonSelect({
         onChange={handleSelect}
         options={options}
         selectedLabel={selectedLabel}
+        selectedCode={selectedFromAll?.code ?? singleSeason.data?.code}
         placeholder={isFilterMode ? emptyLabel : placeholder}
-        searchPlaceholder="Tìm theo cây, thửa, ngày..."
+        searchPlaceholder="Tìm theo tên hoặc mã"
         emptyText="Không có mùa vụ phù hợp."
         loading={seasonOptions.isPending}
         disabled={disabled}

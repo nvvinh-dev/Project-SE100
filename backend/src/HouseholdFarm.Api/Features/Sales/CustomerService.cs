@@ -14,6 +14,7 @@ public sealed class CustomerService(AppDbContext db, ICurrentUser currentUser) :
 {
     private static readonly Expression<Func<Customer, CustomerResponse>> _toResponse = c => new CustomerResponse(
         c.Id,
+        c.Code,
         c.Name,
         c.Phone,
         c.Note,
@@ -37,17 +38,19 @@ public sealed class CustomerService(AppDbContext db, ICurrentUser currentUser) :
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
             var pattern = SearchPatterns.Contains(query.Search);
+            var prefix = query.Search.Trim().ToUpperInvariant();
             // Số điện thoại lưu đã chuẩn hóa: người dùng gõ "+84 912" vẫn tìm được "0912...".
             var phonePattern = SearchPatterns.Contains(PhoneSearchText(query.Search));
             customers = customers.Where(c =>
-                EF.Functions.ILike(c.Name, pattern, SearchPatterns.EscapeCharacter)
+                c.Code.StartsWith(prefix)
+                || EF.Functions.ILike(c.Name, pattern, SearchPatterns.EscapeCharacter)
                 || EF.Functions.ILike(c.Phone!, phonePattern, SearchPatterns.EscapeCharacter));
         }
 
         return await customers
             .OrderBy(c => c.Name)
             .ThenBy(c => c.Id)
-            .Select(c => new CustomerListItem(c.Id, c.Name, c.Phone, c.Status))
+            .Select(c => new CustomerListItem(c.Id, c.Code, c.Name, c.Phone, c.Status))
             .ToPagedResultAsync(query, ct);
     }
 

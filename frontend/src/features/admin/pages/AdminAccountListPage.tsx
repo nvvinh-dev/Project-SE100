@@ -71,7 +71,7 @@ export function AdminAccountListPage() {
       <SearchFilterBar
         search={query.search ?? ""}
         onSearchChange={(search) => updateParams({ search: search || undefined })}
-        searchPlaceholder="Tìm theo tên, số điện thoại, mã hộ, tên hộ"
+        searchPlaceholder="Tìm theo tên hoặc mã"
         activeFilters={activeFilters}
         filters={
           <>
@@ -108,6 +108,7 @@ export function AdminAccountListPage() {
           <DataList
             items={accounts.data.items}
             getKey={(account) => account.id}
+            getCode={(account) => account.code}
             getHref={(account) => `/admin/accounts/${account.id}`}
             title={(account) => account.fullName}
             subtitle={accountSummary}

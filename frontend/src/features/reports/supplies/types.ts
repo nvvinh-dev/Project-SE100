@@ -65,6 +65,7 @@ export interface SupplyReconciliationItem {
 
 export interface SupplyManualOutItem {
   stockTransactionId: string;
+  stockTransactionCode: string;
   transactionDate: string;
   supplyId: string;
   supplyCode: string;

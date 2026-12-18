@@ -75,7 +75,7 @@ export function CropListPage() {
       <SearchFilterBar
         search={query.search ?? ""}
         onSearchChange={(search) => updateParams({ search: search || undefined })}
-        searchPlaceholder="Tìm theo tên cây"
+        searchPlaceholder="Tìm theo tên hoặc mã"
         activeFilters={activeFilters}
         filters={
           <>
@@ -112,6 +112,7 @@ export function CropListPage() {
           <DataList
             items={crops.data.items}
             getKey={(crop) => crop.id}
+            getCode={(item) => item.code}
             getHref={canEdit ? (crop) => `/crops/${crop.id}/edit` : undefined}
             title={(crop) => crop.name}
             subtitle={cropSummary}

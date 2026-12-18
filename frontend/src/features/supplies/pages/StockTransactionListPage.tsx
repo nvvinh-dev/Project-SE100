@@ -1,3 +1,4 @@
+import { SearchFilterBar } from "@/components/common/SearchFilterBar";
 import { useSearchParams } from "react-router";
 import { EmptyState } from "@/components/common/EmptyState";
 import { ErrorAlert } from "@/components/common/ErrorAlert";
@@ -44,11 +45,12 @@ export function StockTransactionListPage() {
     });
   }
 
-  const isFiltered = Boolean(query.supplyId || query.type || query.from || query.to || query.seasonId);
+  const isFiltered = Boolean(query.search || query.supplyId || query.type || query.from || query.to || query.seasonId);
 
   return (
     <div className="flex flex-col gap-4">
       <PageHeader title="Lịch sử kho" backTo="/more" />
+      <SearchFilterBar search={query.search ?? ""} onSearchChange={(search) => updateParams({ search })} searchPlaceholder="Tìm theo tên hoặc mã" />
 
       <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
         <div className="flex flex-col gap-1.5">
@@ -154,6 +156,7 @@ function readQuery(params: URLSearchParams): StockTransactionQuery {
   const to = params.get("to");
   return {
     page: Number.isInteger(page) && page > 1 ? page : 1,
+    search: params.get("search") || undefined,
     supplyId: params.get("supplyId") ?? undefined,
     type: stockTransactionTypes.find((type) => type === params.get("type")),
     from: from && DATE_ONLY.test(from) ? from : undefined,
