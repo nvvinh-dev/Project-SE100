@@ -1,3 +1,4 @@
+import { EmptyState } from "@/components/common/EmptyState";
 import { MoneyText } from "@/components/common/MoneyText";
 import { QuantityText } from "@/components/common/QuantityText";
 import { StatusBadge } from "@/components/common/StatusBadge";
@@ -7,7 +8,7 @@ import { supplyGroupLabels } from "@/lib/enum-labels";
 import { cn } from "@/lib/utils";
 
 function Quantity({ value, row }: { value: number; row: SupplyReportRow }) {
-  return <QuantityText value={value} unit={row.unit} className={cn(value < 0 && "text-red-700")} />;
+  return <QuantityText value={value} unit={row.unit} className={cn(value < 0 && "text-destructive")} />;
 }
 
 function SupplyName({ row }: { row: SupplyReportRow }) {
@@ -158,7 +159,7 @@ function GroupTable({ group }: { group: SupplyReportGroupItem }) {
 /** Nhập, xuất, tồn theo nhóm vật tư (FR-RPT-SUP-01, BR-RPT-05): lượng theo từng vật tư, dòng tổng nhóm chỉ có giá trị. */
 export function SupplyStockGroups({ groups }: { groups: readonly SupplyReportGroupItem[] }) {
   if (groups.length === 0) {
-    return <p className="text-sm text-muted-foreground">Không có vật tư nào khớp bộ lọc.</p>;
+    return <EmptyState message="Không có vật tư nào khớp bộ lọc." />;
   }
 
   return (

@@ -1,3 +1,4 @@
+import { EmptyState } from "@/components/common/EmptyState";
 import { Link } from "react-router";
 import { QuantityText } from "@/components/common/QuantityText";
 import { ReportSection } from "@/features/reports/finance/components/ReportSection";
@@ -10,7 +11,7 @@ export function LowStockSection({ items }: { items: readonly SupplyReportLowStoc
   return (
     <ReportSection title="Vật tư dưới ngưỡng" description="Tồn hiện tại thấp hơn ngưỡng tối thiểu, tồn âm xếp trước.">
       {items.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Không có vật tư nào dưới ngưỡng.</p>
+        <EmptyState message="Không có vật tư nào dưới ngưỡng." />
       ) : (
         <ul className="flex flex-col divide-y">
           {items.map((item) => (

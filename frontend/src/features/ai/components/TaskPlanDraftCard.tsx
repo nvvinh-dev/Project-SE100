@@ -164,7 +164,7 @@ function TaskPlanDraftContent({ seasonId, backTo, onReviewingChange }: TaskPlanD
           {draft.isSuccess && !draft.data.hasSourceData && (
             <p className="rounded-md bg-amber-50 p-2 text-sm text-amber-900">
               Chưa có dữ liệu để gợi ý: cây chưa có thông tin tham khảo và hộ chưa có công việc của mùa trước cùng cây.{" "}
-              <Link to="/crops" className="font-medium underline">
+              <Link to="/crops" className="inline-flex min-h-11 items-center font-medium underline">
                 Mở danh mục cây trồng
               </Link>
             </p>

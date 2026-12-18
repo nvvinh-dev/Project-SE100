@@ -34,7 +34,7 @@ export function NotificationListPage() {
   const [selected, setSelected] = useState<NotificationListItem | null>(null);
   const busy = markAll.isPending || markOne.isPending || remove.isPending || openItem.isPending;
   const filtered = query.type !== undefined || query.isRead !== undefined;
-  const clear = <Button variant="outline" onClick={() => setParams({}, { flushSync: true })}>Bỏ lọc</Button>;
+  const clear = <Button variant="outline" className="min-h-11" onClick={() => setParams({}, { flushSync: true })}>Bỏ lọc</Button>;
 
   // Cập nhật bộ lọc trước khi người dùng có thể bấm phân trang trên danh sách cũ.
   function changeFilter(filter: Partial<Pick<typeof query, "type" | "isRead">>) {
@@ -96,7 +96,7 @@ export function NotificationListPage() {
         <ErrorAlert error={list.error} onRetry={() => void list.refetch()} />
       ) : list.data.items.length === 0 ? (
         <EmptyState
-          message={filtered ? "Không có thông báo phù hợp." : "Chưa có thông báo nào."}
+          message={filtered ? "Không có kết quả phù hợp." : "Chưa có thông báo nào."}
           action={filtered ? clear : undefined}
         />
       ) : (

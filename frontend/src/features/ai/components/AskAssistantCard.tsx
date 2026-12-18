@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { ASSISTANT_QUESTION_MAX_LENGTH, type AssistantLocationState } from "@/features/ai/types";
 
 /**
- * Khối "Hỏi trợ lý" của trang Hôm nay (khối 5): nhập câu hỏi rồi mở `/ai`, trang trợ lý tự gửi câu hỏi đó.
+ * Khối "Hỏi trợ lý" của trang Hôm nay (khối 6): nhập câu hỏi rồi mở `/ai`, trang trợ lý tự gửi câu hỏi đó.
  * Câu hỏi đi qua state của điều hướng, không nằm trên đường dẫn.
  */
 export function AskAssistantCard() {
@@ -21,8 +21,8 @@ export function AskAssistantCard() {
 
   return (
     <section className="flex flex-col gap-2 rounded-lg border bg-card p-3">
-      <h2 className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-        <SparklesIcon className="size-4" aria-hidden />
+      <h2 className="flex items-center gap-2 font-semibold">
+        <SparklesIcon className="size-5 text-primary" aria-hidden />
         Hỏi trợ lý
       </h2>
       <form className="flex gap-2" onSubmit={handleSubmit}>

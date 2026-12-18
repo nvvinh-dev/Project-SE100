@@ -1,3 +1,4 @@
+import { StatTile } from "@/components/common/StatTile";
 import { Link } from "react-router";
 import { ErrorAlert } from "@/components/common/ErrorAlert";
 import { LoadingState } from "@/components/common/LoadingState";
@@ -28,15 +29,20 @@ export function LowStockCard() {
   }
 
   return (
-    // Cùng kiểu các khối khác của trang Hôm nay: tiêu đề nằm trong khung viền.
-    <section className="flex flex-col gap-3 rounded-lg border p-4">
-      <h2 className="font-semibold">Vật tư dưới ngưỡng</h2>
-      <ul className="-mx-2 divide-y">
+    <section className="flex flex-col gap-2">
+      <StatTile
+        label={<h2>Vật tư dưới ngưỡng</h2>}
+        value={supplies.data.meta.totalCount}
+        illustration="statStock"
+      />
+      <ul className="divide-y rounded-lg border bg-card px-2">
         {supplies.data.items.map((supply) => (
           <li key={supply.id}>
             <Link to={`/supplies/${supply.id}`} className="flex min-h-11 items-center gap-3 rounded-md px-2 py-2 hover:bg-muted">
-              <span className="min-w-0 flex-1 break-words">{supply.name}</span>
-              <span className="shrink-0 text-sm whitespace-nowrap tabular-nums">{stockOverMinimum(supply)}</span>
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5 wrap-anywhere">
+                <span className="font-medium">{supply.name}</span>
+                <span className="text-sm text-muted-foreground tabular-nums">{stockOverMinimum(supply)}</span>
+              </span>
               <span className="shrink-0">
                 <StockLevelBadge stockQuantity={supply.stockQuantity} minStockLevel={supply.minStockLevel} />
               </span>
