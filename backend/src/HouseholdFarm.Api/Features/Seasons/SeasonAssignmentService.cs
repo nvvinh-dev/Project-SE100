@@ -6,6 +6,7 @@ using HouseholdFarm.Api.Data;
 using HouseholdFarm.Api.Domain.Entities;
 using HouseholdFarm.Api.Domain.Enums;
 using HouseholdFarm.Api.Features.FarmTasks;
+using HouseholdFarm.Api.Features.Notifications;
 using Microsoft.EntityFrameworkCore;
 
 namespace HouseholdFarm.Api.Features.Seasons;
@@ -14,6 +15,7 @@ public sealed class SeasonAssignmentService(
     AppDbContext db,
     ICurrentUser currentUser,
     IAuditLogger audit,
+    INotificationService notifications,
     IFarmTaskAssignmentService farmTaskAssignments) : ISeasonAssignmentService
 {
     public async Task<IReadOnlyList<SeasonAssignmentResponse>> GetListAsync(Guid seasonId, CancellationToken ct)
@@ -146,6 +148,10 @@ public sealed class SeasonAssignmentService(
         };
 
         db.SeasonAssignments.Add(assignment);
+        // BR-NTF-03: phân công mới chưa được lưu, người nhận đã được kiểm tra trong hộ.
+        await notifications.NotifyAsync(new NotificationEvent(
+            NotificationType.SeasonAssigned, assignment.SeasonId, "Bạn được phân công vào một mùa vụ.",
+            NotificationAudience.ForUsers(null, assignment.UserId)), ct);
 
         audit.Log(
             AuditActions.SeasonAssignmentAssign,
