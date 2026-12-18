@@ -28,7 +28,21 @@ public sealed class PostgresFixture : IAsyncLifetime
         await db.Database.MigrateAsync();
     }
 
-    public ValueTask DisposeAsync() => _container.DisposeAsync();
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            await _container.DisposeAsync();
+        }
+        finally
+        {
+            // Các ApiFactory chạy song song dùng chung kho, chỉ dọn sau lớp kiểm thử cuối cùng.
+            if (Directory.Exists(ApiFactory.StorageRoot))
+            {
+                Directory.Delete(ApiFactory.StorageRoot, recursive: true);
+            }
+        }
+    }
 
     /// <summary>
     /// AppDbContext nối thẳng vào database test, không qua ứng dụng; dùng để tạo dữ liệu test và đọc lại dữ liệu đã lưu.

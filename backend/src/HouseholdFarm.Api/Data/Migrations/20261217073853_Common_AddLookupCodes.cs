@@ -23,10 +23,6 @@ namespace HouseholdFarm.Api.Data.Migrations
                 name: "ix_customers_household_id",
                 table: "customers");
 
-            migrationBuilder.DropIndex(
-                name: "ix_asp_net_users_household_id",
-                table: "asp_net_users");
-
             migrationBuilder.AddColumn<string>(
                 name: "code",
                 table: "stock_transactions",
@@ -400,13 +396,8 @@ namespace HouseholdFarm.Api.Data.Migrations
                 name: "ix_customers_household_id",
                 table: "customers",
                 column: "household_id");
-
-            migrationBuilder.CreateIndex(
-                name: "ix_asp_net_users_household_id",
-                table: "asp_net_users",
-                column: "household_id");
         }
-    
+
     // Mỗi bảng một câu lệnh: đánh số trong từng nhóm (hộ, tiền tố, ngày), nối tiếp số lớn nhất đã có trong bảng đếm, ghi mã cho dòng
     // chưa có mã (dòng đã có mã giữ nguyên), rồi đưa số lớn nhất của nhóm vào bảng đếm để mã cấp sau không trùng.
     private static string BackfillSql(string table, string prefix, string? filter = null) => $"""

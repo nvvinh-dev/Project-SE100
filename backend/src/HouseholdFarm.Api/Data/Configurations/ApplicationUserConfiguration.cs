@@ -15,6 +15,9 @@ public class ApplicationUserConfiguration : IEntityTypeConfiguration<Application
         builder.Property(u => u.Version).IsRowVersion();
         builder.Property(u => u.Code).HasMaxLength(LookupCode.MaxLength);
 
+        // Chỉ mục mã tra cứu bỏ qua tài khoản chưa có mã nên không thay thế được chỉ mục theo hộ.
+        builder.HasIndex(u => u.HouseholdId);
+
         // BR-GEN-15: mã tra cứu duy nhất trong hộ; Owner, SystemAdmin không có mã nên chỉ xét dòng có mã.
         builder.HasIndex(u => new { u.HouseholdId, u.Code }).IsUnique().HasFilter("code IS NOT NULL");
 

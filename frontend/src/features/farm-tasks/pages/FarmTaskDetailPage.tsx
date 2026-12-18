@@ -1,4 +1,4 @@
-import { CheckCircle2Icon, EllipsisVerticalIcon, PencilIcon, RepeatIcon, Trash2Icon } from "lucide-react";
+import { CheckCircle2Icon, EllipsisVerticalIcon, HandIcon, PencilIcon, RepeatIcon, Trash2Icon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { NotFoundPage } from "@/app/pages/NotFoundPage";
@@ -19,7 +19,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { useCancelFarmTask, useFarmTask, useFarmTasks } from "@/features/farm-tasks/queries";
+import { useAcceptFarmTask, useCancelFarmTask, useFarmTask, useFarmTasks } from "@/features/farm-tasks/queries";
 import { formatDurationMinutes, formatFarmTaskTitle } from "@/features/farm-tasks/task-format";
 import type { CancelRecurrenceGroupResponse, FarmTaskDetail, FarmTaskResponse } from "@/features/farm-tasks/types";
 import { ApiError } from "@/lib/api-error";
@@ -36,6 +36,7 @@ export function FarmTaskDetailPage() {
   const { data: user } = useCurrentUser();
   const taskQuery = useFarmTask(id);
   const cancelMutation = useCancelFarmTask(id);
+  const acceptMutation = useAcceptFarmTask(id);
 
   const loadedTask = taskQuery.data;
   const loadedFullDetail = loadedTask && isOwnerOrMemberDetail(loadedTask) ? loadedTask : null;
@@ -92,7 +93,24 @@ export function FarmTaskDetailPage() {
       (user.role === "Member" &&
         (isPendingOrWaiting || task.status === "Done") &&
         (task.assigneeId === user.id || fullDetail?.createdById === user.id)));
+  const assignment = task.currentAssignment;
+  // BR-TSK-15, BR-TSK-16: người được giao phải nhận việc trước; Chủ hộ, người tạo vẫn ghi thay được.
+  const canAccept =
+    user !== undefined &&
+    isPendingOrWaiting &&
+    assignment?.status === "Pending" &&
+    task.assigneeId === user.id;
+  const mustAcceptFirst = canAccept && !isOwnerOrCreator;
   const title = formatFarmTaskTitle(task);
+
+  async function handleAccept() {
+    try {
+      await acceptMutation.mutateAsync();
+      showSuccess("Đã nhận việc.");
+    } catch (error) {
+      showError(error);
+    }
+  }
 
   async function handleCancelTask() {
     try {
@@ -130,8 +148,17 @@ export function FarmTaskDetailPage() {
         backTo="/tasks"
         action={
           <div className="flex items-center gap-2">
-            <PermissionGate allowed={canRecordResult}>
-              <Link to={`/tasks/${task.id}/result`} className={buttonVariants()}>
+            {canAccept && (
+              <Button onClick={() => void handleAccept()} disabled={acceptMutation.isPending}>
+                <HandIcon data-icon="inline-start" />
+                Nhận việc
+              </Button>
+            )}
+            <PermissionGate allowed={canRecordResult && !mustAcceptFirst}>
+              <Link
+                to={`/tasks/${task.id}/result`}
+                className={buttonVariants({ variant: canAccept ? "outline" : "default" })}
+              >
                 <CheckCircle2Icon data-icon="inline-start" />
                 {task.status === "Done" ? "Bổ sung kết quả" : "Ghi kết quả"}
               </Link>
@@ -182,6 +209,9 @@ export function FarmTaskDetailPage() {
         <div className="flex flex-wrap items-center gap-2">
           <StatusBadge kind="FarmTaskStatus" value={task.status} />
           {task.isOverdue && <StatusBadge kind="Overdue" />}
+          {assignment && (assignment.status === "Pending" || assignment.status === "Accepted") && (
+            <StatusBadge kind="FarmTaskAssignmentStatus" value={assignment.status} />
+          )}
           {recurrenceGroupId && (
             <span className="inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs text-muted-foreground">
               <RepeatIcon className="h-3 w-3" /> Thuộc nhóm lặp
@@ -204,6 +234,12 @@ export function FarmTaskDetailPage() {
             <DateText value={task.scheduledDate} />
           </InfoRow>
           {!isWorker && <InfoRow label="Người thực hiện">{task.assigneeName ?? "Chưa giao người"}</InfoRow>}
+          {assignment && <InfoRow label="Người giao lần này">{assignment.assignedByName ?? "—"}</InfoRow>}
+          {assignment?.acceptedAt && (
+            <InfoRow label="Nhận việc lúc">
+              <DateText value={assignment.acceptedAt} withTime />
+            </InfoRow>
+          )}
           <InfoRow label="Thời lượng dự kiến">{formatDurationMinutes(task.plannedDurationMinutes) ?? "—"}</InfoRow>
           <InfoRow label="Ghi chú" wide>
             {task.note ?? "—"}

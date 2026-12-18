@@ -18,7 +18,8 @@ public sealed class FarmTaskService(
     IAppClock clock,
     IConfiguration configuration,
     ISeasonStateGuard seasonStateGuard,
-    IStockService stockService) : IFarmTaskService
+    IStockService stockService,
+    IFarmTaskAssignmentService assignmentService) : IFarmTaskService
 {
     public async Task<PagedResult<FarmTaskListItem>> GetListAsync(FarmTaskQuery query, CancellationToken ct)
     {
@@ -291,7 +292,7 @@ public sealed class FarmTaskService(
 
         // BR-GEN-12: khóa dòng mùa vụ trước khi tạo công việc để tránh chạy song song với Chốt mùa vụ.
         await seasonStateGuard.EnsureOperationAllowedAsync(request.SeasonId, SeasonOperation.ManageFarmTasks, forUpdate: true, ct);
-        await EnsureAssigneeValidAsync(request.SeasonId, request.AssigneeId, ct);
+        var assigneeRole = await EnsureAssigneeValidAsync(request.SeasonId, request.AssigneeId, ct);
 
         var supplyInputs = NormalizeSupplyInputs(request.Supplies);
         await EnsurePlannedSuppliesValidAsync(supplyInputs.Select(s => s.SupplyId), existingSupplyIds: [], ct);
@@ -315,6 +316,12 @@ public sealed class FarmTaskService(
                 })
                 .ToList(),
         };
+
+        // BR-TSK-14: tạo công việc có người thực hiện thì mở lần giao đầu tiên trong cùng giao dịch.
+        if (request.AssigneeId is { } assigneeId)
+        {
+            task.Assignments.Add(NewAssignment(assigneeId, assigneeRole!.Value, clock.UtcNow));
+        }
 
         db.FarmTasks.Add(task);
         await db.SaveChangesAsync(ct);
@@ -349,12 +356,13 @@ public sealed class FarmTaskService(
                 "Ngày bắt đầu lặp không được sau ngày dự kiến thu hoạch của mùa vụ.");
         }
 
-        await EnsureAssigneeValidAsync(request.SeasonId, request.AssigneeId, ct);
+        var assigneeRole = await EnsureAssigneeValidAsync(request.SeasonId, request.AssigneeId, ct);
 
         var supplyInputs = NormalizeSupplyInputs(request.Supplies);
         await EnsurePlannedSuppliesValidAsync(supplyInputs.Select(s => s.SupplyId), existingSupplyIds: [], ct);
 
         var groupId = Guid.CreateVersion7();
+        var now = clock.UtcNow;
         var taskType = request.Type!.Value;
         var typeOther = taskType == FarmTaskType.Other ? TrimToNull(request.TypeOther) : null;
         var note = TrimToNull(request.Note);
@@ -381,6 +389,13 @@ public sealed class FarmTaskService(
                     })
                     .ToList(),
             };
+
+            // BR-TSK-14: mỗi công việc sinh ra có lần giao riêng, nhận hay từ chối độc lập với các lần lặp khác.
+            if (request.AssigneeId is { } assigneeId)
+            {
+                task.Assignments.Add(NewAssignment(assigneeId, assigneeRole!.Value, now));
+            }
+
             createdTasks.Add(task);
         }
 
@@ -442,7 +457,7 @@ public sealed class FarmTaskService(
                 "Chỉ sửa được công việc đang ở trạng thái Chưa làm hoặc Chờ bổ sung vật tư.");
         }
 
-        await EnsureAssigneeValidAsync(task.SeasonId, request.AssigneeId, ct);
+        var assigneeRole = await EnsureAssigneeValidAsync(task.SeasonId, request.AssigneeId, ct);
 
         var supplyInputs = NormalizeSupplyInputs(request.Supplies);
         var existingSupplyIds = task.SupplyUsages.Select(u => u.SupplyId).ToHashSet();
@@ -504,6 +519,28 @@ public sealed class FarmTaskService(
             }
         }
 
+        // BR-TSK-14: đổi người thực hiện thì lần giao cũ kết thúc, người mới có lần giao riêng, không kế thừa việc đã nhận của lần trước.
+        // Giữ nguyên người thì giữ nguyên lần giao.
+        var openAssignment = await FindOpenAssignmentAsync(task.Id, ct);
+        if (openAssignment?.AssigneeId != request.AssigneeId)
+        {
+            var now = clock.UtcNow;
+            if (openAssignment is not null)
+            {
+                CloseAssignment(openAssignment, now);
+            }
+
+            // Lưu lần đóng trước khi thêm lần mới để chỉ mục "một lần giao đang mở" không bị vi phạm giữa chừng.
+            await SaveWithConcurrencyCheckAsync(ct);
+
+            if (request.AssigneeId is { } assigneeId)
+            {
+                var assignment = NewAssignment(assigneeId, assigneeRole!.Value, now);
+                assignment.FarmTaskId = task.Id;
+                db.FarmTaskAssignments.Add(assignment);
+            }
+        }
+
         await SaveWithConcurrencyCheckAsync(ct);
         await tx.CommitAsync(ct);
 
@@ -546,6 +583,9 @@ public sealed class FarmTaskService(
 
         task.Status = FarmTaskStatus.Cancelled;
         task.CancelledAt = clock.UtcNow;
+
+        // BR-TSK-14: hủy công việc thì lần giao đang mở kết thúc.
+        await assignmentService.CloseOpenAssignmentsAsync([task.Id], ct);
 
         await SaveWithConcurrencyCheckAsync(ct);
         await tx.CommitAsync(ct);
@@ -607,6 +647,8 @@ public sealed class FarmTaskService(
             task.Status = FarmTaskStatus.Cancelled;
             task.CancelledAt = now;
         }
+
+        await assignmentService.CloseOpenAssignmentsAsync(cancellableTasks.Select(t => t.Id).ToList(), ct);
 
         await SaveWithConcurrencyCheckAsync(ct);
         await tx.CommitAsync(ct);
@@ -707,6 +749,20 @@ public sealed class FarmTaskService(
                 "Công việc đã hoàn thành không thể chuyển sang trạng thái khác.");
         }
 
+        // BR-TSK-16: người được giao phải nhận việc trước khi tự ghi kết quả. Chủ hộ và người tạo công việc ghi thay được.
+        // Đọc lần giao trong giao dịch, sau khi đã khóa mùa vụ, nên không dựa vào trạng thái nhận việc cũ phía giao diện.
+        // Bổ sung dữ liệu sau Done không xét lần giao (BR-TSK-06).
+        var openAssignment = task.Status == FarmTaskStatus.Done ? null : await FindOpenAssignmentAsync(task.Id, ct);
+        if (openAssignment is { Status: FarmTaskAssignmentStatus.Pending }
+            && openAssignment.AssigneeId == currentUser.UserId
+            && currentUser.Role != UserRole.Owner
+            && task.CreatedById != currentUser.UserId)
+        {
+            throw new AppException(
+                ErrorCodes.TaskNotAccepted,
+                "Bạn cần nhận việc trước khi ghi kết quả công việc này.");
+        }
+
         // BR-GEN-11: kiểm tra version ngay sau khi khóa mùa vụ, trước khi thao tác kho.
         if (task.Version != request.Version)
         {
@@ -725,6 +781,12 @@ public sealed class FarmTaskService(
         if (task.Status != FarmTaskStatus.Done && targetStatus == FarmTaskStatus.Done)
         {
             task.CompletedAt = clock.UtcNow;
+
+            // BR-TSK-14: hoàn thành (kể cả ghi thay khi người được giao chưa nhận) thì lần giao đang mở kết thúc.
+            if (openAssignment is not null)
+            {
+                CloseAssignment(openAssignment, task.CompletedAt.Value);
+            }
         }
 
         task.Status = targetStatus;
@@ -738,6 +800,105 @@ public sealed class FarmTaskService(
 
         var loaded = await LoadTaskQuery().AsNoTracking().FirstAsync(t => t.Id == task.Id, ct);
         return await BuildDetailResultForCurrentUserAsync(loaded, ct);
+    }
+
+    public async Task<object> AcceptAsync(Guid id, CancellationToken ct)
+    {
+        currentUser.EnsureHouseholdUser();
+
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+
+        // BR-TSK-15: người không còn xem được công việc (ngoài phạm vi, Nhân công đã bị giao cho người khác) nhận NOT_FOUND.
+        var seasonId = await db.FarmTasks
+            .AsNoTracking()
+            .VisibleTo(currentUser)
+            .Where(t => t.Id == id)
+            .Select(t => (Guid?)t.SeasonId)
+            .FirstOrDefaultAsync(ct)
+            ?? throw AppException.NotFound("công việc");
+
+        // BR-GEN-12: khóa mùa vụ rồi tới công việc, cùng thứ tự với sửa, giao lại, ghi kết quả,
+        // nên nhận việc và giao lại cùng lúc chạy lần lượt trên dữ liệu mới nhất.
+        var seasonStatus = await LockSeasonAsync(seasonId, ct);
+        await LockFarmTaskAsync(id, ct);
+
+        var task = await db.FarmTasks
+            .AsNoTracking()
+            .VisibleTo(currentUser)
+            .FirstOrDefaultAsync(t => t.Id == id, ct)
+            ?? throw AppException.NotFound("công việc");
+
+        var openAssignment = await FindOpenAssignmentAsync(id, ct);
+        if (openAssignment is null || openAssignment.AssigneeId != currentUser.UserId)
+        {
+            // Lần giao của mình đã kết thúc (bị giao lại rồi bỏ người, đã từ chối, việc xong hoặc bị hủy) và chưa ai khác được giao.
+            var ownAssignmentEnded = openAssignment is null
+                && (task.Status is FarmTaskStatus.Done or FarmTaskStatus.Cancelled
+                    || await db.FarmTaskAssignments.AnyAsync(
+                        a => a.FarmTaskId == id && a.AssigneeId == currentUser.UserId, ct));
+
+            if (ownAssignmentEnded)
+            {
+                throw new AppException(
+                    ErrorCodes.TaskInvalidState,
+                    "Lần giao việc này đã kết thúc, không nhận được nữa.");
+            }
+
+            throw new AppException(ErrorCodes.Forbidden, "Chỉ người được giao việc mới nhận được việc này.");
+        }
+
+        if (task.Status is not (FarmTaskStatus.Pending or FarmTaskStatus.WaitingForSupply))
+        {
+            throw new AppException(
+                ErrorCodes.TaskInvalidState,
+                "Chỉ nhận được công việc đang ở trạng thái Chưa làm hoặc Chờ bổ sung vật tư.");
+        }
+
+        // Bảng thao tác theo trạng thái mùa vụ, dòng "Nhận, từ chối công việc": Planned, InProgress.
+        if (seasonStatus is not (SeasonStatus.Planned or SeasonStatus.InProgress))
+        {
+            throw new AppException(
+                ErrorCodes.SeasonInvalidState,
+                "Chỉ nhận được việc thuộc mùa vụ đang lên kế hoạch hoặc đang canh tác.");
+        }
+
+        // BR-TSK-15: nhận lại lần giao đã nhận thì trả về thành công, không đổi gì.
+        if (openAssignment.Status == FarmTaskAssignmentStatus.Pending)
+        {
+            openAssignment.Status = FarmTaskAssignmentStatus.Accepted;
+            openAssignment.AcceptedAt = clock.UtcNow;
+            await SaveWithConcurrencyCheckAsync(ct);
+        }
+
+        await tx.CommitAsync(ct);
+
+        var loaded = await LoadTaskQuery().AsNoTracking().FirstAsync(t => t.Id == id, ct);
+        return await BuildDetailResultForCurrentUserAsync(loaded, ct);
+    }
+
+    // Khóa dòng mùa vụ và đọc trạng thái. Không qua ISeasonStateGuard vì Nhân công không xem được mùa vụ (BR-USR-14);
+    // phạm vi đã được kiểm tra qua công việc chứa nó.
+    private async Task<SeasonStatus> LockSeasonAsync(Guid seasonId, CancellationToken ct)
+    {
+        var householdId = currentUser.HouseholdId ?? throw AppException.NotFound("công việc");
+        await db.Database.ExecuteSqlAsync(
+            $"SELECT 1 FROM seasons WHERE id = {seasonId} AND household_id = {householdId} FOR UPDATE",
+            ct);
+
+        return await db.Seasons
+            .AsNoTracking()
+            .Where(s => s.Id == seasonId)
+            .Select(s => (SeasonStatus?)s.Status)
+            .FirstOrDefaultAsync(ct)
+            ?? throw AppException.NotFound("công việc");
+    }
+
+    private async Task LockFarmTaskAsync(Guid farmTaskId, CancellationToken ct)
+    {
+        var householdId = currentUser.HouseholdId ?? throw AppException.NotFound("công việc");
+        await db.Database.ExecuteSqlAsync(
+            $"SELECT 1 FROM farm_tasks WHERE id = {farmTaskId} AND household_id = {householdId} FOR UPDATE",
+            ct);
     }
 
     private async Task ApplyActualSuppliesAsync(
@@ -917,7 +1078,8 @@ public sealed class FarmTaskService(
                 task.CompletedAt,
                 task.UpdatedAt,
                 task.Version,
-                workerSupplies);
+                workerSupplies,
+                MapCurrentAssignment(task));
         }
 
         return await BuildOwnerOrMemberResponseAsync(task, today, ct);
@@ -927,13 +1089,53 @@ public sealed class FarmTaskService(
         .Include(t => t.Season).ThenInclude(s => s.Crop)
         .Include(t => t.Assignee)
         .Include(t => t.SupplyUsages).ThenInclude(u => u.StockTransaction)
-            .Include(t => t.SupplyUsages).ThenInclude(u => u.Supply);
+        .Include(t => t.SupplyUsages).ThenInclude(u => u.Supply)
+        .Include(t => t.Assignments.Where(a =>
+                a.Status == FarmTaskAssignmentStatus.Pending || a.Status == FarmTaskAssignmentStatus.Accepted))
+            .ThenInclude(a => a.AssignedBy);
 
-    private async Task EnsureAssigneeValidAsync(Guid seasonId, Guid? assigneeId, CancellationToken ct)
+    private static FarmTaskCurrentAssignment? MapCurrentAssignment(FarmTask task)
+    {
+        var open = task.Assignments.FirstOrDefault(a =>
+            a.Status is FarmTaskAssignmentStatus.Pending or FarmTaskAssignmentStatus.Accepted);
+
+        return open is null
+            ? null
+            : new FarmTaskCurrentAssignment(open.Id, open.Status, open.AssignedById, open.AssignedBy?.FullName, open.AcceptedAt);
+    }
+
+    // Lần giao đang mở của công việc, theo dõi để sửa. Chỉ mục duy nhất có điều kiện bảo đảm tối đa một dòng (BR-TSK-14).
+    private Task<FarmTaskAssignment?> FindOpenAssignmentAsync(Guid farmTaskId, CancellationToken ct) =>
+        db.FarmTaskAssignments.FirstOrDefaultAsync(
+            a => a.FarmTaskId == farmTaskId
+                 && (a.Status == FarmTaskAssignmentStatus.Pending || a.Status == FarmTaskAssignmentStatus.Accepted),
+            ct);
+
+    // BR-TSK-14: tự giao cho mình hoặc giao cho Chủ hộ thì coi như đã nhận.
+    private FarmTaskAssignment NewAssignment(Guid assigneeId, UserRole assigneeRole, DateTime now)
+    {
+        var autoAccepted = assigneeId == currentUser.UserId || assigneeRole == UserRole.Owner;
+        return new FarmTaskAssignment
+        {
+            AssigneeId = assigneeId,
+            AssignedById = currentUser.UserId,
+            Status = autoAccepted ? FarmTaskAssignmentStatus.Accepted : FarmTaskAssignmentStatus.Pending,
+            AcceptedAt = autoAccepted ? now : null,
+        };
+    }
+
+    private static void CloseAssignment(FarmTaskAssignment assignment, DateTime now)
+    {
+        assignment.Status = FarmTaskAssignmentStatus.Closed;
+        assignment.ClosedAt = now;
+    }
+
+    // Trả vai trò của người thực hiện để quyết định lần giao có cần nhận việc hay không (BR-TSK-14).
+    private async Task<UserRole?> EnsureAssigneeValidAsync(Guid seasonId, Guid? assigneeId, CancellationToken ct)
     {
         if (!assigneeId.HasValue)
         {
-            return;
+            return null;
         }
 
         var user = await db.Users
@@ -953,7 +1155,7 @@ public sealed class FarmTaskService(
         // BR-TSK-02: Chủ hộ không có bản ghi SeasonAssignment nhưng luôn hợp lệ.
         if (user.Role == UserRole.Owner)
         {
-            return;
+            return user.Role;
         }
 
         var assigned = await db.SeasonAssignments
@@ -966,6 +1168,8 @@ public sealed class FarmTaskService(
                 ErrorCodes.AssigneeNotInSeason,
                 "Người thực hiện chưa được phân công vào mùa vụ này.");
         }
+
+        return user.Role;
     }
 
     private async Task EnsurePlannedSuppliesValidAsync(
@@ -1107,7 +1311,8 @@ public sealed class FarmTaskService(
             creator?.FullName,
             task.UpdatedAt,
             task.Version,
-            supplies);
+            supplies,
+            MapCurrentAssignment(task));
     }
 
     private async Task LockAndEnsureSeasonInProgressForWorkerAsync(Guid seasonId, CancellationToken ct)

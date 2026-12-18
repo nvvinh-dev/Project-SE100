@@ -1,5 +1,5 @@
 import type { ResponseWarning } from "@/lib/api-client";
-import type { FarmTaskStatus, FarmTaskType, Unit, UserRole } from "@/lib/enums";
+import type { FarmTaskAssignmentStatus, FarmTaskStatus, FarmTaskType, Unit, UserRole } from "@/lib/enums";
 
 export interface FarmTaskAssigneeOption {
   userId: string;
@@ -123,6 +123,16 @@ export interface FarmTaskResponse {
   updatedAt: string | null;
   version: number;
   supplyUsages: FarmTaskSupplyUsageItem[];
+  currentAssignment: FarmTaskCurrentAssignment | null;
+}
+
+/** Lần giao hiện tại; người giao lần này có thể khác người tạo công việc (FR-TSK-13). */
+export interface FarmTaskCurrentAssignment {
+  id: string;
+  status: FarmTaskAssignmentStatus;
+  assignedById: string;
+  assignedByName: string | null;
+  acceptedAt: string | null;
 }
 
 export interface WorkerFarmTaskResponse {
@@ -154,6 +164,7 @@ export interface WorkerFarmTaskResponse {
   updatedAt: string | null;
   version: number;
   supplyUsages: WorkerFarmTaskSupplyItem[];
+  currentAssignment: FarmTaskCurrentAssignment | null;
 }
 
 export type FarmTaskDetail = FarmTaskResponse | WorkerFarmTaskResponse;

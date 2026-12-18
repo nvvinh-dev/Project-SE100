@@ -39,6 +39,8 @@ export interface NavItem {
   access: Access;
   /** Chỉ coi là đang chọn khi đường dẫn khớp đúng (trang "Hôm nay" là `/`). */
   end?: boolean;
+  /** Màu biểu tượng ở menu trái, trang "Thêm", bảng "＋" để các mục dễ phân biệt; thanh tab dùng màu theo trạng thái chọn. */
+  iconClassName: string;
 }
 
 export interface NavGroup {
@@ -59,13 +61,13 @@ export const quickAddButton = { label: "Ghi nhanh", icon: PlusIcon } as const;
  * Nhân công: Việc của tôi, Tài khoản. Quản trị hệ thống không có thanh tab.
  */
 export const tabs: readonly TabEntry[] = [
-  { label: "Hôm nay", icon: HouseIcon, to: "/", access: ACCESS.household, end: true },
-  { label: "Công việc", icon: ListChecksIcon, to: "/tasks", access: ACCESS.household },
+  { label: "Hôm nay", icon: HouseIcon, to: "/", access: ACCESS.household, end: true, iconClassName: "text-primary" },
+  { label: "Công việc", icon: ListChecksIcon, to: "/tasks", access: ACCESS.household, iconClassName: "text-amber-700" },
   QUICK_ADD,
-  { label: "Mùa vụ", icon: SproutIcon, to: "/seasons", access: ACCESS.household },
-  { label: "Thêm", icon: EllipsisIcon, to: "/more", access: ACCESS.household },
-  { label: "Việc của tôi", icon: ListChecksIcon, to: "/tasks", access: ACCESS.worker },
-  { label: "Tài khoản", icon: CircleUserIcon, to: "/account", access: ACCESS.worker },
+  { label: "Mùa vụ", icon: SproutIcon, to: "/seasons", access: ACCESS.household, iconClassName: "text-lime-700" },
+  { label: "Thêm", icon: EllipsisIcon, to: "/more", access: ACCESS.household, iconClassName: "text-slate-600" },
+  { label: "Việc của tôi", icon: ListChecksIcon, to: "/tasks", access: ACCESS.worker, iconClassName: "text-amber-700" },
+  { label: "Tài khoản", icon: CircleUserIcon, to: "/account", access: ACCESS.worker, iconClassName: "text-primary" },
 ];
 
 /** Trang "Thêm" (`/more`), cũng hiện thẳng ra ở menu bên trái trên máy tính. Nhóm không còn mục nào thì ẩn. */
@@ -73,64 +75,64 @@ export const moreGroups: readonly NavGroup[] = [
   {
     title: "Sản xuất",
     items: [
-      { label: "Thu hoạch", icon: WheatIcon, to: "/harvests", access: ACCESS.household },
-      { label: "Tồn nông sản", icon: WarehouseIcon, to: "/produce-stock", access: ACCESS.household },
+      { label: "Thu hoạch", icon: WheatIcon, to: "/harvests", access: ACCESS.household, iconClassName: "text-yellow-700" },
+      { label: "Tồn nông sản", icon: WarehouseIcon, to: "/produce-stock", access: ACCESS.household, iconClassName: "text-orange-800" },
     ],
   },
   {
     title: "Kho",
     items: [
-      { label: "Vật tư", icon: PackageIcon, to: "/supplies", access: ACCESS.household },
-      { label: "Lịch sử kho", icon: HistoryIcon, to: "/stock-transactions", access: ACCESS.stockManager },
+      { label: "Vật tư", icon: PackageIcon, to: "/supplies", access: ACCESS.household, iconClassName: "text-amber-800" },
+      { label: "Lịch sử kho", icon: HistoryIcon, to: "/stock-transactions", access: ACCESS.stockManager, iconClassName: "text-stone-600" },
     ],
   },
   {
     title: "Tài chính",
     items: [
-      { label: "Bán hàng", icon: HandCoinsIcon, to: "/sales", access: ACCESS.financeManager },
-      { label: "Công nợ", icon: WalletIcon, to: "/debts", access: ACCESS.financeManager },
-      { label: "Chi phí", icon: ReceiptIcon, to: "/expenses", access: ACCESS.financeManager },
-      { label: "Khách hàng", icon: ContactIcon, to: "/customers", access: ACCESS.financeManager },
+      { label: "Bán hàng", icon: HandCoinsIcon, to: "/sales", access: ACCESS.financeManager, iconClassName: "text-teal-700" },
+      { label: "Công nợ", icon: WalletIcon, to: "/debts", access: ACCESS.financeManager, iconClassName: "text-cyan-800" },
+      { label: "Chi phí", icon: ReceiptIcon, to: "/expenses", access: ACCESS.financeManager, iconClassName: "text-rose-700" },
+      { label: "Khách hàng", icon: ContactIcon, to: "/customers", access: ACCESS.financeManager, iconClassName: "text-sky-700" },
     ],
   },
   {
     title: "Báo cáo",
-    items: [{ label: "Báo cáo", icon: ChartColumnIcon, to: "/reports", access: ACCESS.household }],
+    items: [{ label: "Báo cáo", icon: ChartColumnIcon, to: "/reports", access: ACCESS.household, iconClassName: "text-blue-700" }],
   },
   {
     title: "Trợ lý",
-    items: [{ label: "Trợ lý AI", icon: SparklesIcon, to: "/ai", access: ACCESS.household }],
+    items: [{ label: "Trợ lý AI", icon: SparklesIcon, to: "/ai", access: ACCESS.household, iconClassName: "text-violet-700" }],
   },
   {
     title: "Danh mục",
     items: [
-      { label: "Thửa đất", icon: LandPlotIcon, to: "/plots", access: ACCESS.household },
-      { label: "Cây trồng", icon: LeafIcon, to: "/crops", access: ACCESS.household },
+      { label: "Thửa đất", icon: LandPlotIcon, to: "/plots", access: ACCESS.household, iconClassName: "text-lime-800" },
+      { label: "Cây trồng", icon: LeafIcon, to: "/crops", access: ACCESS.household, iconClassName: "text-emerald-700" },
     ],
   },
   {
     title: "Quản lý hộ",
     items: [
       // end: không tô "Thông tin hộ" khi đang ở "/household/settings" (Cài đặt hộ).
-      { label: "Thông tin hộ", icon: Building2Icon, to: "/household", access: ACCESS.household, end: true },
-      { label: "Thành viên", icon: UsersIcon, to: "/members", access: ACCESS.owner },
-      { label: "Cài đặt hộ", icon: SettingsIcon, to: "/household/settings", access: ACCESS.owner },
-      { label: "Nhật ký thao tác", icon: ScrollTextIcon, to: "/audit-logs", access: ACCESS.owner },
+      { label: "Thông tin hộ", icon: Building2Icon, to: "/household", access: ACCESS.household, end: true, iconClassName: "text-slate-700" },
+      { label: "Thành viên", icon: UsersIcon, to: "/members", access: ACCESS.owner, iconClassName: "text-indigo-700" },
+      { label: "Cài đặt hộ", icon: SettingsIcon, to: "/household/settings", access: ACCESS.owner, iconClassName: "text-slate-600" },
+      { label: "Nhật ký thao tác", icon: ScrollTextIcon, to: "/audit-logs", access: ACCESS.owner, iconClassName: "text-stone-700" },
     ],
   },
   {
     title: "Cá nhân",
-    items: [{ label: "Tài khoản", icon: CircleUserIcon, to: "/account", access: ACCESS.everyone }],
+    items: [{ label: "Tài khoản", icon: CircleUserIcon, to: "/account", access: ACCESS.everyone, iconClassName: "text-primary" }],
   },
 ];
 
 /** Bảng ghi nhanh "＋": mỗi nút một dòng, đi thẳng tới form. */
 export const quickAddItems: readonly NavItem[] = [
-  { label: "Ghi kết quả công việc", icon: ClipboardCheckIcon, to: "/tasks?tab=today", access: ACCESS.household },
-  { label: "Thu hoạch", icon: WheatIcon, to: "/harvests/new", access: ACCESS.household },
-  { label: "Bán hàng", icon: HandCoinsIcon, to: "/sales/new", access: ACCESS.financeManager },
-  { label: "Nhập kho", icon: PackagePlusIcon, to: "/stock/in", access: ACCESS.stockManager },
-  { label: "Ghi chi phí", icon: ReceiptIcon, to: "/expenses/new", access: ACCESS.financeManager },
+  { label: "Ghi kết quả công việc", icon: ClipboardCheckIcon, to: "/tasks?tab=today", access: ACCESS.household, iconClassName: "text-amber-700" },
+  { label: "Thu hoạch", icon: WheatIcon, to: "/harvests/new", access: ACCESS.household, iconClassName: "text-yellow-700" },
+  { label: "Bán hàng", icon: HandCoinsIcon, to: "/sales/new", access: ACCESS.financeManager, iconClassName: "text-teal-700" },
+  { label: "Nhập kho", icon: PackagePlusIcon, to: "/stock/in", access: ACCESS.stockManager, iconClassName: "text-amber-800" },
+  { label: "Ghi chi phí", icon: ReceiptIcon, to: "/expenses/new", access: ACCESS.financeManager, iconClassName: "text-rose-700" },
 ];
 
 /** Mục điều hướng của một người dùng; `missingPermission` khác `null` thì hiện mờ kèm lý do, không bấm được. */

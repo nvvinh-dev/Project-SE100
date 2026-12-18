@@ -18,8 +18,9 @@ namespace HouseholdFarm.Api.Common.LookupCodes;
 /// </para>
 /// <para>
 /// Lần lưu không nằm trong giao dịch database thì interceptor tự mở một giao dịch bao cả bước lấy số lẫn bước ghi, commit khi lưu
-/// xong, hủy khi lưu lỗi. Lần lưu trong giao dịch của service thì dùng luôn giao dịch đó; bước lấy số chạy sau các khóa dòng
-/// service đã giữ (BR-GEN-12), nên dòng đếm luôn là khóa lấy sau cùng.
+/// xong, hủy khi lưu lỗi. Nếu service đã mở giao dịch, khóa dòng đếm được giữ đến khi giao dịch đó kết thúc.
+/// BR-GEN-12: khi lưu nhiều lần, cần khóa đủ các dòng nghiệp vụ trước lần cấp mã đầu tiên.
+/// Khóa thêm vật tư sau khi đã khóa dòng đếm có thể gây khóa chéo với giao dịch khác.
 /// </para>
 /// <para>Một instance gắn với một <c>AppDbContext</c> (đăng ký Scoped), vì giữ giao dịch tự mở giữa hai sự kiện lưu.</para>
 /// </remarks>
@@ -93,8 +94,10 @@ public sealed class LookupCodeInterceptor(ILookupCodeGenerator generator, IAppCl
         if (_ownedTransaction is { } transaction)
         {
             _ownedTransaction = null;
-            transaction.Commit();
-            transaction.Dispose();
+            using (transaction)
+            {
+                transaction.Commit();
+            }
         }
 
         return base.SavedChanges(eventData, result);
@@ -108,8 +111,10 @@ public sealed class LookupCodeInterceptor(ILookupCodeGenerator generator, IAppCl
         if (_ownedTransaction is { } transaction)
         {
             _ownedTransaction = null;
-            await transaction.CommitAsync(cancellationToken);
-            await transaction.DisposeAsync();
+            await using (transaction)
+            {
+                await transaction.CommitAsync(cancellationToken);
+            }
         }
 
         return await base.SavedChangesAsync(eventData, result, cancellationToken);
@@ -219,8 +224,10 @@ public sealed class LookupCodeInterceptor(ILookupCodeGenerator generator, IAppCl
         if (_ownedTransaction is { } transaction)
         {
             _ownedTransaction = null;
-            transaction.Rollback();
-            transaction.Dispose();
+            using (transaction)
+            {
+                transaction.Rollback();
+            }
         }
     }
 
@@ -229,8 +236,10 @@ public sealed class LookupCodeInterceptor(ILookupCodeGenerator generator, IAppCl
         if (_ownedTransaction is { } transaction)
         {
             _ownedTransaction = null;
-            await transaction.RollbackAsync();
-            await transaction.DisposeAsync();
+            await using (transaction)
+            {
+                await transaction.RollbackAsync();
+            }
         }
     }
 
