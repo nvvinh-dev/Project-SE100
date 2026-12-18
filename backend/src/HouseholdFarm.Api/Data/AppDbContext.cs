@@ -79,6 +79,34 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUser c
     // EF đọc lại thuộc tính này ở mỗi truy vấn (không chụp giá trị lúc dựng model), nên filter luôn theo người của yêu cầu hiện tại.
     private Guid? CurrentHouseholdId => currentUser.HouseholdId;
 
+    public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        var pending = ChangeTracker.Entries<Notification>()
+            .Where(e => e.State == EntityState.Added && e.Entity.DedupKey != null)
+            .ToArray();
+        if (pending.Length == 0)
+        {
+            return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        }
+
+        // BR-NTF-02: khóa chống lặp và thay đổi nghiệp vụ phải cùng một giao dịch.
+        await using var transaction = Database.CurrentTransaction is null
+            ? await Database.BeginTransactionAsync(cancellationToken)
+            : null;
+        await NotificationDeduplication.ExcludeDuplicatesAsync(this, pending, cancellationToken);
+        var saved = await base.SaveChangesAsync(transaction is null && acceptAllChangesOnSuccess, cancellationToken);
+        if (transaction is not null)
+        {
+            await transaction.CommitAsync(cancellationToken);
+            if (acceptAllChangesOnSuccess)
+            {
+                ChangeTracker.AcceptAllChanges();
+            }
+        }
+
+        return saved;
+    }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
