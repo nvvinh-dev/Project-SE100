@@ -17,7 +17,7 @@ public class AppDbContextModelTests(WebApplicationFactory<Program> factory)
     private static readonly string[] _householdFilteredTables =
     [
         "ai_season_summaries", "ai_usages", "audit_logs", "crops", "customers", "expenses", "farm_task_supply_usages",
-        "farm_tasks", "harvest_records", "payments", "plots", "produce_stock_adjustments", "report_exports",
+        "farm_tasks", "harvest_records", "lookup_code_counters", "payments", "plots", "produce_stock_adjustments", "report_exports",
         "sale_harvest_links", "sales", "season_assignments", "season_notes", "season_supply_plans", "seasons",
         "stock_transactions", "supplies",
     ];
@@ -33,7 +33,7 @@ public class AppDbContextModelTests(WebApplicationFactory<Program> factory)
         .ConfigureAppConfiguration(config => config.AddInMemoryCollection(
             new Dictionary<string, string?> { ["ConnectionStrings:Default"] = "Host=localhost;Database=model_only" })));
 
-    [Fact(DisplayName = "Model có đúng 24 bảng của data model cùng 3 bảng phụ của Identity")]
+    [Fact(DisplayName = "Model có đúng 25 bảng của data model cùng 3 bảng phụ của Identity")]
     public void Model_HasExpectedTables()
     {
         var model = GetDesignTimeModel();
