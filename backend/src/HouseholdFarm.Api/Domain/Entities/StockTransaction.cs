@@ -3,11 +3,14 @@ using HouseholdFarm.Api.Domain.Enums;
 
 namespace HouseholdFarm.Api.Domain.Entities;
 
-public class StockTransaction : IHouseholdOwned, IAuditable, IVersioned, IVoidable, IRequestIdentified
+public class StockTransaction : IHouseholdOwned, IAuditable, IVersioned, IVoidable, IRequestIdentified, ILookupCoded
 {
     public Guid Id { get; set; } = Guid.CreateVersion7();
 
     public Guid HouseholdId { get; set; }
+
+    // Mã tra cứu (BR-GEN-15), hệ thống cấp khi lưu bản ghi mới.
+    public string Code { get; set; } = null!;
 
     public Guid SupplyId { get; set; }
 

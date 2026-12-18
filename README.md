@@ -54,6 +54,18 @@ dotnet user-secrets set "Jwt:SigningKey" "<chuỗi ngẫu nhiên tối thiểu 3
 dotnet user-secrets set "Ai:ApiKey" "<khóa API Gemini>"
 ```
 
+### Kho lưu ảnh
+
+Ảnh đại diện, ảnh minh chứng lưu ở kho lưu tệp riêng tư, chỉ backend đọc, ghi; trình duyệt nhận ảnh qua `/api/...`.
+
+- Mặc định (`Storage:Provider` là `Local`): thư mục trên máy, không cần khai báo gì. Thư mục mặc định là
+  `%LOCALAPPDATA%\HouseholdFarm\files` (Windows) hoặc `~/.local/share/HouseholdFarm/files` (Linux, macOS); đổi bằng
+  `dotnet user-secrets set "Storage:LocalRoot" "<thư mục ngoài repo>"`.
+- Môi trường demo dùng Supabase Storage, một bucket riêng tư, khai báo trên máy chủ demo (không khai báo trên máy phát triển):
+  `Storage:Provider` = `Supabase`, `Storage:SupabaseUrl`, `Storage:Bucket` (mặc định `household-farm-private`) và
+  `Storage:SupabaseServiceKey` (bí mật, khóa service của project). Thiếu một khóa thì backend dừng ngay khi khởi động.
+- Test luôn dùng thư mục tạm, không gọi Supabase.
+
 ## Database: migration và dữ liệu mẫu
 
 Chạy ở thư mục `backend/`, sau khi database Docker đã chạy và đã khai báo bí mật:
@@ -152,3 +164,14 @@ bash scripts/backup-db.sh
 ```
 
 File sao lưu nằm trong `backups/` (không commit). Cất thêm một bản ở nơi khác ngoài máy.
+
+Ảnh không nằm trong database nên sao lưu riêng, **ngay cùng lúc** với database để tệp và dữ liệu khớp nhau. Chạy với cấu hình
+kho của môi trường demo:
+
+```bash
+cd backend
+dotnet run --project src/HouseholdFarm.Api -- --backup-files <thư mục ngoài repo>
+```
+
+Khôi phục: khôi phục database trước, rồi `dotnet run --project src/HouseholdFarm.Api -- --restore-files <thư mục>`. Lệnh chỉ đưa lại
+tệp mà database còn tham chiếu, bỏ qua tệp đã có trong kho.

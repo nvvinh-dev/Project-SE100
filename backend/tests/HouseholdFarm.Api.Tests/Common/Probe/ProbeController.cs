@@ -4,6 +4,7 @@ using HouseholdFarm.Api.Common.Responses;
 using HouseholdFarm.Api.Data;
 using HouseholdFarm.Api.Domain.Enums;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -16,6 +17,12 @@ namespace HouseholdFarm.Api.Tests.Common.Probe;
 public sealed class ProbeController(IWarningCollector warnings) : ControllerBase
 {
     public const int SampleTotalCount = 57;
+
+    [HttpPost("avatar")]
+    public IActionResult Avatar([FromForm] IFormFile? file) => Ok(new { length = file?.Length });
+
+    [HttpPost("evidence")]
+    public IActionResult Evidence([FromForm] List<IFormFile> photos) => Ok(new { photos.Count });
 
     public const string UnexpectedMessage = "Chuỗi kết nối nội bộ không được lộ ra ngoài";
 

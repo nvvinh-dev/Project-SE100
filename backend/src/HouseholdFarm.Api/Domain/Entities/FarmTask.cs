@@ -3,11 +3,14 @@ using HouseholdFarm.Api.Domain.Enums;
 
 namespace HouseholdFarm.Api.Domain.Entities;
 
-public class FarmTask : IHouseholdOwned, IAuditable, IVersioned
+public class FarmTask : IHouseholdOwned, IAuditable, IVersioned, ILookupCoded
 {
     public Guid Id { get; set; } = Guid.CreateVersion7();
 
     public Guid HouseholdId { get; set; }
+
+    // Mã tra cứu (BR-GEN-15), hệ thống cấp khi lưu bản ghi mới.
+    public string Code { get; set; } = null!;
 
     public Guid SeasonId { get; set; }
 
@@ -56,4 +59,6 @@ public class FarmTask : IHouseholdOwned, IAuditable, IVersioned
     public ApplicationUser? Assignee { get; set; }
 
     public List<FarmTaskSupplyUsage> SupplyUsages { get; set; } = [];
+
+    public List<FarmTaskAssignment> Assignments { get; set; } = [];
 }
