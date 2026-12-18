@@ -159,7 +159,7 @@ export function HarvestListSection({
       <SearchFilterBar
         search={state.search ?? ""}
         onSearchChange={(search) => updateState({ search: search || undefined })}
-        searchPlaceholder="Tìm cây trồng, mã thửa, ghi chú"
+        searchPlaceholder="Tìm theo tên hoặc mã"
         activeFilters={activeFilters}
         filters={
           <>
@@ -256,6 +256,7 @@ export function HarvestListSection({
           <DataList
             items={harvestsQuery.data.items}
             getKey={(item) => item.id}
+            getCode={(item) => item.code}
             getHref={(item) => `/harvests/${item.id}`}
             title={(item) =>
               fixedSeasonId ? (

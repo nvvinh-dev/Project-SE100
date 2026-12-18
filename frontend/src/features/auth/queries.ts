@@ -1,7 +1,9 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { showSuccess } from "@/components/common/toast";
-import { changePassword, login, logout, register, updateProfile } from "@/features/auth/api";
+import { changePassword, login, logout, register, removeAvatar, updateProfile, uploadAvatar } from "@/features/auth/api";
+import { memberKeys } from "@/features/households/queries";
 import { useAuth } from "@/lib/auth/auth-context";
+import type { CurrentUserResponse } from "@/lib/auth/types";
 import { currentUserKeys } from "@/lib/auth/use-current-user";
 
 export function useLogin() {
@@ -30,6 +32,26 @@ export function useChangePassword() {
       signOut();
     },
   });
+}
+
+// Ảnh mới hiện ngay ở menu tài khoản nhờ `avatarVersion` của `/me`; danh sách người trong hộ cũng trả `avatarVersion`.
+function useAvatarMutation<TVariables>(mutationFn: (variables: TVariables) => Promise<CurrentUserResponse>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn,
+    onSuccess: (user) => {
+      queryClient.setQueryData(currentUserKeys.all, user);
+      void queryClient.invalidateQueries({ queryKey: memberKeys.all });
+    },
+  });
+}
+
+export function useUploadAvatar() {
+  return useAvatarMutation(uploadAvatar);
+}
+
+export function useRemoveAvatar() {
+  return useAvatarMutation(removeAvatar);
 }
 
 export function useUpdateProfile() {

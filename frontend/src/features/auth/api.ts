@@ -27,6 +27,19 @@ export async function changePassword(request: ChangePasswordRequest): Promise<vo
   await apiClient.post("/auth/change-password", request);
 }
 
+/** Tải lên hoặc thay ảnh đại diện (multipart, trường `file`); trả người dùng với `avatarVersion` mới. */
+export async function uploadAvatar(file: File): Promise<CurrentUserResponse> {
+  const form = new FormData();
+  form.append("file", file);
+  const response = await apiClient.put<ResponseEnvelope<CurrentUserResponse>>("/auth/avatar", form);
+  return response.data.data;
+}
+
+export async function removeAvatar(): Promise<CurrentUserResponse> {
+  const response = await apiClient.delete<ResponseEnvelope<CurrentUserResponse>>("/auth/avatar");
+  return response.data.data;
+}
+
 export async function updateProfile(request: UpdateProfileRequest): Promise<CurrentUserResponse> {
   const response = await apiClient.put<ResponseEnvelope<CurrentUserResponse>>("/auth/me", request);
   return response.data.data;

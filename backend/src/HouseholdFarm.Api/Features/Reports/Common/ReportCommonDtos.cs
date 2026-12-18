@@ -32,9 +32,11 @@ public record ExportReportRequest : ReportFilter
 /// </summary>
 public sealed record ReportSeasonSummaryDto(
     Guid SeasonId,
+    string SeasonCode,
     Guid PlotId,
     string PlotCode,
     Guid CropId,
+    string CropCode,
     string CropName,
     Unit YieldUnit,
     decimal AreaM2,

@@ -10,6 +10,32 @@ namespace HouseholdFarm.Api.Tests.Features.Sales;
 /// <summary>Danh sách, chi tiết giao dịch bán (FR-SAL-09).</summary>
 public class SaleListTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
+    [Fact(DisplayName = "BR-GEN-15: tìm theo mã bán hoặc mã thanh toán chỉ trả giao dịch tương ứng trong hộ")]
+    public async Task SearchCode_MatchesSaleAndPaymentInCurrentHousehold()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (household, season) = await ArrangeSeasonAsync(factory, SeasonStatus.InProgress, ct);
+        var sale = await CreateSaleAsync(factory.Postgres, household, season.Id, ct);
+        await CreateSaleAsync(factory.Postgres, household, season.Id, ct);
+        var payment = await CreatePaymentAsync(factory.Postgres, household, sale.Id, 100_000m, ct);
+        var (other, otherSeason) = await ArrangeSeasonAsync(factory, SeasonStatus.InProgress, ct);
+        var foreignSale = await CreateSaleAsync(factory.Postgres, other, otherSeason.Id, ct);
+        await CreatePaymentAsync(factory.Postgres, other, foreignSale.Id, 100_000m, ct);
+        var client = factory.CreateClientFor(household.Owner);
+
+        async Task<List<Guid>> SearchAsync(string term)
+        {
+            var response = await client.GetAsync($"{SalesPath}?search={term}", ct);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            return Ids(await response.ReadJsonAsync(ct));
+        }
+
+        Assert.Equal([sale.Id], await SearchAsync(sale.Code.ToLowerInvariant()));
+        Assert.Equal([sale.Id], await SearchAsync(payment.Code));
+        Assert.Equal([sale.Id], await SearchAsync(payment.Code[..8].ToLowerInvariant()));
+        Assert.Empty(await SearchAsync(payment.Code[2..]));
+    }
+
     [Fact(DisplayName = "FR-SAL-09: lọc theo trạng thái thanh toán; thanh toán đã Void không tính vào đã thu")]
     public async Task GetList_FilterByPaymentStatus_UsesNonVoidedPayments()
     {

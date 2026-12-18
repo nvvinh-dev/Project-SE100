@@ -29,6 +29,7 @@ import { formatQuantity, formatSeasonName } from "@/lib/format";
 
 interface SeasonStockGroup {
   seasonId: string;
+  seasonCode: string;
   cropName: string;
   plotCode: string;
   plotLocationDescription?: string | null;
@@ -104,6 +105,7 @@ export function ProduceStockPage() {
       } else {
         grouped.set(item.seasonId, {
           seasonId: item.seasonId,
+          seasonCode: item.seasonCode,
           cropName: item.cropName,
           plotCode: item.plotCode,
           plotLocationDescription: item.plotLocationDescription,
@@ -208,6 +210,7 @@ export function ProduceStockPage() {
                     className="font-semibold hover:underline"
                   >
                     {formatSeasonName(group)}
+                    <span className="block font-mono text-sm text-muted-foreground">{group.seasonCode}</span>
                   </Link>
                   <p className="text-xs text-muted-foreground">
                     Bắt đầu <DateText value={group.seasonStartDate} />

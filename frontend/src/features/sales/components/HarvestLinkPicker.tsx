@@ -54,10 +54,11 @@ export function HarvestLinkPicker({ id, seasonId, qualityGrade, value, onChange,
                 type="checkbox"
                 checked={checked}
                 onChange={(event) => toggle(harvest.id, event.target.checked)}
-                aria-label={`Phiếu thu hoạch ngày ${formatDate(harvest.harvestDate)}, ${formatQuantity(harvest.quantity, harvest.yieldUnit)}`}
+                aria-label={`Phiếu thu hoạch ${harvest.code} ngày ${formatDate(harvest.harvestDate)}, ${formatQuantity(harvest.quantity, harvest.yieldUnit)}`}
                 className="size-4 accent-primary"
               />
-              <span className="flex flex-1 items-center justify-between gap-3">
+              <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                {harvest.code && <span className="block font-mono text-xs break-all text-muted-foreground">{harvest.code}</span>}
                 <DateText value={harvest.harvestDate} />
                 <QuantityText value={harvest.quantity} unit={harvest.yieldUnit} />
               </span>

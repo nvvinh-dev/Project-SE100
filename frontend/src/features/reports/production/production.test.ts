@@ -13,9 +13,11 @@ function makeSeasonItem(id: string, startDate: string, yieldUnit: Unit = "Kilogr
   return {
     season: {
       seasonId: id,
+      seasonCode: "MV171226-001",
       plotId: "p1",
       plotCode: "TD001",
       cropId: "c1",
+      cropCode: "CT171226-001",
       cropName: "Lúa OM5451",
       yieldUnit,
       areaM2: 1000,

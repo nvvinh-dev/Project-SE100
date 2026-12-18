@@ -33,6 +33,7 @@ public sealed class SeasonSupplyPlanService(
 
         var plans = await db.SeasonSupplyPlans
             .AsNoTracking()
+            .Include(p => p.Season)
             .Include(p => p.Supply)
             .Where(p => p.SeasonId == seasonId)
             .OrderBy(p => p.Supply.Name)
@@ -59,6 +60,7 @@ public sealed class SeasonSupplyPlanService(
             result.Add(new SeasonSupplyPlanResponse(
                 plan.Id,
                 plan.SeasonId,
+                plan.Season.Code,
                 plan.SupplyId,
                 plan.Supply.Name,
                 plan.Supply.Unit,
@@ -140,6 +142,7 @@ public sealed class SeasonSupplyPlanService(
         return new SeasonSupplyPlanResponse(
             plan.Id,
             plan.SeasonId,
+            season.Code,
             plan.SupplyId,
             supply.Name,
             supply.Unit,
@@ -186,6 +189,7 @@ public sealed class SeasonSupplyPlanService(
         return new SeasonSupplyPlanResponse(
             plan.Id,
             plan.SeasonId,
+            plan.Season.Code,
             plan.SupplyId,
             plan.Supply.Name,
             plan.Supply.Unit,

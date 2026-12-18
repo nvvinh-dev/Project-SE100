@@ -80,7 +80,7 @@ function AccountDetail({ account }: { account: AdminAccountResponse }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title={account.fullName} description={account.phone} backTo="/admin" />
+      <PageHeader code={account.code} title={account.fullName} description={account.phone} backTo="/admin" />
 
       <div className="flex flex-wrap gap-2">
         <Badge variant="secondary">{userRoleLabels[account.role]}</Badge>

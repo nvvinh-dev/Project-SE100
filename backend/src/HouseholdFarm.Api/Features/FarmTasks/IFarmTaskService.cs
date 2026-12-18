@@ -36,4 +36,6 @@ public interface IFarmTaskService
 
     /// <summary>Người được giao nhận việc của lần giao hiện tại (FR-TSK-13, BR-TSK-15).</summary>
     Task<object> AcceptAsync(Guid id, CancellationToken ct);
+
+    Task RejectAsync(Guid id, RejectFarmTaskRequest request, CancellationToken ct);
 }

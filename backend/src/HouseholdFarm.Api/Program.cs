@@ -112,6 +112,7 @@ builder.Services.AddScoped<IProduceStockService, ProduceStockService>();
 builder.Services.AddScoped<ISeasonStateGuard, SeasonStateGuard>();
 
 builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<IAvatarService, AvatarService>();
 builder.Services.AddScoped<IPlotService, PlotService>();
 builder.Services.AddScoped<ICropService, CropService>();
 builder.Services.AddScoped<IHouseholdService, HouseholdService>();

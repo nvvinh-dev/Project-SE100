@@ -46,7 +46,7 @@ export function CustomerListPage() {
       <SearchFilterBar
         search={query.search ?? ""}
         onSearchChange={(search) => updateParams({ search: search || undefined })}
-        searchPlaceholder="Tìm theo tên, số điện thoại"
+        searchPlaceholder="Tìm theo tên hoặc mã"
         activeFilters={activeFilters}
         filters={
           <div className="flex flex-col gap-1.5 md:flex-row md:items-center md:gap-2">
@@ -85,6 +85,7 @@ export function CustomerListPage() {
           <DataList
             items={customers.data.items}
             getKey={(customer) => customer.id}
+            getCode={(item) => item.code}
             getHref={(customer) => `/customers/${customer.id}/edit`}
             title={(customer) => customer.name}
             subtitle={(customer) => customer.phone ?? ""}

@@ -67,9 +67,11 @@ export interface UpdateSupplyRequest extends CreateSupplyRequest {
 /** Giao dịch kho. `quantity` có dấu như trong database: `Out` âm, `Adjustment` âm khi giảm tồn. */
 export interface StockTransactionResponse {
   id: string;
+  code: string;
   supplyId: string;
   type: StockTransactionType;
   seasonId: string | null;
+  seasonCode: string | null;
   transactionDate: string;
   quantity: number;
   unitCost: number;
@@ -114,6 +116,7 @@ export interface StockInLineRequest {
 /** Một dòng của lịch sử giao dịch kho. `quantity` có dấu như trong database. */
 export interface StockTransactionListItem {
   id: string;
+  code: string;
   transactionDate: string;
   supplyId: string;
   supplyCode: string;
@@ -124,6 +127,7 @@ export interface StockTransactionListItem {
   unitCost: number;
   totalCost: number;
   seasonId: string | null;
+  seasonCode: string | null;
   cropName: string | null;
   plotCode: string | null;
   seasonStartDate: string | null;

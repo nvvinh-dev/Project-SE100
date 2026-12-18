@@ -27,7 +27,15 @@ interface ProtectedImageProps {
 export function ProtectedImage({ src, version, alt, className, fallback = null }: ProtectedImageProps) {
   const { data } = useQuery({
     queryKey: protectedImageKeys.image(src, version),
-    queryFn: ({ signal }) => apiClient.get<Blob>(src, { responseType: "blob", signal }).then((response) => response.data),
+    // Trình duyệt lưu ảnh theo URL trong một giờ, nên phiên bản phải có cả trong URL.
+    queryFn: async ({ signal }) => {
+      const response = await apiClient.get<Blob>(src, {
+        responseType: "blob",
+        params: version ? { v: version } : undefined,
+        signal,
+      });
+      return response.data;
+    },
     // Ảnh chỉ đổi khi `version` đổi, mà `version` nằm trong key.
     staleTime: Number.POSITIVE_INFINITY,
   });

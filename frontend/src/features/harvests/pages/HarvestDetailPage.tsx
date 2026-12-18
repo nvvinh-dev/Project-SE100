@@ -74,6 +74,7 @@ export function HarvestDetailPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
+        code={data.code}
         title={formatSeasonName(data)}
         description={
           <span className="inline-flex items-center gap-2">
@@ -166,6 +167,7 @@ export function HarvestDetailPage() {
                     {sale.customerName ?? (sale.channel ? salesChannelLabels[sale.channel] : "Bán lẻ")}
                   </span>
                   <span className="text-xs text-muted-foreground">
+                    {sale.saleCode && <span className="block font-mono text-xs break-all text-muted-foreground">{sale.saleCode}</span>}
                     <DateText value={sale.saleDate} />
                   </span>
                 </div>
