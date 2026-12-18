@@ -11,6 +11,7 @@ import { auditLogRoutes } from "@/features/audit-logs/routes";
 import { accountRoutes, authRoutes } from "@/features/auth/routes";
 import { expenseRoutes } from "@/features/expenses/routes";
 import { householdRoutes } from "@/features/households/routes";
+import { notificationRoutes } from "@/features/notifications/routes";
 import { cropRoutes } from "@/features/crops/routes";
 import { farmTaskRoutes } from "@/features/farm-tasks/routes";
 import { harvestRoutes } from "@/features/harvests/routes";
@@ -41,6 +42,7 @@ const routes: RouteObject[] = [
           { path: "/", element: <TodayPage /> },
           { path: "/more", element: <MorePage />, handle: { access: ACCESS.household } satisfies RouteHandle },
           ...accountRoutes,
+          ...notificationRoutes,
           ...plotRoutes,
           ...cropRoutes,
           ...householdRoutes,

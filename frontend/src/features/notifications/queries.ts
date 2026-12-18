@@ -4,9 +4,15 @@ import { useNavigate } from "react-router";
 import { showError } from "@/components/common/toast";
 import { getFarmTask } from "@/features/farm-tasks/api";
 import { farmTaskKeys } from "@/features/farm-tasks/queries";
-import { getNotificationSummary, markAllAsRead, markAsRead } from "@/features/notifications/api";
+import {
+  deleteNotification,
+  getNotifications,
+  getNotificationSummary,
+  markAllAsRead,
+  markAsRead,
+} from "@/features/notifications/api";
 import { notificationTarget } from "@/features/notifications/notification-display";
-import type { NotificationListItem } from "@/features/notifications/types";
+import type { NotificationListItem, NotificationQuery } from "@/features/notifications/types";
 import { getSeason } from "@/features/seasons/api";
 import { seasonKeys } from "@/features/seasons/queries";
 import { getSupply } from "@/features/supplies/api";
@@ -15,6 +21,7 @@ import { ApiError } from "@/lib/api-error";
 
 export const notificationKeys = {
   all: ["notifications"] as const,
+  list: (query: NotificationQuery) => [...notificationKeys.all, "list", query] as const,
   summary: () => [...notificationKeys.all, "summary"] as const,
 };
 
@@ -36,13 +43,32 @@ export function useNotificationSummary() {
   });
 }
 
-export function useMarkAllAsRead() {
+export function useNotifications(query: NotificationQuery) {
+  return useQuery({
+    queryKey: notificationKeys.list(query),
+    queryFn: ({ signal }) => getNotifications(query, signal),
+  });
+}
+
+function useInboxMutation<T>(mutationFn: (value: T) => Promise<void>) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: markAllAsRead,
-    onSuccess: () => client.invalidateQueries({ queryKey: notificationKeys.all }),
+    mutationFn,
+    onSettled: () => client.invalidateQueries({ queryKey: notificationKeys.all }),
     onError: showError,
   });
+}
+
+export function useMarkAllAsRead() {
+  return useInboxMutation<void>(markAllAsRead);
+}
+
+export function useMarkAsRead() {
+  return useInboxMutation(markAsRead);
+}
+
+export function useDeleteNotification() {
+  return useInboxMutation(deleteNotification);
 }
 
 // BR-NTF-05: kiểm tra lại quyền bằng API chi tiết kể cả khi đã có dữ liệu trong bộ nhớ.
@@ -60,7 +86,7 @@ async function loadTarget(client: QueryClient, item: NotificationListItem) {
   return path;
 }
 
-export function useOpenNotification(onClose: () => void) {
+export function useOpenNotification(onClose?: () => void) {
   const client = useQueryClient();
   const navigate = useNavigate();
   return useMutation({
@@ -72,13 +98,13 @@ export function useOpenNotification(onClose: () => void) {
       return loadTarget(client, item);
     },
     onSuccess: (path) => {
-      onClose();
+      onClose?.();
       if (path) void navigate(path);
       else showUnavailable();
     },
     onError: (error) => {
       if (error instanceof ApiError && (error.code === "NOT_FOUND" || error.code === "FORBIDDEN")) {
-        onClose();
+        onClose?.();
         showUnavailable();
       } else {
         showError(error);

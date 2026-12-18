@@ -1,5 +1,15 @@
-import type { NotificationSummaryResponse } from "@/features/notifications/types";
+import type { NotificationListItem, NotificationQuery, NotificationSummaryResponse } from "@/features/notifications/types";
 import { apiClient, type ResponseEnvelope } from "@/lib/api-client";
+
+export async function getNotifications(query: NotificationQuery, signal: AbortSignal) {
+  const { data } = await apiClient.get<ResponseEnvelope<NotificationListItem[]>>("/notifications", { params: query, signal });
+  const meta = data.meta ?? { page: 1, pageSize: 20, totalCount: data.data.length };
+  return { items: data.data, meta };
+}
+
+export async function deleteNotification(id: string) {
+  await apiClient.delete(`/notifications/${id}`);
+}
 
 export async function getNotificationSummary(signal: AbortSignal) {
   const response = await apiClient.get<ResponseEnvelope<NotificationSummaryResponse>>("/notifications/unread-count", { signal });
