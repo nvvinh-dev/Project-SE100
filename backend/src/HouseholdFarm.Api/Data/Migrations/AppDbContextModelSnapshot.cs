@@ -234,6 +234,9 @@ namespace HouseholdFarm.Api.Data.Migrations
                     b.HasKey("Id")
                         .HasName("pk_asp_net_users");
 
+                    b.HasIndex("HouseholdId")
+                        .HasDatabaseName("ix_asp_net_users_household_id");
+
                     b.HasIndex("NormalizedEmail")
                         .HasDatabaseName("EmailIndex");
 

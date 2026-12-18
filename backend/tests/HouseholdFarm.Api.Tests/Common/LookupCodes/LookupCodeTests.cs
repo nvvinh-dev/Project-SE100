@@ -34,6 +34,56 @@ public partial class LookupCodeTests(ApiFactory factory) : IClassFixture<ApiFact
     // 10 giờ sáng 17/12/2026 giờ Việt Nam.
     private static readonly DateTimeOffset _dec17 = new(2026, 12, 17, 3, 0, 0, TimeSpan.Zero);
 
+    [Theory(DisplayName = "BR-GEN-15: lỗi khóa ngoại khi commit không giữ giao dịch trên DbContext")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SaveChanges_DeferredConstraintFails_ReleasesOwnedTransaction(bool useAsync)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var household = await factory.CreateHouseholdAsync(ct);
+        await using var db = CreateDbContext(_dec17, TestCurrentUser.Anonymous);
+        // Khách hợp lệ để mở giao dịch cấp mã, dòng đếm của hộ không tồn tại chỉ lỗi lúc commit.
+        db.Customers.Add(new Customer
+        {
+            HouseholdId = household.Household.Id,
+            CreatedById = household.Owner.Id,
+            Name = "Khách thử",
+            Status = RecordStatus.Active,
+        });
+        db.LookupCodeCounters.Add(new LookupCodeCounter
+        {
+            HouseholdId = Guid.CreateVersion7(),
+            Prefix = "KH",
+            DateKey = new DateOnly(2026, 12, 17),
+            LastNumber = 1,
+        });
+
+        var error = useAsync
+            ? await Assert.ThrowsAsync<PostgresException>(() => db.SaveChangesAsync(ct))
+            : Assert.Throws<PostgresException>(() => db.SaveChanges());
+        Assert.Equal(PostgresErrorCodes.ForeignKeyViolation, error.SqlState);
+        Assert.Equal("fk_lookup_code_counters_households_household_id", error.ConstraintName);
+        Assert.Null(db.Database.CurrentTransaction);
+        await using var next = await db.Database.BeginTransactionAsync(ct);
+        await next.RollbackAsync(ct);
+    }
+
+    [Fact(DisplayName = "BR-GEN-15: cấp mã không làm mất chỉ mục theo hộ của toàn bộ tài khoản")]
+    public async Task Migration_KeepsUnfilteredHouseholdIndexOnUsers()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = factory.Postgres.CreateDbContext();
+        var found = await db.Database.SqlQuery<bool>($"""
+            SELECT EXISTS (
+                SELECT 1 FROM pg_index i
+                WHERE i.indrelid = 'asp_net_users'::regclass
+                  AND i.indpred IS NULL AND i.indisvalid AND i.indnkeyatts = 1
+                  AND pg_get_indexdef(i.indexrelid, 1, true) = 'household_id'
+            ) AS "Value"
+            """).SingleAsync(ct);
+        Assert.True(found);
+    }
+
     [Theory(DisplayName = "BR-GEN-15: mã gồm tiền tố, ngày ddMMyy, số thứ tự tối thiểu 3 chữ số, quá 999 thì dài thêm")]
     [InlineData(1, "MV171226-001")]
     [InlineData(42, "MV171226-042")]
@@ -49,7 +99,7 @@ public partial class LookupCodeTests(ApiFactory factory) : IClassFixture<ApiFact
     {
         var ct = TestContext.Current.CancellationToken;
         var householdA = await ArrangeSeasonHouseholdAsync(ct);
-        var appDec17 = AppAt(_dec17);
+        await using var appDec17 = AppAt(_dec17);
         var clientA = ClientFor(appDec17, householdA.Owner);
 
         // (a) Hai mùa vụ ngày 17/12/2026.
@@ -81,7 +131,8 @@ public partial class LookupCodeTests(ApiFactory factory) : IClassFixture<ApiFact
         Assert.Equal("MV171226-008", await SeasonCodeAsync(afterCancel, ct));
 
         // (d) Mùa vụ tạo ngày 18/12/2026.
-        var nextDay = await CreateSeasonAsync(ClientFor(AppAt(_dec17.AddDays(1)), householdA.Owner), householdA, ct);
+        await using var appDec18 = AppAt(_dec17.AddDays(1));
+        var nextDay = await CreateSeasonAsync(ClientFor(appDec18, householdA.Owner), householdA, ct);
         Assert.Equal("MV181226-001", await SeasonCodeAsync(nextDay, ct));
 
         // (e) Hộ B tạo mùa vụ ngày 17/12/2026.
