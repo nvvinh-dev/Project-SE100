@@ -58,7 +58,7 @@ export function DataList<T>({ items, getKey, getHref, title, subtitle, badge, co
         })}
       </ul>
 
-      <div className="hidden rounded-lg border md:block">
+      <div className="hidden overflow-hidden rounded-lg border md:block">
         <Table>
           <TableHeader>
             <TableRow>
