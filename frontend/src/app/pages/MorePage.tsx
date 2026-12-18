@@ -8,6 +8,7 @@ import { PermissionHint } from "@/components/common/PermissionGate";
 import { Input } from "@/components/ui/input";
 import { useCurrentUser } from "@/lib/auth/use-current-user";
 import { matchesSearch } from "@/lib/search";
+import { cn } from "@/lib/utils";
 
 /**
  * Trang "Thêm" (`/more`): các nhóm chức năng không có trên thanh tab, có ô tìm chức năng để khỏi phải nhớ mục nằm ở nhóm nào.
@@ -46,7 +47,7 @@ export function MorePage() {
       {groups.map((group) => (
         <section key={group.title} className="flex flex-col gap-2">
           <h2 className="text-sm font-medium text-muted-foreground">{group.title}</h2>
-          <ul className="divide-y rounded-lg border">
+          <ul className="divide-y overflow-hidden rounded-lg border">
             {group.items.map((item) => (
               <li key={item.to}>
                 <MoreRow item={item} />
@@ -74,7 +75,7 @@ function MoreRow({ item }: { item: UserNavItem }) {
 
   return (
     <Link to={item.to} className="flex min-h-12 items-center gap-3 px-4 hover:bg-muted">
-      <item.icon className="size-5 text-primary" aria-hidden />
+      <item.icon className={cn("size-5", item.iconClassName)} aria-hidden />
       <span className="flex-1">{item.label}</span>
       <ChevronRightIcon className="size-4 text-muted-foreground" aria-hidden />
     </Link>
