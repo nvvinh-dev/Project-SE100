@@ -155,6 +155,7 @@ builder.Services.AddScoped<IAITaskPlanDraftService, AITaskPlanDraftService>();
 
 builder.Services.AddScoped<INotificationService, NotificationService>();
 builder.Services.AddScoped<INotificationInboxService, NotificationInboxService>();
+builder.Services.AddScoped<TimeNotificationService>();
 
 // Kho lưu tệp ảnh riêng tư: thư mục trên máy khi phát triển, test; Supabase Storage khi demo (D-57).
 builder.Services.AddFileStorage(builder.Configuration);
