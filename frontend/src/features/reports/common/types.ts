@@ -12,10 +12,12 @@ export interface ReportFilter {
 /** Thông tin tóm tắt mùa vụ trong báo cáo (FR-RPT-03, BR-RPT-03). */
 export interface ReportSeasonSummary {
   seasonId: string;
+  seasonCode: string;
   plotId: string;
   plotCode: string;
   plotLocationDescription?: string | null;
   cropId: string;
+  cropCode: string;
   cropName: string;
   yieldUnit: Unit;
   areaM2: number;

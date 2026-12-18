@@ -29,9 +29,11 @@ interface ProtectedImageProps {
 export function ProtectedImage({ src, version, alt, className, fallback = null, verifyAccess = false }: ProtectedImageProps) {
   const query = useQuery({
     queryKey: protectedImageKeys.image(src, version),
+    // Trình duyệt lưu ảnh theo URL trong một giờ, nên phiên bản phải có cả trong URL.
     queryFn: async ({ signal }) => {
       const response = await apiClient.get<Blob>(src, {
         responseType: "blob",
+        params: version ? { v: version } : undefined,
         signal,
         headers: verifyAccess ? { "Cache-Control": "no-cache" } : undefined,
       });

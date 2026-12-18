@@ -16,7 +16,9 @@ public sealed record VoidPaymentRequest(string Reason);
 /// <summary>Một lần thanh toán của giao dịch bán.</summary>
 public sealed record PaymentResponse(
     Guid Id,
+    string Code,
     Guid SaleId,
+    string SaleCode,
     decimal Amount,
     DateOnly PaymentDate,
     string? Note,

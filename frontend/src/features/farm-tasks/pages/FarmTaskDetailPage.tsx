@@ -145,6 +145,7 @@ export function FarmTaskDetailPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
+        code={task.code}
         title={title}
         description={formatSeasonName(task)}
         backTo="/tasks"

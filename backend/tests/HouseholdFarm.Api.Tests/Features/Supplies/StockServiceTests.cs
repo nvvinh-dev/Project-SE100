@@ -4,6 +4,7 @@ using HouseholdFarm.Api.Common.Responses;
 using HouseholdFarm.Api.Data;
 using HouseholdFarm.Api.Domain.Entities;
 using HouseholdFarm.Api.Domain.Enums;
+using HouseholdFarm.Api.Features.Notifications;
 using HouseholdFarm.Api.Features.Seasons;
 using HouseholdFarm.Api.Features.Supplies;
 using HouseholdFarm.Api.Tests.Infrastructure;
@@ -74,13 +75,16 @@ public class StockServiceTests(ApiFactory factory) : IClassFixture<ApiFactory>
         await using var db = factory.Postgres.CreateDbContext();
         var log = await db.AuditLogs.IgnoreQueryFilters().SingleAsync(l => l.EntityId == result.Id, ct);
         Assert.Equal(AuditActions.StockTransactionStockOut, log.Action);
+        var notice = await db.Notifications.IgnoreQueryFilters().SingleAsync(n => n.TargetId == arranged.Supply.Id, ct);
+        Assert.Equal(arranged.Household.MemberWithAllPermissions.Id, notice.RecipientId);
+        Assert.Equal($"LowStock:{arranged.Supply.Id}:{result.Id}", notice.DedupKey);
     }
 
     [Fact(DisplayName = "BR-TSK-08: gọi trong giao dịch của bên gọi rồi rollback thì không còn giao dịch kho")]
     public async Task StockOut_InCallerTransaction_RollsBack()
     {
         var ct = TestContext.Current.CancellationToken;
-        var arranged = await ArrangeAsync(ct, stock: 10m, unitCost: 1000m);
+        var arranged = await ArrangeAsync(ct, stock: 10m, unitCost: 1000m, minStockLevel: 8m);
         await using var scope = ScopeFor(arranged.Household.Owner, []);
 
         await using (var callerTransaction = await scope.Db.Database.BeginTransactionAsync(ct))
@@ -94,6 +98,8 @@ public class StockServiceTests(ApiFactory factory) : IClassFixture<ApiFactory>
         }
 
         Assert.Equal(10m, await StockAsync(arranged, ct));
+        await using var db = factory.Postgres.CreateDbContext();
+        Assert.False(await db.Notifications.IgnoreQueryFilters().AnyAsync(n => n.TargetId == arranged.Supply.Id, ct));
     }
 
     [Fact(DisplayName = "Chú thích (6): Thành viên không có Kho, được phân công, ghi vật tư của công việc vẫn xuất được")]
@@ -269,7 +275,7 @@ public class StockServiceTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var warnings = new WarningCollector();
         var audit = new AuditLogger(db, currentUser, clock, Options.Create(new JsonOptions()));
         var ledger = new StockLedger(db, warnings);
-        var operations = new StockOperations(db, currentUser, clock, audit, ledger);
+        var operations = new StockOperations(db, currentUser, clock, audit, ledger, new NotificationService(db, currentUser));
         var service = new StockService(db, currentUser, clock, new SeasonStateGuard(db, currentUser), ledger, operations);
         return new ServiceScope(db, service, warnings);
     }

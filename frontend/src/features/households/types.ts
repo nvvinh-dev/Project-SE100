@@ -41,6 +41,7 @@ export interface ChangeHouseholdSettingsRequest {
 /** Chi tiết một người trong hộ, chỉ Chủ hộ xem. */
 export interface MemberResponse {
   id: string;
+  code: string | null;
   fullName: string;
   phone: string;
   role: UserRole;
@@ -54,6 +55,7 @@ export interface MemberResponse {
 /** Một dòng danh sách. Thành viên hộ chỉ nhận họ tên, vai trò; trang danh sách chỉ dành cho Chủ hộ nên luôn đủ. */
 export interface MemberListItem {
   id: string;
+  code: string | null;
   fullName: string;
   phone: string | null;
   role: UserRole;
@@ -61,6 +63,8 @@ export interface MemberListItem {
   canManageFinance: boolean | null;
   canCloseSeason: boolean | null;
   isLocked: boolean | null;
+  /** Đổi mỗi lần người đó đổi ảnh đại diện, `null` khi chưa có ảnh. */
+  avatarVersion: string | null;
 }
 
 /** Tham số danh sách; `sort`: `fullName` (mặc định), `createdAt`, thêm `-` để giảm dần. */
@@ -107,10 +111,12 @@ export interface ResetMemberPasswordRequest {
 export interface MemberSeasonAssignmentItem {
   id: string;
   seasonId: string;
+  seasonCode: string;
   plotId: string;
   plotCode: string;
   plotLocationDescription: string | null;
   cropId: string;
+  cropCode: string;
   cropName: string;
   startDate: string;
   expectedHarvestDate: string;

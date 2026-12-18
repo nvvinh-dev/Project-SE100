@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 import { AccountMenu } from "@/app/layouts/AccountMenu";
 import { AppBrand } from "@/app/layouts/AppBrand";
+import { NotificationBell } from "@/features/notifications/components/NotificationBell";
 import type { CurrentUserResponse } from "@/lib/auth/types";
 import { homePathFor } from "@/lib/auth/home-path";
 import { cn } from "@/lib/utils";
@@ -34,7 +35,7 @@ export function AppHeader({ user, hasSidebar }: { user: CurrentUserResponse; has
             brand
           )}
         </div>
-        {/* Chuông thông báo (FR-NTF-01) đặt ở đây, trước menu tài khoản. */}
+        <NotificationBell />
         <AccountMenu user={user} />
       </div>
     </header>

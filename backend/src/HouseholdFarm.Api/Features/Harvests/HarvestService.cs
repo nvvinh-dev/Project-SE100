@@ -62,8 +62,10 @@ public sealed class HarvestService(
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
             var pattern = SearchPatterns.Contains(query.Search);
+            var prefix = query.Search.Trim().ToUpperInvariant();
             harvests = harvests.Where(h =>
-                EF.Functions.ILike(h.Season.Crop.Name, pattern, SearchPatterns.EscapeCharacter)
+                h.Code.StartsWith(prefix)
+                || EF.Functions.ILike(h.Season.Crop.Name, pattern, SearchPatterns.EscapeCharacter)
                 || EF.Functions.ILike(h.Season.Plot.Code, pattern, SearchPatterns.EscapeCharacter)
                 || (h.Note != null && EF.Functions.ILike(h.Note, pattern, SearchPatterns.EscapeCharacter)));
         }
@@ -74,7 +76,9 @@ public sealed class HarvestService(
             .ThenBy(h => h.Id)
             .Select(h => new HarvestRecordListItem(
                 h.Id,
+                h.Code,
                 h.SeasonId,
+                h.Season.Code,
                 h.Season.Crop.Name,
                 h.Season.Plot.Code,
                 h.Season.Plot.LocationDescription,
@@ -360,7 +364,9 @@ public sealed class HarvestService(
             .Select(h => new
             {
                 h.Id,
+                h.Code,
                 h.SeasonId,
+                SeasonCode = h.Season.Code,
                 CropName = h.Season.Crop.Name,
                 PlotCode = h.Season.Plot.Code,
                 PlotLocationDescription = h.Season.Plot.LocationDescription,
@@ -392,6 +398,7 @@ public sealed class HarvestService(
                 .OrderByDescending(l => l.Sale.SaleDate)
                 .Select(l => new HarvestLinkedSaleItem(
                     l.SaleId,
+                    l.Sale.Code,
                     l.Sale.SaleDate,
                     l.Sale.Quantity,
                     l.Sale.Customer == null ? null : l.Sale.Customer.Name,
@@ -401,7 +408,9 @@ public sealed class HarvestService(
 
         return new HarvestRecordResponse(
             data.Id,
+            data.Code,
             data.SeasonId,
+            data.SeasonCode,
             data.CropName,
             data.PlotCode,
             data.PlotLocationDescription,

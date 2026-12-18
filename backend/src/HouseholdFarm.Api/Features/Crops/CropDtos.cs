@@ -35,6 +35,7 @@ public sealed record UpdateCropRequest(
 /// <param name="YieldUnitLocked">Cây đã có phiếu thu hoạch (kể cả phiếu đã hủy) nên không đổi được đơn vị (BR-CAT-05).</param>
 public sealed record CropResponse(
     Guid Id,
+    string Code,
     string Name,
     CropGroup? Group,
     string? GroupOther,
@@ -47,6 +48,7 @@ public sealed record CropResponse(
 /// <summary>Một dòng của danh sách cây trồng. Với Nhân công chỉ có tên (BR-USR-14).</summary>
 public sealed record CropListItem(
     Guid Id,
+    string Code,
     string Name,
     CropGroup? Group,
     Unit? YieldUnit,

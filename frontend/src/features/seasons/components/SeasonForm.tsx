@@ -32,7 +32,7 @@ interface SeasonFormProps {
   pending: boolean;
   backTo: string;
   seasonStatus?: SeasonStatus;
-  selectedCropFallback?: { id: string; name: string; yieldUnit: string };
+  selectedCropFallback?: { id: string; code: string; name: string; yieldUnit: string };
   notice?: ReactNode;
 }
 

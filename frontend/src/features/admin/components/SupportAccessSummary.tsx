@@ -80,6 +80,7 @@ export function SupportAccessSummary({ summary }: { summary: HouseholdSupportSum
             <li key={crop.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
               <span className="min-w-0 break-words">
                 {crop.name}
+                <span className="block font-mono text-sm text-muted-foreground">{crop.code}</span>
                 <span className="block text-sm text-muted-foreground">
                   {cropGroupLabels[crop.group]} · {unitLabels[crop.yieldUnit]}
                 </span>
@@ -96,6 +97,7 @@ export function SupportAccessSummary({ summary }: { summary: HouseholdSupportSum
             <li key={season.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
               <span className="min-w-0 break-words">
                 {formatSeasonName(season)}
+                <span className="block font-mono text-sm text-muted-foreground">{season.code}</span>
                 <span className="block text-sm text-muted-foreground">
                   <DateText value={season.startDate} /> – <DateText value={season.expectedHarvestDate} />
                 </span>

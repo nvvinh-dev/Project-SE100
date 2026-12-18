@@ -54,6 +54,7 @@ public sealed class ProduceStockAdjustmentService(
             .Select(a => new ProduceStockAdjustmentResponse(
                 a.Id,
                 a.SeasonId,
+                a.Season.Code,
                 a.Season.Crop.Name,
                 a.Season.Plot.Code,
                 a.Season.Plot.LocationDescription,
@@ -211,6 +212,7 @@ public sealed class ProduceStockAdjustmentService(
             .Select(a => new ProduceStockAdjustmentResponse(
                 a.Id,
                 a.SeasonId,
+                a.Season.Code,
                 a.Season.Crop.Name,
                 a.Season.Plot.Code,
                 a.Season.Plot.LocationDescription,

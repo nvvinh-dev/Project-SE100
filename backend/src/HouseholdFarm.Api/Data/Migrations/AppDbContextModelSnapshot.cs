@@ -123,6 +123,11 @@ namespace HouseholdFarm.Api.Data.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("access_failed_count");
 
+                    b.Property<string>("AvatarObjectKey")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("avatar_object_key");
+
                     b.Property<bool>("CanCloseSeason")
                         .HasColumnType("boolean")
                         .HasColumnName("can_close_season");

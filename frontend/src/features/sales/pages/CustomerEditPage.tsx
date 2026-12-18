@@ -57,7 +57,7 @@ export function CustomerEditPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title={`Sửa khách hàng ${customer.data.name}`} backTo="/customers" />
+      <PageHeader code={customer.data.code} title={`Sửa khách hàng ${customer.data.name}`} backTo="/customers" />
       <CustomerForm
         key={`${id}:${formKey}`}
         defaultValues={customerToFormValues(customer.data)}

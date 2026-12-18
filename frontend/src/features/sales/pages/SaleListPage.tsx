@@ -1,3 +1,4 @@
+import { SearchFilterBar } from "@/components/common/SearchFilterBar";
 import { PlusIcon } from "lucide-react";
 import { Link, useSearchParams } from "react-router";
 import { DataList } from "@/components/common/DataList";
@@ -35,7 +36,7 @@ export function SaleListPage() {
   const customers = useCustomers({ pageSize: 100 });
 
   const isFiltered = Boolean(
-    query.seasonId || query.customerId || query.channel || query.paymentStatus || query.from || query.to,
+    query.search || query.seasonId || query.customerId || query.channel || query.paymentStatus || query.from || query.to,
   );
   const createLink = (
     <Link to="/sales/new" className={buttonVariants({ className: "min-h-11" })}>
@@ -47,6 +48,7 @@ export function SaleListPage() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader title="Bán hàng" backTo="/more" action={createLink} />
+      <SearchFilterBar search={query.search ?? ""} onSearchChange={(search) => updateParams({ search })} searchPlaceholder="Tìm theo tên hoặc mã" />
 
       <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
         <div className="flex flex-col gap-1.5">
@@ -65,7 +67,7 @@ export function SaleListPage() {
           id="filter-customer"
           label="Khách hàng"
           value={query.customerId}
-          options={(customers.data?.items ?? []).map((customer) => ({ value: customer.id, label: customer.name }))}
+          options={(customers.data?.items ?? []).map((customer) => ({ value: customer.id, label: customer.code + " · " + customer.name }))}
           onChange={(customerId) => updateParams({ customerId })}
         />
         <FilterSelect
@@ -131,6 +133,7 @@ export function SaleListPage() {
           <DataList
             items={sales.data.items}
             getKey={(item) => item.id}
+            getCode={(item) => item.code}
             getHref={(item) => `/sales/${item.id}`}
             title={(item) => seasonShortLabel(item)}
             subtitle={(item) => <Summary item={item} />}
@@ -170,6 +173,7 @@ function readQuery(params: URLSearchParams): SaleQuery {
   const to = params.get("to");
   return {
     page: Number.isInteger(page) && page > 1 ? page : 1,
+    search: params.get("search") || undefined,
     seasonId: params.get("seasonId") ?? undefined,
     customerId: params.get("customerId") ?? undefined,
     channel: pickEnum(params.get("channel"), salesChannels),
@@ -197,7 +201,7 @@ function FilterSelect<T extends string>({ id, label, value, options, onChange }:
       </label>
       <NativeSelect
         id={id}
-        className="w-full"
+        className={id === "filter-customer" ? "w-full font-mono" : "w-full"}
         value={value ?? ""}
         onChange={(event) => onChange(options.find((option) => option.value === event.target.value)?.value)}
       >

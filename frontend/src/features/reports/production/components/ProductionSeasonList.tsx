@@ -40,7 +40,7 @@ export function ProductionSeasonList({
         {items.map((item) => (
           <li key={item.season.seasonId} className="flex flex-col gap-2 rounded-lg border bg-card p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-medium">{seasonTitle(item)}</span>
+              <span className="font-medium">{seasonTitle(item)}<span className="block font-mono text-sm text-muted-foreground">{item.season.seasonCode}</span></span>
               <div className="flex flex-wrap items-center gap-1.5">
                 <ReportSeasonStatusBadge
                   status={item.season.status}
@@ -106,6 +106,7 @@ export function ProductionSeasonList({
         <Table>
           <TableHeader>
             <TableRow>
+              <TableHead>Mã</TableHead>
               <TableHead>Cây · Thửa</TableHead>
               <TableHead>Trạng thái</TableHead>
               <TableHead className="text-right">Diện tích</TableHead>
@@ -124,6 +125,7 @@ export function ProductionSeasonList({
           <TableBody>
             {items.map((item) => (
               <TableRow key={item.season.seasonId}>
+                <TableCell className="font-mono">{item.season.seasonCode}</TableCell>
                 <TableCell className="font-medium">
                   <div className="flex flex-wrap items-center gap-2">
                     <span>{seasonTitle(item)}</span>

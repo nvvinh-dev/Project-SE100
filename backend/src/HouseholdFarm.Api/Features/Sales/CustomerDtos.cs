@@ -24,6 +24,7 @@ public sealed record UpdateCustomerRequest(
 /// <summary>Chi tiết một khách hàng.</summary>
 public sealed record CustomerResponse(
     Guid Id,
+    string Code,
     string Name,
     string? Phone,
     string? Note,
@@ -34,6 +35,7 @@ public sealed record CustomerResponse(
 /// <summary>Một dòng của danh sách khách hàng.</summary>
 public sealed record CustomerListItem(
     Guid Id,
+    string Code,
     string Name,
     string? Phone,
     RecordStatus Status);

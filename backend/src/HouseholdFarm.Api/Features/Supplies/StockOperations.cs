@@ -5,6 +5,7 @@ using HouseholdFarm.Api.Common.Time;
 using HouseholdFarm.Api.Data;
 using HouseholdFarm.Api.Domain.Entities;
 using HouseholdFarm.Api.Domain.Enums;
+using HouseholdFarm.Api.Features.Notifications;
 using Microsoft.EntityFrameworkCore;
 
 namespace HouseholdFarm.Api.Features.Supplies;
@@ -18,8 +19,28 @@ public sealed class StockOperations(
     ICurrentUser currentUser,
     IAppClock clock,
     IAuditLogger audit,
-    StockLedger ledger)
+    StockLedger ledger,
+    INotificationService notifications)
 {
+    public async Task CheckDecreaseAndNotifyAsync(
+        Supply supply, StockTransaction transaction, string action, CancellationToken ct)
+    {
+        var stock = await db.StockTransactions.StockQuantityOfAsync(supply.Id, ct);
+        var decrease = Math.Abs(transaction.Quantity);
+        await ledger.CheckDecreaseAsync(supply, stock, decrease, action, ct);
+
+        // BR-NTF-04: chỉ báo khi vừa xuống dưới ngưỡng, kể cả khi hủy giao dịch tăng tồn.
+        if (stock >= supply.MinStockLevel && stock - decrease < supply.MinStockLevel)
+        {
+            await notifications.NotifyAsync(new NotificationEvent(
+                NotificationType.LowStock,
+                supply.Id,
+                $"Vật tư {supply.Name} đã xuống dưới ngưỡng tối thiểu.",
+                NotificationAudience.ForStockManagers(),
+                $"LowStock:{supply.Id}:{transaction.Id}"), ct);
+        }
+    }
+
     /// <summary>
     /// BR-SUP-06: thêm giao dịch <c>Out</c>, đơn giá là giá bình quân hiện tại, giá bình quân không đổi.
     /// Bên gọi đã khóa dòng <c>seasons</c> rồi <c>supplies</c>. Lỗi: <c>INSUFFICIENT_STOCK</c>.
@@ -34,9 +55,6 @@ public sealed class StockOperations(
         Guid requestId,
         CancellationToken ct)
     {
-        var stock = await db.StockTransactions.StockQuantityOfAsync(supply.Id, ct);
-        await ledger.CheckDecreaseAsync(supply, stock, quantity, "xuất", ct);
-
         var transaction = new StockTransaction
         {
             SupplyId = supply.Id,
@@ -50,6 +68,7 @@ public sealed class StockOperations(
             Note = note,
             RequestId = requestId,
         };
+        await CheckDecreaseAndNotifyAsync(supply, transaction, "xuất", ct);
         db.StockTransactions.Add(transaction);
 
         audit.Log(AuditActions.StockTransactionStockOut, transaction.Id, oldValues: null, AuditValues(transaction), reason: null);
@@ -84,12 +103,10 @@ public sealed class StockOperations(
     /// </summary>
     public async Task VoidAsync(StockTransaction transaction, Supply supply, string reason, CancellationToken ct)
     {
-        var stock = await db.StockTransactions.StockQuantityOfAsync(supply.Id, ct);
-
         if (transaction.Quantity > 0)
         {
             await EnsureLastAsync(transaction, ct);
-            await ledger.CheckDecreaseAsync(supply, stock, transaction.Quantity, "hủy", ct);
+            await CheckDecreaseAndNotifyAsync(supply, transaction, "hủy", ct);
 
             // BR-SUP-10: không còn thao tác nào sau nó nên trả về đúng giá trước giao dịch.
             supply.AverageUnitCost = transaction.AverageUnitCostBefore;
@@ -97,6 +114,7 @@ public sealed class StockOperations(
         else
         {
             // BR-SUP-11: coi như nhập lại với đơn giá của chính giao dịch bị hủy.
+            var stock = await db.StockTransactions.StockQuantityOfAsync(supply.Id, ct);
             supply.AverageUnitCost = StockCosting.AverageAfterReceipt(
                 stock,
                 supply.AverageUnitCost,

@@ -1,6 +1,13 @@
 // Enum dùng chung, đúng tên trong glossary và trùng giá trị chuỗi backend gửi về.
 // Mỗi enum có mảng giá trị (dùng cho ô chọn, schema Zod) và kiểu union suy ra từ mảng đó.
 
+export const notificationTypes = [
+  "TaskAssigned", "TaskUpdated", "TaskCancelled", "TaskAccepted", "TaskRejected", "TaskCompleted",
+  "TaskDueSoon", "TaskOverdue", "TaskUnrecordedSupply", "LowStock", "HarvestUpcoming",
+  "SeasonAssigned", "PermissionsChanged",
+] as const;
+export type NotificationType = (typeof notificationTypes)[number];
+
 // Người dùng và phân quyền
 export const userRoles = ["Owner", "Member", "Worker", "SystemAdmin"] as const;
 export type UserRole = (typeof userRoles)[number];

@@ -418,26 +418,6 @@ public class FarmTaskAssignmentTests(ApiFactory factory) : IClassFixture<ApiFact
         Assert.Null((await db.FarmTaskAssignments.AsNoTracking().SingleAsync(ct)).AcceptedAt);
     }
 
-    [Fact(DisplayName = "BR-TSK-17: hai lần gửi đồng thời chỉ lưu đúng một lần từ chối và tối đa 5 ảnh")]
-    public async Task Reject_ConcurrentRequests_OnlyOneSetOfPhotos()
-    {
-        var ct = TestContext.Current.CancellationToken;
-        var (household, season) = await CreateSeasonAsync(ct);
-        var task = await CreateTaskAsync(factory.CreateClientFor(household.Owner), season.Id, household.Member.Id, ct);
-        var member = factory.CreateClientFor(household.Member);
-        var images = Enumerable.Repeat(StorageTestFiles.WebP(), 5).ToArray();
-        var responses = await Task.WhenAll(Enumerable.Range(0, 2).Select(_ =>
-            member.PostAsync($"{TasksPath}/{Id(task)}/reject", Rejection(Version(task), "Bận", images), ct)));
-        Assert.Single(responses, r => r.StatusCode == HttpStatusCode.NoContent);
-        await Assert.Single(responses, r => r.StatusCode == HttpStatusCode.UnprocessableEntity)
-            .AssertProblemAsync(HttpStatusCode.UnprocessableEntity, ErrorCodes.TaskInvalidState, ct);
-        await using var db = factory.Postgres.CreateDbContext(TestCurrentUser.For(household.Owner));
-        var photos = await db.FarmTaskAssignmentPhotos.ToListAsync(ct);
-        Assert.Equal(5, photos.Count);
-        var directory = Path.GetDirectoryName(Path.Combine(ApiFactory.StorageRoot, photos[0].ObjectKey))!;
-        Assert.Equal(5, Directory.EnumerateFiles(directory).Count());
-    }
-
     [Fact(DisplayName = "TC-31: chỉ Chủ hộ và người giao còn được phân công xem được ảnh và lịch sử từ chối")]
     public async Task TC31_HistoryAndEvidence_CheckSenderAndCurrentScope()
     {
@@ -524,6 +504,26 @@ public class FarmTaskAssignmentTests(ApiFactory factory) : IClassFixture<ApiFact
         Assert.Empty((await history.ReadJsonAsync(ct)).GetProperty("data").EnumerateArray());
         await (await client.GetAsync($"/api/farm-task-assignment-photos/{photo.Id}/content", ct))
             .AssertProblemAsync(HttpStatusCode.NotFound, ErrorCodes.NotFound, ct);
+    }
+
+    [Fact(DisplayName = "BR-TSK-17: hai lần gửi đồng thời chỉ lưu đúng một lần từ chối và tối đa 5 ảnh")]
+    public async Task Reject_ConcurrentRequests_OnlyOneSetOfPhotos()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (household, season) = await CreateSeasonAsync(ct);
+        var task = await CreateTaskAsync(factory.CreateClientFor(household.Owner), season.Id, household.Member.Id, ct);
+        var member = factory.CreateClientFor(household.Member);
+        var images = Enumerable.Repeat(StorageTestFiles.WebP(), 5).ToArray();
+        var responses = await Task.WhenAll(Enumerable.Range(0, 2).Select(_ =>
+            member.PostAsync($"{TasksPath}/{Id(task)}/reject", Rejection(Version(task), "Bận", images), ct)));
+        Assert.Single(responses, r => r.StatusCode == HttpStatusCode.NoContent);
+        await Assert.Single(responses, r => r.StatusCode == HttpStatusCode.UnprocessableEntity)
+            .AssertProblemAsync(HttpStatusCode.UnprocessableEntity, ErrorCodes.TaskInvalidState, ct);
+        await using var db = factory.Postgres.CreateDbContext(TestCurrentUser.For(household.Owner));
+        var photos = await db.FarmTaskAssignmentPhotos.ToListAsync(ct);
+        Assert.Equal(5, photos.Count);
+        var directory = Path.GetDirectoryName(Path.Combine(ApiFactory.StorageRoot, photos[0].ObjectKey))!;
+        Assert.Equal(5, Directory.EnumerateFiles(directory).Count());
     }
 
     private static MultipartFormDataContent Rejection(uint version, string reason, params byte[][] images)
