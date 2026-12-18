@@ -81,6 +81,29 @@ export function formatWeekdayDate(instant: Date): string {
   return `${weekdayFormat.format(instant)}, ${dayMonthYearFormat.format(instant)}`;
 }
 
+const vietnamHourFormat = new Intl.DateTimeFormat("en-GB", { timeZone: VIETNAM_TIME_ZONE, hour: "numeric", hourCycle: "h23" });
+
+/** Lời chào theo buổi, tính theo giờ Việt Nam: trước 11 giờ "Chào buổi sáng", trước 14 giờ "buổi trưa", trước 18 giờ "buổi chiều", còn lại "buổi tối". */
+export function greetingOf(instant: Date): string {
+  const hour = Number(vietnamHourFormat.format(instant));
+  if (hour < 11) return "Chào buổi sáng";
+  if (hour < 14) return "Chào buổi trưa";
+  if (hour < 18) return "Chào buổi chiều";
+  return "Chào buổi tối";
+}
+
+/** Tên gọi trong họ tên tiếng Việt là chữ cuối: `Nguyễn Văn An` → `An`. */
+export function shortNameOf(fullName: string): string {
+  const words = fullName.trim().split(/\s+/);
+  return words[words.length - 1] ?? "";
+}
+
+/** Chữ cái đầu của tên gọi, viết hoa, cho ảnh đại diện khi chưa có ảnh: `Nguyễn Văn đức` → `Đ`. */
+export function initialOf(fullName: string): string {
+  const first = Array.from(shortNameOf(fullName).normalize("NFC"))[0] ?? "";
+  return first.toLocaleUpperCase("vi-VN");
+}
+
 // "en-CA" in ngày đúng dạng yyyy-MM-dd của ô <input type="date"> và của API.
 const isoDateFormat = new Intl.DateTimeFormat("en-CA", { timeZone: VIETNAM_TIME_ZONE });
 
