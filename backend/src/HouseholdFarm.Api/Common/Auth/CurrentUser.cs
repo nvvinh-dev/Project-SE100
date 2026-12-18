@@ -28,6 +28,9 @@ public sealed class CurrentUser : ICurrentUser
 
     public IReadOnlyList<Guid> AssignedSeasonIds { get; private set; } = [];
 
+    // D-57: chỉ đặt phạm vi đọc cho lệnh khôi phục, không đăng nhập hay cấp vai trò.
+    internal static CurrentUser ForFileRestore(Guid householdId) => new() { HouseholdId = householdId };
+
     internal void SignIn(
         Guid userId,
         Guid? householdId,

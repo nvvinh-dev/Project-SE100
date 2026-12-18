@@ -10,7 +10,10 @@ using HouseholdFarm.Api.Features.Seasons;
 using HouseholdFarm.Api.Tests.Common.Storage;
 using HouseholdFarm.Api.Tests.Features.Supplies;
 using HouseholdFarm.Api.Tests.Infrastructure;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace HouseholdFarm.Api.Tests.Features.FarmTasks;
 
@@ -631,6 +634,76 @@ public class FarmTaskAssignmentTests(ApiFactory factory) : IClassFixture<ApiFact
 
     private static void AssertRecipients(IEnumerable<Notification> notices, NotificationType type, params Guid[] expected) =>
         Assert.Equal(expected.Order(), notices.Where(n => n.Type == type).Select(n => n.RecipientId).Order());
+
+    [Fact(DisplayName = "D-57: khôi phục ảnh đại diện và ảnh từ chối của nhiều hộ, bỏ qua tệp thừa và tệp đã có")]
+    public async Task RestoreFiles_RegisteredSources_RestoreOnlyReferencedImagesAcrossHouseholds()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var root = Directory.CreateTempSubdirectory("farm-restore-");
+        try
+        {
+            var backup = Path.Combine(root.FullName, "backup");
+            await using var app = new StorageApiFactory(factory.Postgres, Path.Combine(root.FullName, "original"));
+            await using var restored = new StorageApiFactory(factory.Postgres, Path.Combine(root.FullName, "restored"));
+            await using var scope = app.Services.CreateAsyncScope();
+            var storage = scope.ServiceProvider.GetRequiredService<IFileStorage>();
+            var command = scope.ServiceProvider.GetRequiredService<FileBackup>();
+            var expected = new List<(HttpClient Client, string Path, byte[] Content)>();
+            for (var i = 0; i < 2; i++)
+            {
+                var (household, season) = await CreateSeasonAsync(ct);
+                using var owner = app.CreateClientFor(household.Owner);
+                using var member = app.CreateClientFor(household.Member);
+                var avatar = StorageTestFiles.Png();
+                using var upload = new MultipartFormDataContent();
+                upload.Add(new ByteArrayContent(avatar), "file", "avatar.png");
+                Assert.Equal(HttpStatusCode.OK, (await owner.PutAsync("/api/auth/avatar", upload, ct)).StatusCode);
+
+                var task = await CreateTaskAsync(owner, season.Id, household.Member.Id, ct);
+                var photo = StorageTestFiles.Jpeg();
+                using var body = Rejection(Version(task), "Bận", photo);
+                Assert.Equal(HttpStatusCode.NoContent, (await member.PostAsync($"{TasksPath}/{Id(task)}/reject", body, ct)).StatusCode);
+                await using var db = factory.Postgres.CreateDbContext(TestCurrentUser.For(household.Owner));
+                var proof = await db.FarmTaskAssignmentPhotos.SingleAsync(ct);
+                var reader = restored.CreateClientFor(household.Owner);
+                expected.Add((reader, $"/api/avatars/{household.Owner.Id}", avatar));
+                expected.Add((reader, $"/api/farm-task-assignment-photos/{proof.Id}/content", photo));
+            }
+
+            var orphan = ObjectKeys.ForAvatar(Guid.CreateVersion7(), ImageFormat.Png);
+            await storage.SaveAsync(orphan, StorageTestFiles.Png(), ct);
+            Assert.Equal(5, await command.BackupAsync(backup, ct));
+            await using var restoreScope = restored.Services.CreateAsyncScope();
+            var restore = restoreScope.ServiceProvider.GetRequiredService<FileBackup>();
+            Assert.Equal((4, 1), await restore.RestoreAsync(backup, ct));
+            var destination = restoreScope.ServiceProvider.GetRequiredService<IFileStorage>();
+            Assert.Null(await destination.ReadAsync(orphan, ct));
+            using var outsider = restored.CreateClientFor((await factory.CreateHouseholdAsync(ct)).Owner);
+            foreach (var (client, path, content) in expected)
+            {
+                Assert.Equal(content, await client.GetByteArrayAsync(path, ct));
+                await (await outsider.GetAsync(path, ct)).AssertProblemAsync(HttpStatusCode.NotFound, ErrorCodes.NotFound, ct);
+            }
+
+            Assert.Equal((0, 5), await restore.RestoreAsync(backup, ct));
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
+    }
+
+    private sealed class StorageApiFactory(PostgresFixture postgres, string root) : ApiFactory(postgres)
+    {
+        protected override void ConfigureWebHost(IWebHostBuilder builder)
+        {
+            base.ConfigureWebHost(builder);
+            builder.ConfigureAppConfiguration(config => config.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Storage:LocalRoot"] = root,
+            }));
+        }
+    }
 
     private static MultipartFormDataContent Rejection(uint version, string reason, params byte[][] images)
     {

@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using HouseholdFarm.Api.Common.Errors;
 using HouseholdFarm.Api.Domain.Entities;
 using HouseholdFarm.Api.Domain.Enums;
@@ -10,6 +11,38 @@ namespace HouseholdFarm.Api.Tests.Features.Notifications;
 public class NotificationInboxTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
     private const string Path = "/api/notifications";
+
+    [Fact(DisplayName = "TC-35: sau thu hồi phân công, thành viên vẫn đọc được thông báo nhưng không mở được mùa vụ")]
+    public async Task TC35_UnassignedMember_CanReadNotificationButCannotOpenSeason()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var household = await factory.CreateHouseholdAsync(ct);
+        var plot = await TestData.CreatePlotAsync(factory.Postgres, household, "TD001", ct);
+        var season = await TestData.CreateSeasonAsync(factory.Postgres, household, plot, SeasonStatus.InProgress, ct);
+        var owner = factory.CreateClientFor(household.Owner);
+        var member = factory.CreateClientFor(household.Member);
+        var assigned = await owner.PostAsJsonAsync("/api/season-assignments", new { seasonId = season.Id, userId = household.Member.Id }, ct);
+        Assert.Equal(HttpStatusCode.Created, assigned.StatusCode);
+        var assignmentId = (await assigned.ReadJsonAsync(ct)).GetProperty("data").GetProperty("id").GetGuid();
+        var seasonPath = $"/api/seasons/{season.Id}";
+        Assert.Equal(HttpStatusCode.OK, (await member.GetAsync(seasonPath, ct)).StatusCode);
+        var inbox = $"{Path}?type=SeasonAssigned";
+        var before = await member.GetAsync(inbox, ct);
+        var notice = Assert.Single((await before.ReadJsonAsync(ct)).GetProperty("data").EnumerateArray());
+        var id = notice.GetProperty("id").GetGuid();
+        Assert.Equal(season.Id, notice.GetProperty("targetId").GetGuid());
+        Assert.Null(notice.GetProperty("readAt").GetString());
+
+        var revoked = await owner.PostAsJsonAsync($"/api/season-assignments/{assignmentId}/unassign", new { confirmed = true }, ct);
+        Assert.Equal(HttpStatusCode.OK, revoked.StatusCode);
+        var read = await member.PostAsync($"{Path}/{id}/mark-as-read", null, ct);
+        Assert.Equal(HttpStatusCode.NoContent, read.StatusCode);
+        await (await member.GetAsync(seasonPath, ct)).AssertProblemAsync(HttpStatusCode.NotFound, ErrorCodes.NotFound, ct);
+        var after = await member.GetAsync(inbox, ct);
+        var retained = Assert.Single((await after.ReadJsonAsync(ct)).GetProperty("data").EnumerateArray());
+        Assert.Equal(id, retained.GetProperty("id").GetGuid());
+        Assert.NotNull(retained.GetProperty("readAt").GetString());
+    }
 
     [Fact(DisplayName = "BR-NTF-06: đếm toàn bộ chưa đọc, lấy 10 tin mới nhất kể cả đã đọc")]
     public async Task Summary_MoreThanTen_ReturnsLatestForCurrentUser()

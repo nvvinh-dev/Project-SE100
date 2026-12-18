@@ -6,7 +6,7 @@ namespace HouseholdFarm.Api.Common.Storage;
 /// </summary>
 public interface IFileReferenceSource
 {
-    /// <summary>Đọc trên mọi hộ, bỏ Global Query Filter: lệnh chạy ngoài yêu cầu của người dùng.</summary>
+    /// <summary>Liệt kê khóa đang dùng của mọi hộ cho lệnh khôi phục ngoài yêu cầu HTTP.</summary>
     IAsyncEnumerable<string> ListObjectKeysAsync(CancellationToken ct);
 }
 
