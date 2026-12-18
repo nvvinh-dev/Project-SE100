@@ -2,10 +2,12 @@ using HouseholdFarm.Api.Common.Auth;
 using HouseholdFarm.Api.Common.Errors;
 using HouseholdFarm.Api.Common.Persistence;
 using HouseholdFarm.Api.Common.Responses;
+using HouseholdFarm.Api.Common.Storage;
 using HouseholdFarm.Api.Common.Time;
 using HouseholdFarm.Api.Data;
 using HouseholdFarm.Api.Domain.Entities;
 using HouseholdFarm.Api.Domain.Enums;
+using HouseholdFarm.Api.Features.Notifications;
 using HouseholdFarm.Api.Features.Seasons;
 using HouseholdFarm.Api.Features.Supplies;
 using Microsoft.EntityFrameworkCore;
@@ -19,8 +21,28 @@ public sealed class FarmTaskService(
     IConfiguration configuration,
     ISeasonStateGuard seasonStateGuard,
     IStockService stockService,
-    IFarmTaskAssignmentService assignmentService) : IFarmTaskService
+    IFarmTaskAssignmentService assignmentService,
+    INotificationService notifications,
+    ImageFileReader imageReader,
+    IFileStorage storage,
+    ILogger<FarmTaskService> logger) : IFarmTaskService
 {
+    private async Task NotifyAssigneesAsync(IEnumerable<FarmTask> tasks, NotificationType type, CancellationToken ct)
+    {
+        // BR-NTF-03: mỗi việc trong nhóm lặp có người nhận và đích mở riêng.
+        foreach (var group in tasks.Where(t => t.AssigneeId.HasValue).GroupBy(t => t.SeasonId))
+        {
+            var items = group.Select(t => new AssigneeNotification(t.Id, t.AssigneeId!.Value, type switch
+            {
+                NotificationType.TaskAssigned => $"Bạn được giao công việc ngày {t.ScheduledDate:dd/MM/yyyy}.",
+                NotificationType.TaskUpdated => $"Công việc ngày {t.ScheduledDate:dd/MM/yyyy} đã được cập nhật.",
+                NotificationType.TaskCancelled => $"Công việc ngày {t.ScheduledDate:dd/MM/yyyy} đã bị hủy.",
+                _ => throw new ArgumentOutOfRangeException(nameof(type)),
+            })).ToList();
+            await notifications.NotifyAssigneesAsync(group.Key, type, items, ct);
+        }
+    }
+
     public async Task<PagedResult<FarmTaskListItem>> GetListAsync(FarmTaskQuery query, CancellationToken ct)
     {
         currentUser.EnsureHouseholdUser();
@@ -103,8 +125,10 @@ public sealed class FarmTaskService(
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
             var pattern = SearchPatterns.Contains(query.Search);
+            var prefix = query.Search.Trim().ToUpperInvariant();
             tasks = tasks.Where(t =>
-                EF.Functions.ILike(t.Season.Plot.Code, pattern, SearchPatterns.EscapeCharacter)
+                t.Code.StartsWith(prefix)
+                || EF.Functions.ILike(t.Season.Plot.Code, pattern, SearchPatterns.EscapeCharacter)
                 || EF.Functions.ILike(t.Season.Crop.Name, pattern, SearchPatterns.EscapeCharacter)
                 || (t.TypeOther != null && EF.Functions.ILike(t.TypeOther, pattern, SearchPatterns.EscapeCharacter))
                 || (t.Note != null && EF.Functions.ILike(t.Note, pattern, SearchPatterns.EscapeCharacter))
@@ -166,17 +190,21 @@ public sealed class FarmTaskService(
         bool includeUnrecordedSupplies) =>
         query.Select(t => new FarmTaskListItem(
             t.Id,
+            t.Code,
             t.SeasonId,
+            t.Season.Code,
             t.Season.PlotId,
             t.Season.Plot.Code,
             t.Season.Plot.LocationDescription,
             t.Season.CropId,
+            t.Season.Crop.Code,
             t.Season.Crop.Name,
             t.Type,
             t.TypeOther,
             t.ScheduledDate,
             t.PlannedDurationMinutes,
             t.AssigneeId,
+            t.Assignee == null ? null : t.Assignee.Code,
             t.Assignee != null ? t.Assignee.FullName : null,
             t.Status,
             (t.Status == FarmTaskStatus.Pending || t.Status == FarmTaskStatus.WaitingForSupply)
@@ -228,7 +256,7 @@ public sealed class FarmTaskService(
                 .Where(u => !u.IsLocked && (u.Role == UserRole.Owner || assignedIds.Contains(u.Id)))
                 .OrderBy(u => u.Role)
                 .ThenBy(u => u.FullName)
-                .Select(u => new FarmTaskAssigneeOption(u.Id, u.FullName, u.Role))
+                .Select(u => new FarmTaskAssigneeOption(u.Id, u.Code, u.FullName, u.Role))
                 .ToListAsync(ct);
         }
 
@@ -240,7 +268,7 @@ public sealed class FarmTaskService(
                 .Where(u => !u.IsLocked)
                 .OrderBy(u => u.Role)
                 .ThenBy(u => u.FullName)
-                .Select(u => new FarmTaskAssigneeOption(u.Id, u.FullName, u.Role))
+                .Select(u => new FarmTaskAssigneeOption(u.Id, u.Code, u.FullName, u.Role))
                 .ToListAsync(ct);
         }
 
@@ -261,7 +289,7 @@ public sealed class FarmTaskService(
             .Where(u => !u.IsLocked && (u.Role == UserRole.Owner || visibleAssignedIds.Contains(u.Id)))
             .OrderBy(u => u.Role)
             .ThenBy(u => u.FullName)
-            .Select(u => new FarmTaskAssigneeOption(u.Id, u.FullName, u.Role))
+            .Select(u => new FarmTaskAssigneeOption(u.Id, u.Code, u.FullName, u.Role))
             .ToListAsync(ct);
     }
 
@@ -318,6 +346,7 @@ public sealed class FarmTaskService(
         }
 
         db.FarmTasks.Add(task);
+        await NotifyAssigneesAsync([task], NotificationType.TaskAssigned, ct);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
 
@@ -394,6 +423,7 @@ public sealed class FarmTaskService(
         }
 
         db.FarmTasks.AddRange(createdTasks);
+        await NotifyAssigneesAsync(createdTasks, NotificationType.TaskAssigned, ct);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
 
@@ -411,11 +441,11 @@ public sealed class FarmTaskService(
             .Distinct()
             .ToList();
         var stockBySupply = await LoadStockLookupAsync(supplyIds, ct);
-        var createdByName = await GetUserDisplayNameAsync(loaded[0].CreatedById, ct);
+        var creator = await GetCreatorAsync(loaded[0].CreatedById, ct);
         var today = clock.Today;
 
         return loaded
-            .Select(t => MapOwnerOrMemberResponse(t, today, createdByName, stockBySupply))
+            .Select(t => MapOwnerOrMemberResponse(t, today, creator, stockBySupply))
             .ToList();
     }
 
@@ -532,7 +562,14 @@ public sealed class FarmTaskService(
                 var assignment = NewAssignment(assigneeId, assigneeRole!.Value, now);
                 assignment.FarmTaskId = task.Id;
                 db.FarmTaskAssignments.Add(assignment);
+                await NotifyAssigneesAsync([task], NotificationType.TaskAssigned, ct);
             }
+        }
+        else if (db.Entry(task).State == EntityState.Modified ||
+                 db.ChangeTracker.Entries<FarmTaskSupplyUsage>().Any(e =>
+                     e.Entity.FarmTaskId == task.Id && e.State != EntityState.Unchanged))
+        {
+            await NotifyAssigneesAsync([task], NotificationType.TaskUpdated, ct);
         }
 
         await SaveWithConcurrencyCheckAsync(ct);
@@ -580,6 +617,7 @@ public sealed class FarmTaskService(
 
         // BR-TSK-14: hủy công việc thì lần giao đang mở kết thúc.
         await assignmentService.CloseOpenAssignmentsAsync([task.Id], ct);
+        await NotifyAssigneesAsync([task], NotificationType.TaskCancelled, ct);
 
         await SaveWithConcurrencyCheckAsync(ct);
         await tx.CommitAsync(ct);
@@ -643,6 +681,7 @@ public sealed class FarmTaskService(
         }
 
         await assignmentService.CloseOpenAssignmentsAsync(cancellableTasks.Select(t => t.Id).ToList(), ct);
+        await NotifyAssigneesAsync(cancellableTasks, NotificationType.TaskCancelled, ct);
 
         await SaveWithConcurrencyCheckAsync(ct);
         await tx.CommitAsync(ct);
@@ -772,7 +811,8 @@ public sealed class FarmTaskService(
             await ApplyActualSuppliesAsync(task, targetStatus, request.PerformedDate, request.Supplies, request.Reason, ct);
         }
 
-        if (task.Status != FarmTaskStatus.Done && targetStatus == FarmTaskStatus.Done)
+        var completing = task.Status != FarmTaskStatus.Done && targetStatus == FarmTaskStatus.Done;
+        if (completing)
         {
             task.CompletedAt = clock.UtcNow;
 
@@ -790,11 +830,109 @@ public sealed class FarmTaskService(
         task.FieldNote = TrimToNull(request.FieldNote);
 
         await SaveWithConcurrencyCheckAsync(ct);
+        if (completing)
+        {
+            await notifications.NotifyAsync(new NotificationEvent(
+                NotificationType.TaskCompleted, task.Id, "Công việc đã hoàn thành.",
+                NotificationAudience.ForUsersAndOwner(task.SeasonId, openAssignment?.AssignedById)), ct);
+
+            // BR-TSK-13: xét sau khi lưu các lần xuất trong cùng giao dịch ghi kết quả.
+            if (await db.FarmTaskSupplyUsages.AnyAsync(u => u.FarmTaskId == task.Id &&
+                u.PlannedQuantity != null && (u.StockTransactionId == null || u.StockTransaction!.VoidedAt != null), ct))
+            {
+                await notifications.NotifyAsync(new NotificationEvent(
+                    NotificationType.TaskUnrecordedSupply, task.Id, "Công việc đã hoàn thành còn vật tư dự kiến chưa ghi.",
+                    NotificationAudience.ForTaskSupplyRecorders(task.SeasonId, task.CreatedById, task.AssigneeId)), ct);
+            }
+
+            await db.SaveChangesAsync(ct);
+        }
+
         await tx.CommitAsync(ct);
 
         var loaded = await LoadTaskQuery().AsNoTracking().FirstAsync(t => t.Id == task.Id, ct);
         return await BuildDetailResultForCurrentUserAsync(loaded, ct);
     }
+
+    public async Task RejectAsync(Guid id, RejectFarmTaskRequest request, CancellationToken ct)
+    {
+        currentUser.EnsureHouseholdUser();
+        var task = await db.FarmTasks.AsNoTracking().VisibleTo(currentUser)
+            .SingleOrDefaultAsync(t => t.Id == id, ct)
+            ?? throw AppException.NotFound("công việc");
+        var userId = currentUser.UserId;
+        if (currentUser.Role == UserRole.Owner || task.AssigneeId != userId)
+        {
+            if (currentUser.Role != UserRole.Owner && await db.FarmTaskAssignments.AnyAsync(
+                    a => a.FarmTaskId == id && a.AssigneeId == userId, ct))
+            {
+                throw AssignmentEnded();
+            }
+
+            throw new AppException(ErrorCodes.Forbidden, "Chỉ người được giao việc mới từ chối được việc này.");
+        }
+
+        var assignmentId = await db.FarmTaskAssignments.AsNoTracking()
+            .Where(a => a.FarmTaskId == id && a.AssigneeId == userId
+                && (a.Status == FarmTaskAssignmentStatus.Pending || a.Status == FarmTaskAssignmentStatus.Accepted))
+            .Select(a => (Guid?)a.Id).SingleOrDefaultAsync(ct) ?? throw AssignmentEnded();
+
+        // BR-GEN-16: không giữ khóa khi tải ảnh. Tệp mới tự được dọn nếu giao dịch thất bại.
+        var images = await imageReader.ReadEvidenceAsync(request.Photos, ct);
+        await using var files = new PendingFileChanges(storage, logger);
+        var photos = new List<FarmTaskAssignmentPhoto>();
+        foreach (var image in images)
+        {
+            var key = ObjectKeys.ForEvidence(task.HouseholdId, assignmentId, image.Format);
+            await files.SaveAsync(key, image, ct);
+            photos.Add(new FarmTaskAssignmentPhoto
+            {
+                AssignmentId = assignmentId,
+                ObjectKey = key,
+                ContentType = ObjectKeys.ContentTypeOf(key),
+                SizeBytes = image.Content.Length,
+            });
+        }
+
+        // BR-TSK-17: khóa cùng thứ tự với nhận việc, kiểm tra lại đúng lần giao sau khi tải ảnh.
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var seasonStatus = await LockSeasonAsync(task.SeasonId, ct);
+        await LockFarmTaskAsync(id, ct);
+        var assignment = await FindOpenAssignmentAsync(id, ct);
+        if (assignment is null || assignment.Id != assignmentId || assignment.AssigneeId != userId)
+        {
+            throw AssignmentEnded();
+        }
+
+        var current = await db.FarmTasks.VisibleTo(currentUser).SingleOrDefaultAsync(t => t.Id == id, ct)
+            ?? throw AppException.NotFound("công việc");
+        if (current.AssigneeId != userId || current.Status is not (FarmTaskStatus.Pending or FarmTaskStatus.WaitingForSupply))
+        {
+            throw AssignmentEnded();
+        }
+
+        if (seasonStatus is not (SeasonStatus.Planned or SeasonStatus.InProgress))
+        {
+            throw new AppException(ErrorCodes.SeasonInvalidState,
+                "Chỉ từ chối được việc thuộc mùa vụ đang lên kế hoạch hoặc đang canh tác.");
+        }
+
+        db.Entry(current).Property(t => t.Version).OriginalValue = request.Version!.Value;
+        current.AssigneeId = null;
+        assignment.Status = FarmTaskAssignmentStatus.Rejected;
+        assignment.RejectedAt = clock.UtcNow;
+        assignment.RejectReason = request.Reason!.Trim();
+        db.FarmTaskAssignmentPhotos.AddRange(photos);
+        await notifications.NotifyAsync(new NotificationEvent(
+            NotificationType.TaskRejected, current.Id, "Người được giao đã từ chối công việc.",
+            NotificationAudience.ForUsersAndOwner(current.SeasonId, assignment.AssignedById)), ct);
+        await SaveWithConcurrencyCheckAsync(ct);
+        await tx.CommitAsync(ct);
+        await files.CompleteAsync(CancellationToken.None);
+    }
+
+    private static AppException AssignmentEnded() =>
+        new(ErrorCodes.TaskInvalidState, "Lần giao việc này đã kết thúc, không từ chối được nữa.");
 
     public async Task<object> AcceptAsync(Guid id, CancellationToken ct)
     {
@@ -861,6 +999,9 @@ public sealed class FarmTaskService(
         {
             openAssignment.Status = FarmTaskAssignmentStatus.Accepted;
             openAssignment.AcceptedAt = clock.UtcNow;
+            await notifications.NotifyAsync(new NotificationEvent(
+                NotificationType.TaskAccepted, task.Id, "Người được giao đã nhận việc.",
+                NotificationAudience.ForUsersAndOwner(task.SeasonId, openAssignment.AssignedById)), ct);
             await SaveWithConcurrencyCheckAsync(ct);
         }
 
@@ -1046,13 +1187,17 @@ public sealed class FarmTaskService(
 
             return new WorkerFarmTaskResponse(
                 task.Id,
+                task.Code,
                 task.SeasonId,
+                task.Season.Code,
                 task.Season.PlotId,
                 task.Season.Plot.Code,
                 task.Season.Plot.LocationDescription,
                 task.Season.CropId,
+                task.Season.Crop.Code,
                 task.Season.Crop.Name,
                 task.AssigneeId,
+                task.Assignee?.Code,
                 task.Assignee?.FullName,
                 task.Type,
                 task.TypeOther,
@@ -1078,6 +1223,7 @@ public sealed class FarmTaskService(
         .Include(t => t.Season).ThenInclude(s => s.Plot)
         .Include(t => t.Season).ThenInclude(s => s.Crop)
         .Include(t => t.Assignee)
+        .Include(t => t.SupplyUsages).ThenInclude(u => u.StockTransaction)
         .Include(t => t.SupplyUsages).ThenInclude(u => u.Supply)
         .Include(t => t.Assignments.Where(a =>
                 a.Status == FarmTaskAssignmentStatus.Pending || a.Status == FarmTaskAssignmentStatus.Accepted))
@@ -1212,9 +1358,9 @@ public sealed class FarmTaskService(
     {
         var supplyIds = task.SupplyUsages.Select(u => u.SupplyId).Distinct().ToList();
         var stockBySupply = await LoadStockLookupAsync(supplyIds, ct);
-        var createdByName = await GetUserDisplayNameAsync(task.CreatedById, ct);
+        var creator = await GetCreatorAsync(task.CreatedById, ct);
 
-        return MapOwnerOrMemberResponse(task, today, createdByName, stockBySupply);
+        return MapOwnerOrMemberResponse(task, today, creator, stockBySupply);
     }
 
     private async Task<IReadOnlyDictionary<Guid, SupplyStockResponse>> LoadStockLookupAsync(
@@ -1230,18 +1376,20 @@ public sealed class FarmTaskService(
         return stocks.ToDictionary(s => s.SupplyId);
     }
 
-    private async Task<string?> GetUserDisplayNameAsync(Guid userId, CancellationToken ct) =>
+    private sealed record TaskCreator(string FullName, string? Code);
+
+    private async Task<TaskCreator?> GetCreatorAsync(Guid userId, CancellationToken ct) =>
         await db.Users
             .AsNoTracking()
             .InCurrentHousehold(currentUser)
             .Where(u => u.Id == userId)
-            .Select(u => u.FullName)
+            .Select(u => new TaskCreator(u.FullName, u.Code))
             .FirstOrDefaultAsync(ct);
 
     private static FarmTaskResponse MapOwnerOrMemberResponse(
         FarmTask task,
         DateOnly today,
-        string? createdByName,
+        TaskCreator? creator,
         IReadOnlyDictionary<Guid, SupplyStockResponse> stockBySupply)
     {
         var supplies = task.SupplyUsages
@@ -1258,6 +1406,7 @@ public sealed class FarmTaskService(
                     u.PlannedQuantity,
                     u.ActualQuantity,
                     u.StockTransactionId,
+                    u.StockTransaction?.Code,
                     stock?.StockQuantity ?? 0m,
                     stock?.MinStockLevel ?? 0m);
             })
@@ -1265,13 +1414,17 @@ public sealed class FarmTaskService(
 
         return new FarmTaskResponse(
             task.Id,
+            task.Code,
             task.SeasonId,
+            task.Season.Code,
             task.Season.PlotId,
             task.Season.Plot.Code,
             task.Season.Plot.LocationDescription,
             task.Season.CropId,
+            task.Season.Crop.Code,
             task.Season.Crop.Name,
             task.AssigneeId,
+            task.Assignee?.Code,
             task.Assignee?.FullName,
             task.Type,
             task.TypeOther,
@@ -1289,7 +1442,8 @@ public sealed class FarmTaskService(
             task.RecurrenceGroupId,
             task.CreatedAt,
             task.CreatedById,
-            createdByName,
+            creator?.Code,
+            creator?.FullName,
             task.UpdatedAt,
             task.Version,
             supplies,

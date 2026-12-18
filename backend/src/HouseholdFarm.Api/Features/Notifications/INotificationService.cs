@@ -11,7 +11,12 @@ public interface INotificationService
     /// trả về bản ghi cũ. Trả danh sách người nhận.
     /// </summary>
     Task<IReadOnlyList<Guid>> NotifyAsync(NotificationEvent notification, CancellationToken ct);
+
+    /// <summary>Gửi cho từng người được giao trong cùng mùa vụ, kiểm tra phạm vi một lần cho cả nhóm lặp.</summary>
+    Task NotifyAssigneesAsync(Guid seasonId, NotificationType type, IReadOnlyList<AssigneeNotification> items, CancellationToken ct);
 }
+
+public sealed record AssigneeNotification(Guid TaskId, Guid AssigneeId, string Message);
 
 /// <param name="Message">
 /// Câu hiển thị, tối đa 500 ký tự. Không chứa giá, tiền, tồn kho, số điện thoại, lý do riêng tư (BR-NTF-02).

@@ -185,6 +185,7 @@ public sealed class SupplyReportService(
             .Select(t => new
             {
                 t.Id,
+                t.Code,
                 t.SupplyId,
                 SeasonId = t.SeasonId!.Value,
                 t.TransactionDate,
@@ -257,6 +258,7 @@ public sealed class SupplyReportService(
                 var supply = supplyInfo[o.SupplyId];
                 return new SupplyManualOutItem(
                     o.Id,
+                    o.Code,
                     o.TransactionDate,
                     supply.Id,
                     supply.Code,

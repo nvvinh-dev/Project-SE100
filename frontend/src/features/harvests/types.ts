@@ -25,6 +25,7 @@ export interface VoidHarvestRecordRequest {
 
 export interface HarvestLinkedSaleItem {
   saleId: string;
+  saleCode: string;
   saleDate: string;
   quantity: number;
   customerName?: string | null;
@@ -33,7 +34,9 @@ export interface HarvestLinkedSaleItem {
 
 export interface HarvestRecordResponse {
   id: string;
+  code: string;
   seasonId: string;
+  seasonCode: string;
   cropName: string;
   plotCode: string;
   plotLocationDescription?: string | null;
@@ -54,7 +57,9 @@ export interface HarvestRecordResponse {
 
 export interface HarvestRecordListItem {
   id: string;
+  code: string;
   seasonId: string;
+  seasonCode: string;
   cropName: string;
   plotCode: string;
   plotLocationDescription?: string | null;
@@ -82,6 +87,7 @@ export interface ProduceStockOverviewQuery {
 
 export interface ProduceStockOverviewItem {
   seasonId: string;
+  seasonCode: string;
   cropName: string;
   plotCode: string;
   plotLocationDescription?: string | null;
@@ -113,6 +119,7 @@ export interface VoidProduceStockAdjustmentRequest {
 export interface ProduceStockAdjustmentResponse {
   id: string;
   seasonId: string;
+  seasonCode: string;
   cropName: string;
   plotCode: string;
   plotLocationDescription?: string | null;

@@ -33,6 +33,7 @@ public sealed record VoidHarvestRecordRequest(string Reason);
 /// <summary>Giao dịch bán đang liên kết với phiếu thu hoạch (chỉ hiển thị cho người có quyền tài chính).</summary>
 public sealed record HarvestLinkedSaleItem(
     Guid SaleId,
+    string SaleCode,
     DateOnly SaleDate,
     decimal Quantity,
     string? CustomerName,
@@ -41,7 +42,9 @@ public sealed record HarvestLinkedSaleItem(
 /// <summary>Chi tiết một phiếu thu hoạch (FR-HAR-03, FR-HAR-04).</summary>
 public sealed record HarvestRecordResponse(
     Guid Id,
+    string Code,
     Guid SeasonId,
+    string SeasonCode,
     string CropName,
     string PlotCode,
     string? PlotLocationDescription,
@@ -62,7 +65,9 @@ public sealed record HarvestRecordResponse(
 /// <summary>Một dòng của danh sách phiếu thu hoạch (FR-HAR-04).</summary>
 public sealed record HarvestRecordListItem(
     Guid Id,
+    string Code,
     Guid SeasonId,
+    string SeasonCode,
     string CropName,
     string PlotCode,
     string? PlotLocationDescription,
@@ -104,6 +109,7 @@ public sealed record HarvestRecordQuery : PageQuery
 /// <param name="Quantity">Lượng tồn hiện tại (= TotalHarvested - TotalSold - TotalAdjusted).</param>
 public record ProduceStockResponse(
     Guid SeasonId,
+    string SeasonCode,
     QualityGrade QualityGrade,
     decimal TotalHarvested,
     decimal TotalSold,
@@ -121,6 +127,7 @@ public sealed record ProduceStockOverviewQuery
 /// <summary>Một dòng tồn nông sản theo mùa vụ và loại chất lượng (FR-HAR-06).</summary>
 public sealed record ProduceStockOverviewItem(
     Guid SeasonId,
+    string SeasonCode,
     string CropName,
     string PlotCode,
     string? PlotLocationDescription,
@@ -152,6 +159,7 @@ public sealed record VoidProduceStockAdjustmentRequest(string Reason);
 public sealed record ProduceStockAdjustmentResponse(
     Guid Id,
     Guid SeasonId,
+    string SeasonCode,
     string CropName,
     string PlotCode,
     string? PlotLocationDescription,

@@ -122,6 +122,7 @@ public sealed record SupplyReconciliationItem(
 /// <param name="CreatedByName">Người ghi giao dịch.</param>
 public sealed record SupplyManualOutItem(
     Guid StockTransactionId,
+    string StockTransactionCode,
     DateOnly TransactionDate,
     Guid SupplyId,
     string SupplyCode,

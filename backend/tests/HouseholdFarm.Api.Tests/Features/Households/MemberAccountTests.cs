@@ -17,6 +17,33 @@ public class MemberAccountTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
     private const string MembersPath = "/api/members";
 
+    [Theory(DisplayName = "BR-NTF-03: chỉ báo người bị đổi vai trò hoặc quyền khi có thay đổi")]
+    [InlineData("change-role")]
+    [InlineData("change-permissions")]
+    public async Task ChangeAccess_RepeatSameValues_OnlyTargetNotifiedOnce(string action)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var household = await factory.CreateHouseholdAsync(ct);
+        var member = household.Member;
+        var client = factory.CreateClientFor(household.Owner);
+        var version = member.Version;
+        for (var i = 0; i < 2; i++)
+        {
+            object request = action == "change-role"
+                ? new { role = "Worker", version }
+                : new { canManageStock = true, canManageFinance = false, canCloseSeason = false, version };
+            var response = await client.PostAsJsonAsync($"{MembersPath}/{member.Id}/{action}", request, ct);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            version = (await response.ReadJsonAsync(ct)).GetProperty("data").GetProperty("version").GetUInt32();
+        }
+
+        await using var db = factory.Postgres.CreateDbContext();
+        var notice = await db.Notifications.IgnoreQueryFilters().SingleAsync(n => n.ActorId == household.Owner.Id, ct);
+        Assert.Equal(NotificationType.PermissionsChanged, notice.Type);
+        Assert.Equal(member.Id, notice.RecipientId);
+        Assert.Null(notice.TargetId);
+    }
+
     [Fact(DisplayName = "BR-USR-04, BR-USR-09: đổi Thành viên hộ có quyền sang Nhân công tắt ba quyền, thu hồi phiên, ghi nhật ký")]
     public async Task ChangeRole_MemberToWorker_RemovesPermissionsRevokesSessionsAndLogs()
     {

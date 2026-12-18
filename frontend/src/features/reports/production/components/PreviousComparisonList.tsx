@@ -77,7 +77,7 @@ export function PreviousComparisonList({
           return (
             <li key={item.season.seasonId} className="flex flex-col gap-2 rounded-lg border p-3">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <span className="font-medium">{formatSeasonName(item.season)}</span>
+                <span className="font-medium">{formatSeasonName(item.season)}<span className="block font-mono text-sm text-muted-foreground">{item.season.seasonCode}</span></span>
                 <span className="text-xs text-muted-foreground">
                   {comp?.previousSeasonLabel
                     ? `Mùa trước: ${comp.previousSeasonLabel}`

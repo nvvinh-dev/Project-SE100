@@ -3,6 +3,7 @@ import type {
   CancelRecurrenceGroupResponse,
   CreateFarmTaskRequest,
   FarmTaskAssigneeOption,
+  FarmTaskAssignmentListItem,
   FarmTaskDetail,
   FarmTaskListItem,
   FarmTaskQuery,
@@ -10,9 +11,18 @@ import type {
   FarmTaskResponse,
   RecordFarmTaskResultOutcome,
   RecordFarmTaskResultRequest,
+  RejectFarmTaskRequest,
   UpdateFarmTaskRequest,
 } from "@/features/farm-tasks/types";
 import { apiClient, type PageMeta, type ResponseEnvelope } from "@/lib/api-client";
+
+export async function rejectFarmTask(id: string, request: RejectFarmTaskRequest) {
+  const body = new FormData();
+  body.append("reason", request.reason);
+  body.append("version", String(request.version));
+  for (const photo of request.photos) body.append("photos", photo);
+  await apiClient.post(`/farm-tasks/${id}/reject`, body);
+}
 
 export interface FarmTaskPage {
   items: FarmTaskListItem[];
@@ -39,6 +49,14 @@ export async function getFarmTaskReminders(mine = false): Promise<FarmTaskRemind
 export async function getFarmTaskAssignees(seasonId?: string): Promise<FarmTaskAssigneeOption[]> {
   const response = await apiClient.get<ResponseEnvelope<FarmTaskAssigneeOption[]>>("/farm-tasks/assignees", {
     params: seasonId ? { seasonId } : undefined,
+  });
+  return response.data.data;
+}
+
+export async function getFarmTaskAssignments(farmTaskId: string, signal: AbortSignal) {
+  const response = await apiClient.get<ResponseEnvelope<FarmTaskAssignmentListItem[]>>("/farm-task-assignments", {
+    params: { farmTaskId },
+    signal,
   });
   return response.data.data;
 }

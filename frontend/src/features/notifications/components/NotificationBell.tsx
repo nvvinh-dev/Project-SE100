@@ -1,6 +1,7 @@
 import { BellIcon, CheckCheckIcon } from "lucide-react";
 import { useState, useSyncExternalStore } from "react";
 import { Link } from "react-router";
+import { useFormNavigation } from "@/app/layouts/page-context";
 import { illustrations } from "@/assets/illustrations";
 import { ErrorAlert } from "@/components/common/ErrorAlert";
 import { LoadingState } from "@/components/common/LoadingState";
@@ -20,6 +21,7 @@ function subscribeDesktop(onChange: () => void) {
 
 export function NotificationBell() {
   const [open, setOpen] = useState(false);
+  const { onLinkClick } = useFormNavigation();
   const isDesktop = useSyncExternalStore(subscribeDesktop, () => window.matchMedia(desktop).matches);
   const summary = useNotificationSummary();
   const markAll = useMarkAllAsRead();
@@ -70,8 +72,14 @@ export function NotificationBell() {
           </ul>
         )}
       </div>
-      <Link to="/notifications" onClick={() => setOpen(false)}
-        className="grid min-h-12 shrink-0 place-items-center border-t font-medium text-primary hover:underline">
+      <Link
+        to="/notifications"
+        onClick={(event) => {
+          setOpen(false);
+          onLinkClick(event);
+        }}
+        className="grid min-h-12 shrink-0 place-items-center border-t font-medium text-primary hover:underline"
+      >
         Xem tất cả thông báo
       </Link>
     </>

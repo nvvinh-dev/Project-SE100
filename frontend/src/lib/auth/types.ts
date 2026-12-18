@@ -8,6 +8,7 @@ export interface AccessTokenResponse {
 /** Người đang đăng nhập (`GET /api/auth/me`). */
 export interface CurrentUserResponse {
   id: string;
+  code: string | null;
   fullName: string;
   phone: string;
   role: UserRole;
@@ -17,6 +18,8 @@ export interface CurrentUserResponse {
   canManageStock: boolean;
   canManageFinance: boolean;
   canCloseSeason: boolean;
+  /** Đổi mỗi lần đổi ảnh đại diện, `null` khi chưa có ảnh (FR-AUTH-08). */
+  avatarVersion: string | null;
 }
 
 export interface CurrentUserHousehold {

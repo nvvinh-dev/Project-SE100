@@ -71,7 +71,8 @@ public sealed class StockService(
             ct);
 
         await SaveAsync(ownTransaction, ct);
-        return StockTransactionResponse.From(transaction);
+        return StockTransactionResponse.From(transaction,
+            await db.Seasons.Where(s => s.Id == seasonId).Select(s => s.Code).SingleAsync(ct));
     }
 
     public async Task VoidFarmTaskStockOutAsync(Guid stockTransactionId, string reason, CancellationToken ct)

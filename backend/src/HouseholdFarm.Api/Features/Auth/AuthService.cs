@@ -60,13 +60,15 @@ public sealed class AuthService(
         // UC-AUTH-01: chưa bắt đầu phiên, người dùng đăng nhập ở bước sau.
         return new CurrentUserResponse(
             owner.Id,
+            owner.Code,
             owner.FullName,
             phone,
             owner.Role,
             new CurrentUserHousehold(household.Code, household.Name),
             CanManageStock: false,
             CanManageFinance: false,
-            CanCloseSeason: false);
+            CanCloseSeason: false,
+            AvatarVersion: null);
     }
 
     public async Task<AuthSession> LoginAsync(LoginRequest request, CancellationToken ct)
@@ -222,13 +224,15 @@ public sealed class AuthService(
             .Where(u => u.Id == currentUser.UserId)
             .Select(u => new CurrentUserResponse(
                 u.Id,
+                u.Code,
                 u.FullName,
                 u.PhoneNumber!,
                 u.Role,
                 u.Household == null ? null : new CurrentUserHousehold(u.Household.Code, u.Household.Name),
                 u.CanManageStock,
                 u.CanManageFinance,
-                u.CanCloseSeason))
+                u.CanCloseSeason,
+                AvatarVersions.Of(u.AvatarObjectKey)))
             .SingleAsync(ct);
     }
 

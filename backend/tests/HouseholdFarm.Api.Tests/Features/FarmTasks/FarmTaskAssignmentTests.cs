@@ -2,10 +2,12 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using HouseholdFarm.Api.Common.Errors;
+using HouseholdFarm.Api.Common.Storage;
 using HouseholdFarm.Api.Domain.Entities;
 using HouseholdFarm.Api.Domain.Enums;
 using HouseholdFarm.Api.Features.FarmTasks;
 using HouseholdFarm.Api.Features.Seasons;
+using HouseholdFarm.Api.Tests.Common.Storage;
 using HouseholdFarm.Api.Tests.Features.Supplies;
 using HouseholdFarm.Api.Tests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
@@ -310,6 +312,17 @@ public class FarmTaskAssignmentTests(ApiFactory factory) : IClassFixture<ApiFact
         Assert.Equal(tasks.Count, assignments.Select(a => a.FarmTaskId).Distinct().Count());
         Assert.Single(assignments, a => a.Status == FarmTaskAssignmentStatus.Accepted);
         Assert.Equal(tasks.Count - 1, assignments.Count(a => a.Status == FarmTaskAssignmentStatus.Pending));
+
+        var cancelled = await owner.PostAsJsonAsync($"{TasksPath}/{Id(tasks[0])}/cancel",
+            new { includeRecurrenceGroup = true, version = Version(tasks[0]) }, ct);
+        Assert.Equal(HttpStatusCode.OK, cancelled.StatusCode);
+        var notices = await db.Notifications.ToListAsync(ct);
+        foreach (var task in tasks)
+        {
+            var target = notices.Where(n => n.TargetId == Id(task)).ToList();
+            AssertRecipients(target, NotificationType.TaskAssigned, household.Worker.Id);
+            AssertRecipients(target, NotificationType.TaskCancelled, household.Worker.Id);
+        }
     }
 
     [Fact(DisplayName = "BR-GEN-12: Hai yêu cầu nhận việc cùng lúc đều thành công, chỉ có một lần giao Đã nhận")]
@@ -345,6 +358,292 @@ public class FarmTaskAssignmentTests(ApiFactory factory) : IClassFixture<ApiFact
         var assignment = data.GetProperty("currentAssignment");
         Assert.Equal("Pending", assignment.GetProperty("status").GetString());
         Assert.Equal(household.Owner.FullName, assignment.GetProperty("assignedByName").GetString());
+    }
+
+    [Fact(DisplayName = "TC-29: từ chối sau khi nhận cần lý do, tối đa 5 ảnh, giữ thời điểm nhận và trả về chưa giao")]
+    public async Task TC29_RejectAccepted_ValidatesThenStoresEvidence()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (household, season) = await CreateSeasonAsync(ct);
+        var owner = factory.CreateClientFor(household.Owner);
+        var member = factory.CreateClientFor(household.Member);
+        var task = await CreateTaskAsync(owner, season.Id, household.Member.Id, ct);
+        var accepted = (await (await AcceptAsync(member, Id(task), ct)).ReadJsonAsync(ct)).GetProperty("data");
+        var path = $"{TasksPath}/{Id(task)}/reject";
+        await (await member.PostAsync(path, Rejection(Version(accepted), "   "), ct))
+            .AssertProblemAsync(HttpStatusCode.BadRequest, ErrorCodes.ValidationError, ct);
+        await (await member.PostAsync(path, Rejection(Version(accepted), "Bận", Enumerable.Repeat(StorageTestFiles.Jpeg(), 6).ToArray()), ct))
+            .AssertProblemAsync(HttpStatusCode.BadRequest, ErrorCodes.ValidationError, ct);
+        var response = await member.PostAsync(path,
+            Rejection(Version(accepted), "  Đường ngập  ", StorageTestFiles.Jpeg(), StorageTestFiles.Png()), ct);
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        await using var db = factory.Postgres.CreateDbContext(TestCurrentUser.For(household.Owner));
+        var stored = await db.FarmTasks.SingleAsync(ct);
+        Assert.Null(stored.AssigneeId);
+        Assert.Equal(FarmTaskStatus.Pending, stored.Status);
+        var assignment = await db.FarmTaskAssignments.Include(a => a.Photos).SingleAsync(ct);
+        Assert.Equal(FarmTaskAssignmentStatus.Rejected, assignment.Status);
+        Assert.NotNull(assignment.RejectedAt);
+        Assert.Equal(accepted.GetProperty("currentAssignment").GetProperty("acceptedAt").GetDateTime(), assignment.AcceptedAt);
+        Assert.Equal("Đường ngập", assignment.RejectReason);
+        Assert.Equal(2, assignment.Photos.Count);
+        Assert.Contains(assignment.Photos, p => p.ContentType == "image/png");
+        foreach (var photo in assignment.Photos)
+        {
+            Assert.True(ObjectKeys.IsEvidenceOf(photo.ObjectKey, household.Household.Id, assignment.Id));
+            Assert.True(File.Exists(Path.Combine(ApiFactory.StorageRoot, photo.ObjectKey)));
+        }
+        Assert.Equal(HttpStatusCode.OK, (await member.GetAsync($"{TasksPath}/{Id(task)}", ct)).StatusCode);
+        await (await member.PostAsync(path, Rejection(Version(accepted), "Bận"), ct))
+            .AssertProblemAsync(HttpStatusCode.UnprocessableEntity, ErrorCodes.TaskInvalidState, ct);
+    }
+
+    [Fact(DisplayName = "TC-30: ảnh giả, quá 5 MB và phiên bản cũ không làm mất lần giao hoặc để lại tệp")]
+    public async Task TC30_Reject_InvalidEvidenceOrStaleVersion_KeepsAssignment()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (household, season) = await CreateSeasonAsync(ct);
+        var owner = factory.CreateClientFor(household.Owner);
+        var worker = factory.CreateClientFor(household.Worker);
+        var task = await CreateTaskAsync(owner, season.Id, household.Worker.Id, ct);
+        var path = $"{TasksPath}/{Id(task)}/reject";
+        await (await owner.PostAsync(path, Rejection(Version(task), "Bận"), ct))
+            .AssertProblemAsync(HttpStatusCode.Forbidden, ErrorCodes.Forbidden, ct);
+        foreach (var file in new[] { StorageTestFiles.Pdf(), StorageTestFiles.Jpeg(5 * 1024 * 1024 + 1) })
+        {
+            await (await worker.PostAsync(path, Rejection(Version(task), "Bận", file), ct))
+                .AssertProblemAsync(HttpStatusCode.BadRequest, ErrorCodes.FileInvalid, ct);
+        }
+        await (await worker.PostAsync(path, Rejection(Version(task) + 1, "Bận", StorageTestFiles.Jpeg()), ct))
+            .AssertProblemAsync(HttpStatusCode.Conflict, ErrorCodes.ConcurrencyConflict, ct);
+        await using var db = factory.Postgres.CreateDbContext(TestCurrentUser.For(household.Owner));
+        var assignment = await db.FarmTaskAssignments.AsNoTracking().SingleAsync(ct);
+        Assert.Equal(FarmTaskAssignmentStatus.Pending, assignment.Status);
+        Assert.False(await db.FarmTaskAssignmentPhotos.AnyAsync(ct));
+        Assert.False(await db.Notifications.AnyAsync(n => n.Type == NotificationType.TaskRejected, ct));
+        var key = ObjectKeys.ForEvidence(household.Household.Id, assignment.Id, ImageFormat.Png);
+        var directory = Path.GetDirectoryName(Path.Combine(ApiFactory.StorageRoot, key))!;
+        Assert.False(Directory.Exists(directory) && Directory.EnumerateFiles(directory).Any());
+        Assert.Equal(HttpStatusCode.NoContent, (await worker.PostAsync(path, Rejection(Version(task), "Bận"), ct)).StatusCode);
+        await (await worker.GetAsync($"{TasksPath}/{Id(task)}", ct))
+            .AssertProblemAsync(HttpStatusCode.NotFound, ErrorCodes.NotFound, ct);
+        Assert.Null((await db.FarmTaskAssignments.AsNoTracking().SingleAsync(ct)).AcceptedAt);
+    }
+
+    [Fact(DisplayName = "TC-31: chỉ Chủ hộ và người giao còn được phân công xem được ảnh và lịch sử từ chối")]
+    public async Task TC31_HistoryAndEvidence_CheckSenderAndCurrentScope()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (household, season) = await CreateSeasonAsync(ct);
+        var sender = household.MemberWithAllPermissions;
+        await TestData.AssignMemberAsync(factory.Postgres, household, season, sender, ct);
+        var owner = factory.CreateClientFor(household.Owner);
+        var member = factory.CreateClientFor(sender);
+        var recipient = factory.CreateClientFor(household.Member);
+        var worker = factory.CreateClientFor(household.Worker);
+        var task = await CreateTaskAsync(member, season.Id, household.Member.Id, ct);
+        var historyPath = $"/api/farm-task-assignments?farmTaskId={Id(task)}";
+        var image = StorageTestFiles.Png();
+        var reject = await recipient.PostAsync($"{TasksPath}/{Id(task)}/reject",
+            Rejection(Version(task), "Đường ngập", image), ct);
+        Assert.Equal(HttpStatusCode.NoContent, reject.StatusCode);
+        var detail = (await (await owner.GetAsync($"{TasksPath}/{Id(task)}", ct)).ReadJsonAsync(ct)).GetProperty("data");
+        await UpdateAsync(owner, detail, household.Worker.Id, ct);
+
+        var all = await HistoryAsync(owner);
+        Assert.Equal(2, all.GetArrayLength());
+        Assert.Equal(household.Owner.Id, all[0].GetProperty("assignedById").GetGuid());
+        Assert.Equal("Pending", all[0].GetProperty("status").GetString());
+        var row = Assert.Single((await HistoryAsync(member)).EnumerateArray());
+        Assert.Equal(all[1].GetProperty("id").GetGuid(), row.GetProperty("id").GetGuid());
+        Assert.Equal(sender.FullName, row.GetProperty("assignedByName").GetString());
+        Assert.Equal(household.Member.FullName, row.GetProperty("assigneeName").GetString());
+        Assert.Equal("Rejected", row.GetProperty("status").GetString());
+        Assert.Equal("Đường ngập", row.GetProperty("rejectReason").GetString());
+        Assert.False(row.TryGetProperty("objectKey", out _));
+        var photoId = Assert.Single(row.GetProperty("photoIds").EnumerateArray()).GetGuid();
+        var photoPath = $"/api/farm-task-assignment-photos/{photoId}/content";
+        foreach (var client in new[] { owner, member })
+        {
+            var response = await client.GetAsync(photoPath, ct);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            Assert.Equal("image/png", response.Content.Headers.ContentType?.MediaType);
+            Assert.Equal(image, await response.Content.ReadAsByteArrayAsync(ct));
+            Assert.True(response.Headers.CacheControl?.Private);
+            Assert.Contains("Authorization", response.Headers.Vary);
+        }
+
+        Assert.Empty((await HistoryAsync(recipient)).EnumerateArray());
+        var outsider = factory.CreateClientFor((await factory.CreateHouseholdAsync(ct)).Owner);
+        foreach (var client in new[] { worker, outsider })
+        {
+            await (await client.GetAsync(historyPath, ct)).AssertProblemAsync(HttpStatusCode.NotFound, ErrorCodes.NotFound, ct);
+            await (await client.GetAsync(photoPath, ct)).AssertProblemAsync(HttpStatusCode.NotFound, ErrorCodes.NotFound, ct);
+        }
+        await (await recipient.GetAsync(photoPath, ct)).AssertProblemAsync(HttpStatusCode.NotFound, ErrorCodes.NotFound, ct);
+
+        await using var db = factory.Postgres.CreateDbContext(TestCurrentUser.For(household.Owner));
+        var assignment = await db.SeasonAssignments.SingleAsync(a => a.UserId == sender.Id && a.SeasonId == season.Id, ct);
+        var revoked = await owner.PostAsJsonAsync($"/api/season-assignments/{assignment.Id}/unassign", new { confirmed = true }, ct);
+        Assert.Equal(HttpStatusCode.OK, revoked.StatusCode);
+        await (await member.GetAsync(historyPath, ct)).AssertProblemAsync(HttpStatusCode.NotFound, ErrorCodes.NotFound, ct);
+        await (await member.GetAsync(photoPath, ct)).AssertProblemAsync(HttpStatusCode.NotFound, ErrorCodes.NotFound, ct);
+
+        async Task<JsonElement> HistoryAsync(HttpClient client)
+        {
+            var response = await client.GetAsync(historyPath, ct);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            return (await response.ReadJsonAsync(ct)).GetProperty("data");
+        }
+    }
+
+    [Fact(DisplayName = "BR-TSK-18: Thành viên cùng mùa vụ nhưng không giao việc không thấy lý do và ảnh")]
+    public async Task History_UnrelatedMemberInSameSeason_CannotReadEvidence()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (household, season) = await CreateSeasonAsync(ct);
+        var other = household.MemberWithAllPermissions;
+        await TestData.AssignMemberAsync(factory.Postgres, household, season, other, ct);
+        var task = await CreateTaskAsync(factory.CreateClientFor(household.Owner), season.Id, household.Member.Id, ct);
+        var response = await factory.CreateClientFor(household.Member).PostAsync(
+            $"{TasksPath}/{Id(task)}/reject", Rejection(Version(task), "Bận", StorageTestFiles.Jpeg()), ct);
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        await using var db = factory.Postgres.CreateDbContext(TestCurrentUser.For(household.Owner));
+        var photo = await db.FarmTaskAssignmentPhotos.SingleAsync(ct);
+        var client = factory.CreateClientFor(other);
+        var history = await client.GetAsync($"/api/farm-task-assignments?farmTaskId={Id(task)}", ct);
+        Assert.Equal(HttpStatusCode.OK, history.StatusCode);
+        Assert.Empty((await history.ReadJsonAsync(ct)).GetProperty("data").EnumerateArray());
+        await (await client.GetAsync($"/api/farm-task-assignment-photos/{photo.Id}/content", ct))
+            .AssertProblemAsync(HttpStatusCode.NotFound, ErrorCodes.NotFound, ct);
+    }
+
+    [Fact(DisplayName = "BR-TSK-17: hai lần gửi đồng thời chỉ lưu đúng một lần từ chối và tối đa 5 ảnh")]
+    public async Task Reject_ConcurrentRequests_OnlyOneSetOfPhotos()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (household, season) = await CreateSeasonAsync(ct);
+        var task = await CreateTaskAsync(factory.CreateClientFor(household.Owner), season.Id, household.Member.Id, ct);
+        var member = factory.CreateClientFor(household.Member);
+        var images = Enumerable.Repeat(StorageTestFiles.WebP(), 5).ToArray();
+        var responses = await Task.WhenAll(Enumerable.Range(0, 2).Select(_ =>
+            member.PostAsync($"{TasksPath}/{Id(task)}/reject", Rejection(Version(task), "Bận", images), ct)));
+        Assert.Single(responses, r => r.StatusCode == HttpStatusCode.NoContent);
+        await Assert.Single(responses, r => r.StatusCode == HttpStatusCode.UnprocessableEntity)
+            .AssertProblemAsync(HttpStatusCode.UnprocessableEntity, ErrorCodes.TaskInvalidState, ct);
+        await using var db = factory.Postgres.CreateDbContext(TestCurrentUser.For(household.Owner));
+        var photos = await db.FarmTaskAssignmentPhotos.ToListAsync(ct);
+        Assert.Equal(5, photos.Count);
+        var directory = Path.GetDirectoryName(Path.Combine(ApiFactory.StorageRoot, photos[0].ObjectKey))!;
+        Assert.Equal(5, Directory.EnumerateFiles(directory).Count());
+    }
+
+    [Fact]
+    public async Task TC34_ChangeDateThenReassign_OnlyCurrentAssigneeGetsEachChange()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (household, season) = await CreateSeasonAsync(ct);
+        var owner = factory.CreateClientFor(household.Owner);
+        await CreateTaskAsync(owner, season.Id, household.Owner.Id, ct);
+        var task = await CreateTaskAsync(owner, season.Id, household.Worker.Id, ct);
+        var changed = await UpdateAsync(owner, task, household.Worker.Id, ct, date: ScheduledDate.AddDays(1));
+        var reassigned = await UpdateAsync(owner, changed, household.Member.Id, ct);
+        var response = await owner.PostAsJsonAsync($"{TasksPath}/{Id(task)}/cancel",
+            new CancelFarmTaskRequest(Version(reassigned)), ct);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        await using var db = factory.Postgres.CreateDbContext(TestCurrentUser.For(household.Owner));
+        var notices = await db.Notifications.ToListAsync(ct);
+        Assert.All(notices, n => Assert.Equal(Id(task), n.TargetId));
+        AssertRecipients(notices, NotificationType.TaskAssigned, household.Worker.Id, household.Member.Id);
+        AssertRecipients(notices, NotificationType.TaskUpdated, household.Worker.Id);
+        AssertRecipients(notices, NotificationType.TaskCancelled, household.Member.Id);
+    }
+
+    [Fact]
+    public async Task TC29_SeasonAssignmentAndRejection_NotifyAssigneeThenSenderAndOwner()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (household, season) = await CreateSeasonAsync(ct);
+        var owner = factory.CreateClientFor(household.Owner);
+        var recipient = household.MemberWithAllPermissions;
+        var assigned = await owner.PostAsJsonAsync("/api/season-assignments",
+            new CreateSeasonAssignmentRequest(season.Id, recipient.Id), ct);
+        Assert.Equal(HttpStatusCode.Created, assigned.StatusCode);
+        var sender = factory.CreateClientFor(household.Member);
+        var member = factory.CreateClientFor(recipient);
+        var task = await CreateTaskAsync(sender, season.Id, recipient.Id, ct);
+        var accepted = (await (await AcceptAsync(member, Id(task), ct)).ReadJsonAsync(ct)).GetProperty("data");
+        var response = await member.PostAsync($"{TasksPath}/{Id(task)}/reject",
+            Rejection(Version(accepted), "Đường ngập", StorageTestFiles.Jpeg(), StorageTestFiles.Png()), ct);
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+
+        await using var db = factory.Postgres.CreateDbContext(TestCurrentUser.For(household.Owner));
+        var notices = await db.Notifications.ToListAsync(ct);
+        AssertRecipients(notices, NotificationType.SeasonAssigned, recipient.Id);
+        Assert.Equal(season.Id, notices.Single(n => n.Type == NotificationType.SeasonAssigned).TargetId);
+        AssertRecipients(notices, NotificationType.TaskAccepted, household.Member.Id, household.Owner.Id);
+        AssertRecipients(notices, NotificationType.TaskRejected, household.Member.Id, household.Owner.Id);
+        Assert.All(notices, n => Assert.DoesNotContain("Đường ngập", n.Message));
+    }
+
+    [Fact]
+    public async Task ReassignedByOwner_NotifyOnlyLatestSenderOnce()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (household, season) = await CreateSeasonAsync(ct);
+        var member = factory.CreateClientFor(household.Member);
+        var owner = factory.CreateClientFor(household.Owner);
+        var worker = factory.CreateClientFor(household.Worker);
+        var original = await CreateTaskAsync(member, season.Id, household.Member.Id, ct);
+        var task = await UpdateAsync(owner, original, household.Worker.Id, ct);
+        Assert.Equal(HttpStatusCode.OK, (await AcceptAsync(worker, Id(task), ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await RecordDoneAsync(worker, task, ct)).StatusCode);
+
+        await using var db = factory.Postgres.CreateDbContext(TestCurrentUser.For(household.Owner));
+        var notices = await db.Notifications.ToListAsync(ct);
+        AssertRecipients(notices, NotificationType.TaskAssigned, household.Worker.Id);
+        AssertRecipients(notices, NotificationType.TaskAccepted, household.Owner.Id);
+        AssertRecipients(notices, NotificationType.TaskCompleted, household.Owner.Id);
+        AssertRecipients(notices, NotificationType.TaskUnrecordedSupply);
+    }
+
+    [Fact]
+    public async Task Complete_WithUnrecordedSupply_NotifiesSenderAndOwnerOnce()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (household, season) = await CreateSeasonAsync(ct);
+        var supply = await SupplyTestData.CreateSupplyAsync(factory.Postgres, household, "VT001", ct);
+        var member = factory.CreateClientFor(household.Member);
+        var worker = factory.CreateClientFor(household.Worker);
+        var task = await CreateTaskAsync(member, season.Id, household.Worker.Id, ct, supply.Id);
+        Assert.Equal(HttpStatusCode.OK, (await AcceptAsync(worker, Id(task), ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await AcceptAsync(worker, Id(task), ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await RecordDoneAsync(worker, task, ct)).StatusCode);
+
+        await using var db = factory.Postgres.CreateDbContext(TestCurrentUser.For(household.Owner));
+        var notices = await db.Notifications.ToListAsync(ct);
+        AssertRecipients(notices, NotificationType.TaskAccepted, household.Member.Id, household.Owner.Id);
+        AssertRecipients(notices, NotificationType.TaskCompleted, household.Member.Id, household.Owner.Id);
+        AssertRecipients(notices, NotificationType.TaskUnrecordedSupply, household.Member.Id, household.Owner.Id);
+        Assert.All(notices, n => Assert.NotEqual(n.ActorId, n.RecipientId));
+    }
+
+    private static void AssertRecipients(IEnumerable<Notification> notices, NotificationType type, params Guid[] expected) =>
+        Assert.Equal(expected.Order(), notices.Where(n => n.Type == type).Select(n => n.RecipientId).Order());
+
+    private static MultipartFormDataContent Rejection(uint version, string reason, params byte[][] images)
+    {
+        var body = new MultipartFormDataContent
+        {
+            { new StringContent(reason), "reason" },
+            { new StringContent(version.ToString()), "version" },
+        };
+        foreach (var image in images)
+        {
+            body.Add(new ByteArrayContent(image), "photos", "anh.jpg");
+        }
+        return body;
     }
 
     private async Task<(TestHousehold Household, Season Season)> CreateSeasonAsync(
@@ -388,11 +687,12 @@ public class FarmTaskAssignmentTests(ApiFactory factory) : IClassFixture<ApiFact
         JsonElement task,
         Guid? assigneeId,
         CancellationToken ct,
-        string? note = null)
+        string? note = null,
+        DateOnly? date = null)
     {
         var response = await client.PutAsJsonAsync(
             $"{TasksPath}/{Id(task)}",
-            new UpdateFarmTaskRequest(FarmTaskType.Watering, null, ScheduledDate, assigneeId, 60, note, null, Version(task)),
+            new UpdateFarmTaskRequest(FarmTaskType.Watering, null, date ?? ScheduledDate, assigneeId, 60, note, null, Version(task)),
             FarmTaskTestData.JsonOptions,
             ct);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);

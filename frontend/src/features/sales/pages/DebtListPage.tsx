@@ -39,6 +39,7 @@ export function DebtListPage() {
             <DataList
               items={debts.data.items}
               getKey={(item) => item.id}
+              getCode={(item) => item.code}
               getHref={(item) => `/sales/${item.id}`}
               title={(item) => buyerLabel(item)}
               subtitle={(item) => <Summary item={item} />}

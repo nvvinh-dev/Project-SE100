@@ -77,6 +77,14 @@ public sealed class FarmTasksController(IFarmTaskService farmTaskService) : Cont
         CancellationToken ct) =>
         Ok(await farmTaskService.RecordResultAsync(id, request, ct));
 
+    [HttpPost("{id:guid}/reject")]
+    [Consumes("multipart/form-data")]
+    public async Task<IActionResult> RejectAsync(Guid id, [FromForm] RejectFarmTaskRequest request, CancellationToken ct)
+    {
+        await farmTaskService.RejectAsync(id, request, ct);
+        return NoContent();
+    }
+
     [HttpPost("{id:guid}/accept")]
     [ProducesResponseType(typeof(FarmTaskResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(WorkerFarmTaskResponse), StatusCodes.Status200OK)]

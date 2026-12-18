@@ -4,6 +4,7 @@ import { useLocation } from "react-router";
 import { ErrorAlert } from "@/components/common/ErrorAlert";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Button } from "@/components/ui/button";
+import { AvatarSection } from "@/features/auth/components/AvatarSection";
 import { ChangePasswordForm } from "@/features/auth/components/ChangePasswordForm";
 import { ProfileForm } from "@/features/auth/components/ProfileForm";
 import { useLogout } from "@/features/auth/queries";
@@ -11,17 +12,17 @@ import type { CurrentUserResponse } from "@/lib/auth/types";
 import { useCurrentUser } from "@/lib/auth/use-current-user";
 import { userRoleLabels } from "@/lib/enum-labels";
 
-/** `/account`: thông tin cá nhân, đổi mật khẩu, đăng xuất. Mọi vai trò, kể cả Quản trị, dùng được. */
+/** `/account`: ảnh đại diện, thông tin cá nhân, đổi mật khẩu, đăng xuất. Mọi vai trò, kể cả Quản trị, dùng được. */
 export function AccountPage() {
   const { data: user } = useCurrentUser();
-  const { hash } = useLocation();
+  const { hash, key } = useLocation();
 
   // Mục "Đổi mật khẩu" của menu tài khoản mở trang này kèm #doi-mat-khau: cuộn tới đúng phần đó.
   useEffect(() => {
     if (hash) {
       document.getElementById(hash.slice(1))?.scrollIntoView({ block: "start" });
     }
-  }, [hash]);
+  }, [hash, key]);
 
   // AppLayout chỉ dựng trang khi đã có người dùng hiện tại.
   if (!user) {
@@ -30,7 +31,11 @@ export function AccountPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Tài khoản" backTo={backPathFor(user)} />
+      <PageHeader code={user.code} title="Tài khoản" backTo={backPathFor(user)} />
+
+      <Section title="Ảnh đại diện" description="Không bắt buộc. Nhận ảnh JPEG, PNG hoặc WebP, tối đa 2 MB.">
+        <AvatarSection user={user} />
+      </Section>
 
       <Section title="Thông tin cá nhân">
         <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
@@ -98,8 +103,7 @@ interface SectionProps {
 
 function Section({ id, title, description, children }: SectionProps) {
   return (
-    // scroll-mt: chừa chỗ cho thanh trên dính ở đầu trang khi cuộn tới phần này.
-    <section id={id} className="flex scroll-mt-20 flex-col gap-4 rounded-lg border p-4">
+    <section id={id} className="flex flex-col gap-4 rounded-lg border p-4">
       <div>
         <h2 className="font-semibold">{title}</h2>
         {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}

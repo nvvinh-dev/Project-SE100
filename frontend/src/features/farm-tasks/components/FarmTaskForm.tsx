@@ -283,14 +283,14 @@ export function FarmTaskForm({
               <NativeSelect
                 {...field}
                 id="task-assignee"
-                className="w-full"
+                className="w-full font-mono"
                 disabled={seasonId === ""}
                 aria-invalid={fieldState.invalid}
               >
                 <NativeSelectOption value="">Chưa giao người</NativeSelectOption>
                 {assignees.map((member) => (
                   <NativeSelectOption key={member.userId} value={member.userId}>
-                    {`${member.fullName} (${userRoleLabels[member.role]})`}
+                    {`${member.userCode ? member.userCode + " · " : ""}${member.fullName} (${userRoleLabels[member.role]})`}
                   </NativeSelectOption>
                 ))}
               </NativeSelect>

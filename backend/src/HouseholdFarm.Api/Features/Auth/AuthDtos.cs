@@ -9,15 +9,18 @@ public sealed record AccessTokenResponse(string AccessToken);
 
 /// <summary>Người đang đăng nhập; frontend dùng để ẩn, hiện chức năng theo vai trò và quyền bổ sung.</summary>
 /// <param name="Household">Để trống với Quản trị hệ thống.</param>
+/// <param name="AvatarVersion">Đổi mỗi lần đổi ảnh đại diện, để trống khi chưa có ảnh (FR-AUTH-08).</param>
 public sealed record CurrentUserResponse(
     Guid Id,
+    string? Code,
     string FullName,
     string Phone,
     UserRole Role,
     CurrentUserHousehold? Household,
     bool CanManageStock,
     bool CanManageFinance,
-    bool CanCloseSeason);
+    bool CanCloseSeason,
+    string? AvatarVersion);
 
 public sealed record CurrentUserHousehold(string Code, string Name);
 

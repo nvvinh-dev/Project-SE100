@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
 import { useNavigate } from "react-router";
+import { useFormNavigation } from "@/app/layouts/page-context";
 import { showError } from "@/components/common/toast";
 import { getFarmTask } from "@/features/farm-tasks/api";
 import { farmTaskKeys } from "@/features/farm-tasks/queries";
@@ -89,6 +90,7 @@ async function loadTarget(client: QueryClient, item: NotificationListItem) {
 export function useOpenNotification(onClose?: () => void) {
   const client = useQueryClient();
   const navigate = useNavigate();
+  const { leaveForm } = useFormNavigation();
   return useMutation({
     mutationFn: async (item: NotificationListItem) => {
       if (!item.readAt) {
@@ -99,7 +101,7 @@ export function useOpenNotification(onClose?: () => void) {
     },
     onSuccess: (path) => {
       onClose?.();
-      if (path) void navigate(path);
+      if (path) leaveForm(() => void navigate(path));
       else showUnavailable();
     },
     onError: (error) => {

@@ -6,6 +6,7 @@ using HouseholdFarm.Api.Data;
 using HouseholdFarm.Api.Domain.Entities;
 using HouseholdFarm.Api.Domain.Enums;
 using HouseholdFarm.Api.Features.FarmTasks;
+using HouseholdFarm.Api.Features.Notifications;
 using Microsoft.EntityFrameworkCore;
 
 namespace HouseholdFarm.Api.Features.Seasons;
@@ -14,6 +15,7 @@ public sealed class SeasonAssignmentService(
     AppDbContext db,
     ICurrentUser currentUser,
     IAuditLogger audit,
+    INotificationService notifications,
     IFarmTaskAssignmentService farmTaskAssignments) : ISeasonAssignmentService
 {
     public async Task<IReadOnlyList<SeasonAssignmentResponse>> GetListAsync(Guid seasonId, CancellationToken ct)
@@ -35,7 +37,9 @@ public sealed class SeasonAssignmentService(
             .Select(a => new SeasonAssignmentResponse(
                 a.Id,
                 a.SeasonId,
+                a.Season.Code,
                 a.UserId,
+                a.User.Code,
                 a.User.FullName,
                 a.User.Role,
                 a.User.PhoneNumber ?? string.Empty,
@@ -67,10 +71,12 @@ public sealed class SeasonAssignmentService(
             .Select(a => new UserSeasonAssignmentResponse(
                 a.Id,
                 a.SeasonId,
+                a.Season.Code,
                 a.Season.PlotId,
                 a.Season.Plot.Code,
                 a.Season.Plot.LocationDescription,
                 a.Season.CropId,
+                a.Season.Crop.Code,
                 a.Season.Crop.Name,
                 a.Season.StartDate,
                 a.Season.ExpectedHarvestDate,
@@ -142,6 +148,10 @@ public sealed class SeasonAssignmentService(
         };
 
         db.SeasonAssignments.Add(assignment);
+        // BR-NTF-03: phân công mới chưa được lưu, người nhận đã được kiểm tra trong hộ.
+        await notifications.NotifyAsync(new NotificationEvent(
+            NotificationType.SeasonAssigned, assignment.SeasonId, "Bạn được phân công vào một mùa vụ.",
+            NotificationAudience.ForUsers(null, assignment.UserId)), ct);
 
         audit.Log(
             AuditActions.SeasonAssignmentAssign,
@@ -155,7 +165,9 @@ public sealed class SeasonAssignmentService(
         return new SeasonAssignmentResponse(
             assignment.Id,
             assignment.SeasonId,
+            season.Code,
             user.Id,
+            user.Code,
             user.FullName,
             user.Role,
             user.PhoneNumber ?? string.Empty,

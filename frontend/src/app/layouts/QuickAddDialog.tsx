@@ -1,5 +1,6 @@
 import { ChevronRightIcon } from "lucide-react";
 import { Link, useMatch } from "react-router";
+import { useFormNavigation } from "@/app/layouts/page-context";
 import type { UserNavItem } from "@/app/navigation";
 import { PermissionHint } from "@/components/common/PermissionGate";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -26,6 +27,7 @@ function withSeason(to: string, seasonId: string | undefined): string {
 export function QuickAddDialog({ open, onOpenChange, items }: QuickAddDialogProps) {
   // "/seasons/new" cũng khớp mẫu này nhưng chưa có mùa vụ nào để chọn sẵn.
   const seasonMatch = useMatch("/seasons/:id/*");
+  const { onLinkClick } = useFormNavigation();
   const seasonId = seasonMatch?.params.id === "new" ? undefined : seasonMatch?.params.id;
 
   return (
@@ -52,7 +54,10 @@ export function QuickAddDialog({ open, onOpenChange, items }: QuickAddDialogProp
                 ) : (
                 <Link
                   to={withSeason(item.to, seasonId)}
-                  onClick={() => onOpenChange(false)}
+                  onClick={(event) => {
+                    onLinkClick(event);
+                    onOpenChange(false);
+                  }}
                   className="flex min-h-14 items-center gap-3 rounded-lg border bg-card px-4 font-medium hover:bg-muted"
                 >
                   <span className="flex size-9 items-center justify-center rounded-lg bg-muted">

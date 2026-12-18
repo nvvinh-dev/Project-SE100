@@ -23,7 +23,9 @@ public sealed class ExpenseService(
     // Chuyển entity sang DTO bằng biểu thức để EF dịch thẳng ra SQL, đọc kèm nhãn mùa vụ trong cùng một truy vấn.
     private static readonly Expression<Func<Expense, ExpenseResponse>> _toResponse = e => new ExpenseResponse(
         e.Id,
+        e.Code,
         e.SeasonId,
+        e.Season == null ? null : e.Season.Code,
         e.Season == null ? null : e.Season.Crop.Name,
         e.Season == null ? null : e.Season.Plot.Code,
         e.Season == null ? null : e.Season.StartDate,
@@ -44,6 +46,15 @@ public sealed class ExpenseService(
         currentUser.EnsureCanManageFinance();
 
         var expenses = db.Expenses.AsNoTracking();
+
+        if (!string.IsNullOrWhiteSpace(query.Search))
+        {
+            var prefix = query.Search.Trim().ToUpperInvariant();
+            var pattern = SearchPatterns.Contains(query.Search);
+            expenses = expenses.Where(e => e.Code.StartsWith(prefix)
+                || EF.Functions.ILike(e.CategoryOther!, pattern, SearchPatterns.EscapeCharacter)
+                || EF.Functions.ILike(e.Note!, pattern, SearchPatterns.EscapeCharacter));
+        }
 
         if (query.IncludeVoided != true)
         {
@@ -80,11 +91,13 @@ public sealed class ExpenseService(
             .ThenBy(e => e.Id)
             .Select(e => new ExpenseListItem(
                 e.Id,
+                e.Code,
                 e.Category,
                 e.CategoryOther,
                 e.Amount,
                 e.ExpenseDate,
                 e.SeasonId,
+                e.Season == null ? null : e.Season.Code,
                 e.Season == null ? null : e.Season.Crop.Name,
                 e.Season == null ? null : e.Season.Plot.Code,
                 e.Season == null ? null : e.Season.StartDate,

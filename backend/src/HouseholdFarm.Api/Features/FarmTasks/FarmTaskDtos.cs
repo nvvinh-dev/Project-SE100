@@ -3,9 +3,33 @@ using HouseholdFarm.Api.Domain.Enums;
 
 namespace HouseholdFarm.Api.Features.FarmTasks;
 
+public sealed record FarmTaskAssignmentListItem(
+    Guid Id,
+    Guid AssignedById,
+    string AssignedByName,
+    Guid AssigneeId,
+    string AssigneeName,
+    FarmTaskAssignmentStatus Status,
+    DateTime CreatedAt,
+    DateTime? AcceptedAt,
+    DateTime? RejectedAt,
+    DateTime? ClosedAt,
+    string? RejectReason,
+    IReadOnlyList<Guid> PhotoIds);
+
+public sealed class RejectFarmTaskRequest
+{
+    public string? Reason { get; init; }
+
+    public uint? Version { get; init; }
+
+    public List<IFormFile> Photos { get; init; } = [];
+}
+
 /// <summary>Một người có thể được giao công việc trong mùa vụ (BR-TSK-02).</summary>
 public sealed record FarmTaskAssigneeOption(
     Guid UserId,
+    string? UserCode,
     string FullName,
     UserRole Role);
 
@@ -72,19 +96,24 @@ public sealed record FarmTaskSupplyUsageItem(
     decimal? PlannedQuantity,
     decimal? ActualQuantity,
     Guid? StockTransactionId,
+    string? StockTransactionCode,
     decimal CurrentStock,
     decimal MinStockLevel);
 
 /// <summary>Chi tiết công việc canh tác dành cho Chủ hộ và Thành viên hộ.</summary>
 public sealed record FarmTaskResponse(
     Guid Id,
+    string Code,
     Guid SeasonId,
+    string SeasonCode,
     Guid PlotId,
     string PlotCode,
     string? PlotLocationDescription,
     Guid CropId,
+    string CropCode,
     string CropName,
     Guid? AssigneeId,
+    string? AssigneeCode,
     string? AssigneeName,
     FarmTaskType Type,
     string? TypeOther,
@@ -102,6 +131,7 @@ public sealed record FarmTaskResponse(
     Guid? RecurrenceGroupId,
     DateTime CreatedAt,
     Guid CreatedById,
+    string? CreatedByCode,
     string? CreatedByName,
     DateTime? UpdatedAt,
     uint Version,
@@ -130,13 +160,17 @@ public sealed record WorkerFarmTaskSupplyItem(
 /// <summary>Chi tiết công việc rút gọn dành cho Nhân công (FR-TSK-10, BR-USR-14).</summary>
 public sealed record WorkerFarmTaskResponse(
     Guid Id,
+    string Code,
     Guid SeasonId,
+    string SeasonCode,
     Guid PlotId,
     string PlotCode,
     string? PlotLocationDescription,
     Guid CropId,
+    string CropCode,
     string CropName,
     Guid? AssigneeId,
+    string? AssigneeCode,
     string? AssigneeName,
     FarmTaskType Type,
     string? TypeOther,
@@ -158,17 +192,21 @@ public sealed record WorkerFarmTaskResponse(
 /// <summary>Một dòng của danh sách công việc canh tác (FR-TSK-09).</summary>
 public sealed record FarmTaskListItem(
     Guid Id,
+    string Code,
     Guid SeasonId,
+    string SeasonCode,
     Guid PlotId,
     string PlotCode,
     string? PlotLocationDescription,
     Guid CropId,
+    string CropCode,
     string CropName,
     FarmTaskType Type,
     string? TypeOther,
     DateOnly ScheduledDate,
     int? PlannedDurationMinutes,
     Guid? AssigneeId,
+    string? AssigneeCode,
     string? AssigneeName,
     FarmTaskStatus Status,
     bool IsOverdue,

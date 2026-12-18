@@ -66,7 +66,7 @@ export function CropEditPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title={`Sửa cây trồng ${crop.data.name}`} backTo={backTo} />
+      <PageHeader code={crop.data.code} title={`Sửa cây trồng ${crop.data.name}`} backTo={backTo} />
       <CropForm
         // Dựng lại form khi đổi sang cây khác (cùng route, khác :id) hoặc sau khi tải lại bản mới.
         key={`${id}:${formKey}`}
