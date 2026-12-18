@@ -2,6 +2,7 @@ using HouseholdFarm.Api.Common.Auth;
 using HouseholdFarm.Api.Common.Errors;
 using HouseholdFarm.Api.Common.Persistence;
 using HouseholdFarm.Api.Common.Responses;
+using HouseholdFarm.Api.Common.Storage;
 using HouseholdFarm.Api.Common.Time;
 using HouseholdFarm.Api.Data;
 using HouseholdFarm.Api.Domain.Entities;
@@ -19,7 +20,10 @@ public sealed class FarmTaskService(
     IConfiguration configuration,
     ISeasonStateGuard seasonStateGuard,
     IStockService stockService,
-    IFarmTaskAssignmentService assignmentService) : IFarmTaskService
+    IFarmTaskAssignmentService assignmentService,
+    ImageFileReader imageReader,
+    IFileStorage storage,
+    ILogger<FarmTaskService> logger) : IFarmTaskService
 {
     public async Task<PagedResult<FarmTaskListItem>> GetListAsync(FarmTaskQuery query, CancellationToken ct)
     {
@@ -795,6 +799,83 @@ public sealed class FarmTaskService(
         var loaded = await LoadTaskQuery().AsNoTracking().FirstAsync(t => t.Id == task.Id, ct);
         return await BuildDetailResultForCurrentUserAsync(loaded, ct);
     }
+
+    public async Task RejectAsync(Guid id, RejectFarmTaskRequest request, CancellationToken ct)
+    {
+        currentUser.EnsureHouseholdUser();
+        var task = await db.FarmTasks.AsNoTracking().VisibleTo(currentUser)
+            .SingleOrDefaultAsync(t => t.Id == id, ct)
+            ?? throw AppException.NotFound("công việc");
+        var userId = currentUser.UserId;
+        if (currentUser.Role == UserRole.Owner || task.AssigneeId != userId)
+        {
+            if (currentUser.Role != UserRole.Owner && await db.FarmTaskAssignments.AnyAsync(
+                    a => a.FarmTaskId == id && a.AssigneeId == userId, ct))
+            {
+                throw AssignmentEnded();
+            }
+
+            throw new AppException(ErrorCodes.Forbidden, "Chỉ người được giao việc mới từ chối được việc này.");
+        }
+
+        var assignmentId = await db.FarmTaskAssignments.AsNoTracking()
+            .Where(a => a.FarmTaskId == id && a.AssigneeId == userId
+                && (a.Status == FarmTaskAssignmentStatus.Pending || a.Status == FarmTaskAssignmentStatus.Accepted))
+            .Select(a => (Guid?)a.Id).SingleOrDefaultAsync(ct) ?? throw AssignmentEnded();
+
+        // BR-GEN-16: không giữ khóa khi tải ảnh. Tệp mới tự được dọn nếu giao dịch thất bại.
+        var images = await imageReader.ReadEvidenceAsync(request.Photos, ct);
+        await using var files = new PendingFileChanges(storage, logger);
+        var photos = new List<FarmTaskAssignmentPhoto>();
+        foreach (var image in images)
+        {
+            var key = ObjectKeys.ForEvidence(task.HouseholdId, assignmentId, image.Format);
+            await files.SaveAsync(key, image, ct);
+            photos.Add(new FarmTaskAssignmentPhoto
+            {
+                AssignmentId = assignmentId,
+                ObjectKey = key,
+                ContentType = ObjectKeys.ContentTypeOf(key),
+                SizeBytes = image.Content.Length,
+            });
+        }
+
+        // BR-TSK-17: khóa cùng thứ tự với nhận việc, kiểm tra lại đúng lần giao sau khi tải ảnh.
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var seasonStatus = await LockSeasonAsync(task.SeasonId, ct);
+        await LockFarmTaskAsync(id, ct);
+        var assignment = await FindOpenAssignmentAsync(id, ct);
+        if (assignment is null || assignment.Id != assignmentId || assignment.AssigneeId != userId)
+        {
+            throw AssignmentEnded();
+        }
+
+        var current = await db.FarmTasks.VisibleTo(currentUser).SingleOrDefaultAsync(t => t.Id == id, ct)
+            ?? throw AppException.NotFound("công việc");
+        if (current.AssigneeId != userId || current.Status is not (FarmTaskStatus.Pending or FarmTaskStatus.WaitingForSupply))
+        {
+            throw AssignmentEnded();
+        }
+
+        if (seasonStatus is not (SeasonStatus.Planned or SeasonStatus.InProgress))
+        {
+            throw new AppException(ErrorCodes.SeasonInvalidState,
+                "Chỉ từ chối được việc thuộc mùa vụ đang lên kế hoạch hoặc đang canh tác.");
+        }
+
+        db.Entry(current).Property(t => t.Version).OriginalValue = request.Version!.Value;
+        current.AssigneeId = null;
+        assignment.Status = FarmTaskAssignmentStatus.Rejected;
+        assignment.RejectedAt = clock.UtcNow;
+        assignment.RejectReason = request.Reason!.Trim();
+        db.FarmTaskAssignmentPhotos.AddRange(photos);
+        await SaveWithConcurrencyCheckAsync(ct);
+        await tx.CommitAsync(ct);
+        await files.CompleteAsync(CancellationToken.None);
+    }
+
+    private static AppException AssignmentEnded() =>
+        new(ErrorCodes.TaskInvalidState, "Lần giao việc này đã kết thúc, không từ chối được nữa.");
 
     public async Task<object> AcceptAsync(Guid id, CancellationToken ct)
     {

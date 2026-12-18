@@ -28,7 +28,7 @@ export function AccountMenu({ user }: { user: CurrentUserResponse }) {
         aria-label={`Tài khoản: ${user.fullName}, ${roleLabel}`}
         className="flex min-h-11 max-w-64 items-center gap-2 rounded-full p-0.5 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/30 md:rounded-xl md:py-1 md:pr-2 md:pl-1"
       >
-        <UserAvatar fullName={user.fullName} />
+        <UserAvatar fullName={user.fullName} userId={user.id} avatarVersion={user.avatarVersion} />
         <span className="hidden min-w-0 flex-col text-left md:flex">
           <span className="truncate text-sm font-semibold">{user.fullName}</span>
           <span className="truncate text-xs text-muted-foreground">{roleLabel}</span>
@@ -37,7 +37,7 @@ export function AccountMenu({ user }: { user: CurrentUserResponse }) {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" sideOffset={8} className="w-72 max-w-[calc(100vw-2rem)] p-1.5">
         <DropdownMenuLabel className="flex items-center gap-3 px-2 py-2 text-base font-normal">
-          <UserAvatar fullName={user.fullName} size="lg" />
+          <UserAvatar fullName={user.fullName} userId={user.id} avatarVersion={user.avatarVersion} size="lg" />
           <span className="flex min-w-0 flex-col">
             <span className="font-semibold break-words text-foreground">{user.fullName}</span>
             <span className="text-sm text-muted-foreground">{roleLabel}</span>

@@ -8,6 +8,7 @@ import {
   getFarmTaskReminders,
   getFarmTasks,
   recordFarmTaskResult,
+  rejectFarmTask,
   updateFarmTask,
 } from "@/features/farm-tasks/api";
 import type {
@@ -15,6 +16,7 @@ import type {
   CreateFarmTaskRequest,
   FarmTaskQuery,
   RecordFarmTaskResultRequest,
+  RejectFarmTaskRequest,
   UpdateFarmTaskRequest,
 } from "@/features/farm-tasks/types";
 import { seasonKeys } from "@/features/seasons/queries";
@@ -88,6 +90,19 @@ export function useCancelFarmTask(id: string) {
   return useMutation({
     mutationFn: (request: CancelFarmTaskRequest) => cancelFarmTask(id, request),
     onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: farmTaskKeys.all });
+      void queryClient.invalidateQueries({ queryKey: seasonKeys.all });
+    },
+  });
+}
+
+export function useRejectFarmTask(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (request: RejectFarmTaskRequest) => rejectFarmTask(id, request),
+    onSuccess: () => {
+      // BR-USR-14: Nhân công không còn quyền xem chi tiết sau khi từ chối.
+      queryClient.removeQueries({ queryKey: farmTaskKeys.detail(id) });
       void queryClient.invalidateQueries({ queryKey: farmTaskKeys.all });
       void queryClient.invalidateQueries({ queryKey: seasonKeys.all });
     },
