@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 600" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F7F4DF"/>
+      <stop offset="1" stop-color="#EEF1DC"/>
+    </linearGradient>
+    <linearGradient id="field" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#C9D77F"/>
+      <stop offset="1" stop-color="#9DBB55"/>
+    </linearGradient>
+    <linearGradient id="river" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#CFE3E4"/>
+      <stop offset="1" stop-color="#A9CCD0"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="600" fill="url(#sky)"/>
+  <circle cx="860" cy="150" r="62" fill="#F6D76B"/>
+  <circle cx="860" cy="150" r="86" fill="#F6D76B" opacity=".25"/>
+  <path d="M0 300 C140 210 250 230 360 260 C470 180 590 170 700 240 C800 190 900 160 1010 220 C1090 190 1150 200 1200 215 V600 H0Z" fill="#B9CDA4"/>
+  <path d="M0 330 C120 280 230 290 330 310 C450 250 560 250 660 300 C780 260 880 250 980 290 C1080 260 1150 270 1200 280 V600 H0Z" fill="#94B57F"/>
+  <path d="M0 360 C200 330 400 345 600 350 C800 340 1000 330 1200 345 V600 H0Z" fill="url(#field)"/>
+  <g stroke="#B4C766" stroke-width="3" fill="none" opacity=".8">
+    <path d="M0 400 C300 385 700 392 1200 380"/>
+    <path d="M0 440 C320 425 720 432 1200 420"/>
+    <path d="M0 490 C340 470 740 478 1200 465"/>
+    <path d="M0 550 C360 525 760 532 1200 515"/>
+  </g>
+  <path d="M430 600 C470 540 560 500 640 470 C720 440 780 420 840 380 C870 362 905 356 940 352 L960 356 C910 366 880 380 850 400 C790 440 730 465 660 495 C590 525 540 560 520 600Z" fill="url(#river)"/>
+  <g>
+    <rect x="770" y="300" width="110" height="58" fill="#F3E6CC"/>
+    <path d="M758 304 L825 262 L892 304Z" fill="#B5523A"/>
+    <path d="M758 304 L825 262 L892 304" fill="none" stroke="#8E3E2C" stroke-width="4"/>
+    <rect x="790" y="320" width="20" height="38" fill="#8A6A4A"/>
+    <rect x="830" y="318" width="30" height="20" fill="#CFE3E4" stroke="#8A6A4A" stroke-width="3"/>
+    <rect x="890" y="318" width="70" height="40" fill="#EFE0C2"/>
+    <path d="M882 322 L925 296 L968 322Z" fill="#C46447"/>
+  </g>
+  <g fill="#5E8A4C">
+    <ellipse cx="720" cy="330" rx="34" ry="26"/>
+    <ellipse cx="990" cy="330" rx="40" ry="30"/>
+    <ellipse cx="1040" cy="322" rx="30" ry="24" fill="#6E9A57"/>
+  </g>
+  <g stroke="#6B5038" stroke-width="7" stroke-linecap="round" fill="none">
+    <path d="M1090 360 C1085 300 1095 240 1110 190"/>
+    <path d="M1150 370 C1150 310 1160 260 1172 220"/>
+  </g>
+  <g fill="#4F7F43">
+    <path d="M1110 190 C1070 175 1040 185 1020 205 C1060 195 1085 196 1110 190Z"/>
+    <path d="M1110 190 C1140 165 1175 165 1200 180 C1165 180 1140 185 1110 190Z"/>
+    <path d="M1110 190 C1100 160 1080 145 1055 140 C1080 160 1095 172 1110 190Z"/>
+    <path d="M1110 190 C1135 200 1150 220 1155 245 C1140 225 1125 210 1110 190Z"/>
+    <path d="M1172 220 C1150 200 1125 200 1105 212 C1135 212 1152 214 1172 220Z"/>
+    <path d="M1172 220 C1190 200 1200 198 1210 202 C1195 210 1185 214 1172 220Z"/>
+  </g>
+  <g fill="none" stroke="#6E7F5A" stroke-width="3" stroke-linecap="round">
+    <path d="M640 120 q10 -10 20 0 q10 -10 20 0"/>
+    <path d="M700 90 q8 -8 16 0 q8 -8 16 0"/>
+    <path d="M590 150 q7 -7 14 0 q7 -7 14 0"/>
+  </g>
+  <g stroke="#7A8C3B" stroke-width="4" stroke-linecap="round" fill="none">
+    <path d="M1000 600 C1000 560 990 530 975 505"/>
+    <path d="M1040 600 C1042 555 1050 525 1068 500"/>
+    <path d="M1080 600 C1080 565 1092 540 1110 520"/>
+    <path d="M1130 600 C1128 560 1140 530 1160 510"/>
+    <path d="M1170 600 C1172 570 1180 545 1196 528"/>
+  </g>
+  <g fill="#E3B53C">
+    <ellipse cx="972" cy="500" rx="9" ry="22" transform="rotate(-25 972 500)"/>
+    <ellipse cx="1070" cy="494" rx="9" ry="22" transform="rotate(25 1070 494)"/>
+    <ellipse cx="1112" cy="514" rx="8" ry="20" transform="rotate(30 1112 514)"/>
+    <ellipse cx="1162" cy="504" rx="8" ry="20" transform="rotate(28 1162 504)"/>
+    <ellipse cx="1198" cy="522" rx="8" ry="20" transform="rotate(30 1198 522)"/>
+  </g>
+</svg>

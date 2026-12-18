@@ -5,6 +5,7 @@ using HouseholdFarm.Api.Common.Persistence;
 using HouseholdFarm.Api.Data;
 using HouseholdFarm.Api.Domain.Entities;
 using HouseholdFarm.Api.Domain.Enums;
+using HouseholdFarm.Api.Features.FarmTasks;
 using Microsoft.EntityFrameworkCore;
 
 namespace HouseholdFarm.Api.Features.Seasons;
@@ -12,7 +13,8 @@ namespace HouseholdFarm.Api.Features.Seasons;
 public sealed class SeasonAssignmentService(
     AppDbContext db,
     ICurrentUser currentUser,
-    IAuditLogger audit) : ISeasonAssignmentService
+    IAuditLogger audit,
+    IFarmTaskAssignmentService farmTaskAssignments) : ISeasonAssignmentService
 {
     public async Task<IReadOnlyList<SeasonAssignmentResponse>> GetListAsync(Guid seasonId, CancellationToken ct)
     {
@@ -221,6 +223,9 @@ public sealed class SeasonAssignmentService(
             {
                 task.AssigneeId = null;
             }
+
+            // BR-TSK-14: lần giao đang mở của các công việc này kết thúc cùng lúc.
+            await farmTaskAssignments.CloseOpenAssignmentsAsync(taskIds, ct);
         }
 
         db.SeasonAssignments.Remove(assignment);

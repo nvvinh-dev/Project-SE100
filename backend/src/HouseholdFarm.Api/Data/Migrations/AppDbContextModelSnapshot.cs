@@ -135,6 +135,11 @@ namespace HouseholdFarm.Api.Data.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("can_manage_stock");
 
+                    b.Property<string>("Code")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("code");
+
                     b.Property<string>("ConcurrencyStamp")
                         .IsConcurrencyToken()
                         .HasColumnType("text")
@@ -239,6 +244,11 @@ namespace HouseholdFarm.Api.Data.Migrations
                         .IsUnique()
                         .HasDatabaseName("UserNameIndex");
 
+                    b.HasIndex("HouseholdId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_asp_net_users_household_id_code")
+                        .HasFilter("code IS NOT NULL");
+
                     b.ToTable("asp_net_users", null, t =>
                         {
                             t.HasCheckConstraint("ck_asp_net_users_extra_permissions_member_only", "role = 'Member' OR NOT (can_manage_stock OR can_manage_finance OR can_close_season)");
@@ -316,6 +326,12 @@ namespace HouseholdFarm.Api.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("code");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -384,6 +400,10 @@ namespace HouseholdFarm.Api.Data.Migrations
                     b.HasIndex("UpdatedById")
                         .HasDatabaseName("ix_crops_updated_by_id");
 
+                    b.HasIndex("HouseholdId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_crops_household_id_code");
+
                     b.HasIndex("HouseholdId", "Name")
                         .IsUnique()
                         .HasDatabaseName("ix_crops_household_id_name");
@@ -397,6 +417,12 @@ namespace HouseholdFarm.Api.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("code");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -451,11 +477,12 @@ namespace HouseholdFarm.Api.Data.Migrations
                     b.HasIndex("CreatedById")
                         .HasDatabaseName("ix_customers_created_by_id");
 
-                    b.HasIndex("HouseholdId")
-                        .HasDatabaseName("ix_customers_household_id");
-
                     b.HasIndex("UpdatedById")
                         .HasDatabaseName("ix_customers_updated_by_id");
+
+                    b.HasIndex("HouseholdId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_customers_household_id_code");
 
                     b.ToTable("customers", (string)null);
                 });
@@ -482,6 +509,12 @@ namespace HouseholdFarm.Api.Data.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
                         .HasColumnName("category_other");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("code");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -552,6 +585,10 @@ namespace HouseholdFarm.Api.Data.Migrations
                     b.HasIndex("VoidedById")
                         .HasDatabaseName("ix_expenses_voided_by_id");
 
+                    b.HasIndex("HouseholdId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_expenses_household_id_code");
+
                     b.HasIndex("HouseholdId", "RequestId")
                         .IsUnique()
                         .HasDatabaseName("ix_expenses_household_id_request_id");
@@ -586,6 +623,12 @@ namespace HouseholdFarm.Api.Data.Migrations
                     b.Property<DateTime?>("CancelledAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("cancelled_at");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("code");
 
                     b.Property<DateTime?>("CompletedAt")
                         .HasColumnType("timestamp with time zone")
@@ -671,20 +714,181 @@ namespace HouseholdFarm.Api.Data.Migrations
                     b.HasIndex("CreatedById")
                         .HasDatabaseName("ix_farm_tasks_created_by_id");
 
-                    b.HasIndex("HouseholdId")
-                        .HasDatabaseName("ix_farm_tasks_household_id");
-
                     b.HasIndex("SeasonId")
                         .HasDatabaseName("ix_farm_tasks_season_id");
 
                     b.HasIndex("UpdatedById")
                         .HasDatabaseName("ix_farm_tasks_updated_by_id");
 
+                    b.HasIndex("HouseholdId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_farm_tasks_household_id_code");
+
                     b.ToTable("farm_tasks", null, t =>
                         {
                             t.HasCheckConstraint("ck_farm_tasks_actual_duration_minutes", "actual_duration_minutes IS NULL OR actual_duration_minutes > 0");
 
                             t.HasCheckConstraint("ck_farm_tasks_planned_duration_minutes", "planned_duration_minutes IS NULL OR planned_duration_minutes > 0");
+                        });
+                });
+
+            modelBuilder.Entity("HouseholdFarm.Api.Domain.Entities.FarmTaskAssignment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime?>("AcceptedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("accepted_at");
+
+                    b.Property<Guid>("AssignedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("assigned_by_id");
+
+                    b.Property<Guid>("AssigneeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("assignee_id");
+
+                    b.Property<DateTime?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_id");
+
+                    b.Property<Guid>("FarmTaskId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("farm_task_id");
+
+                    b.Property<Guid>("HouseholdId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("household_id");
+
+                    b.Property<string>("RejectReason")
+                        .HasColumnType("text")
+                        .HasColumnName("reject_reason");
+
+                    b.Property<DateTime?>("RejectedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("rejected_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by_id");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_farm_task_assignments");
+
+                    b.HasIndex("AssignedById")
+                        .HasDatabaseName("ix_farm_task_assignments_assigned_by_id");
+
+                    b.HasIndex("AssigneeId")
+                        .HasDatabaseName("ix_farm_task_assignments_assignee_id");
+
+                    b.HasIndex("CreatedById")
+                        .HasDatabaseName("ix_farm_task_assignments_created_by_id");
+
+                    b.HasIndex("FarmTaskId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_farm_task_assignments_farm_task_id_open")
+                        .HasFilter("status IN ('Pending', 'Accepted')");
+
+                    b.HasIndex("HouseholdId")
+                        .HasDatabaseName("ix_farm_task_assignments_household_id");
+
+                    b.HasIndex("UpdatedById")
+                        .HasDatabaseName("ix_farm_task_assignments_updated_by_id");
+
+                    b.HasIndex("FarmTaskId", "CreatedAt")
+                        .HasDatabaseName("ix_farm_task_assignments_farm_task_id_created_at");
+
+                    b.ToTable("farm_task_assignments", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_farm_task_assignments_rejected", "(status = 'Rejected') = (rejected_at IS NOT NULL) AND (rejected_at IS NULL OR reject_reason IS NOT NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("HouseholdFarm.Api.Domain.Entities.FarmTaskAssignmentPhoto", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AssignmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("assignment_id");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("content_type");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_id");
+
+                    b.Property<Guid>("HouseholdId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("household_id");
+
+                    b.Property<string>("ObjectKey")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("object_key");
+
+                    b.Property<int>("SizeBytes")
+                        .HasColumnType("integer")
+                        .HasColumnName("size_bytes");
+
+                    b.HasKey("Id")
+                        .HasName("pk_farm_task_assignment_photos");
+
+                    b.HasIndex("AssignmentId")
+                        .HasDatabaseName("ix_farm_task_assignment_photos_assignment_id");
+
+                    b.HasIndex("CreatedById")
+                        .HasDatabaseName("ix_farm_task_assignment_photos_created_by_id");
+
+                    b.HasIndex("HouseholdId")
+                        .HasDatabaseName("ix_farm_task_assignment_photos_household_id");
+
+                    b.HasIndex("ObjectKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_farm_task_assignment_photos_object_key");
+
+                    b.ToTable("farm_task_assignment_photos", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_farm_task_assignment_photos_size_bytes", "size_bytes > 0");
                         });
                 });
 
@@ -781,6 +985,12 @@ namespace HouseholdFarm.Api.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("code");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -861,6 +1071,10 @@ namespace HouseholdFarm.Api.Data.Migrations
                     b.HasIndex("VoidedById")
                         .HasDatabaseName("ix_harvest_records_voided_by_id");
 
+                    b.HasIndex("HouseholdId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_harvest_records_household_id_code");
+
                     b.HasIndex("HouseholdId", "RequestId")
                         .IsUnique()
                         .HasDatabaseName("ix_harvest_records_household_id_request_id");
@@ -936,6 +1150,34 @@ namespace HouseholdFarm.Api.Data.Migrations
                         .HasDatabaseName("ix_households_updated_by_id");
 
                     b.ToTable("households", (string)null);
+                });
+
+            modelBuilder.Entity("HouseholdFarm.Api.Domain.Entities.LookupCodeCounter", b =>
+                {
+                    b.Property<Guid>("HouseholdId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("household_id");
+
+                    b.Property<string>("Prefix")
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)")
+                        .HasColumnName("prefix");
+
+                    b.Property<DateOnly>("DateKey")
+                        .HasColumnType("date")
+                        .HasColumnName("date_key");
+
+                    b.Property<int>("LastNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("last_number");
+
+                    b.HasKey("HouseholdId", "Prefix", "DateKey")
+                        .HasName("pk_lookup_code_counters");
+
+                    b.ToTable("lookup_code_counters", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_lookup_code_counters_last_number", "last_number > 0");
+                        });
                 });
 
             modelBuilder.Entity("HouseholdFarm.Api.Domain.Entities.Notification", b =>
@@ -1022,6 +1264,12 @@ namespace HouseholdFarm.Api.Data.Migrations
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("amount");
 
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("code");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -1090,6 +1338,10 @@ namespace HouseholdFarm.Api.Data.Migrations
 
                     b.HasIndex("VoidedById")
                         .HasDatabaseName("ix_payments_voided_by_id");
+
+                    b.HasIndex("HouseholdId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_payments_household_id_code");
 
                     b.HasIndex("HouseholdId", "RequestId")
                         .IsUnique()
@@ -1435,6 +1687,12 @@ namespace HouseholdFarm.Api.Data.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("channel_other");
 
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("code");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -1527,6 +1785,10 @@ namespace HouseholdFarm.Api.Data.Migrations
                     b.HasIndex("VoidedById")
                         .HasDatabaseName("ix_sales_voided_by_id");
 
+                    b.HasIndex("HouseholdId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_sales_household_id_code");
+
                     b.HasIndex("HouseholdId", "RequestId")
                         .IsUnique()
                         .HasDatabaseName("ix_sales_household_id_request_id");
@@ -1607,6 +1869,12 @@ namespace HouseholdFarm.Api.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("closed_by_id");
 
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("code");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -1679,14 +1947,15 @@ namespace HouseholdFarm.Api.Data.Migrations
                     b.HasIndex("CropId")
                         .HasDatabaseName("ix_seasons_crop_id");
 
-                    b.HasIndex("HouseholdId")
-                        .HasDatabaseName("ix_seasons_household_id");
-
                     b.HasIndex("PlotId")
                         .HasDatabaseName("ix_seasons_plot_id");
 
                     b.HasIndex("UpdatedById")
                         .HasDatabaseName("ix_seasons_updated_by_id");
+
+                    b.HasIndex("HouseholdId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_seasons_household_id_code");
 
                     b.ToTable("seasons", null, t =>
                         {
@@ -1887,6 +2156,12 @@ namespace HouseholdFarm.Api.Data.Migrations
                         .HasColumnType("numeric(18,4)")
                         .HasColumnName("average_unit_cost_before");
 
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("code");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -1987,6 +2262,10 @@ namespace HouseholdFarm.Api.Data.Migrations
 
                     b.HasIndex("VoidedById")
                         .HasDatabaseName("ix_stock_transactions_voided_by_id");
+
+                    b.HasIndex("HouseholdId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_stock_transactions_household_id_code");
 
                     b.HasIndex("HouseholdId", "RequestId")
                         .IsUnique()
@@ -2386,6 +2665,82 @@ namespace HouseholdFarm.Api.Data.Migrations
                     b.Navigation("Season");
                 });
 
+            modelBuilder.Entity("HouseholdFarm.Api.Domain.Entities.FarmTaskAssignment", b =>
+                {
+                    b.HasOne("HouseholdFarm.Api.Domain.Entities.ApplicationUser", "AssignedBy")
+                        .WithMany()
+                        .HasForeignKey("AssignedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_farm_task_assignments_users_assigned_by_id");
+
+                    b.HasOne("HouseholdFarm.Api.Domain.Entities.ApplicationUser", "Assignee")
+                        .WithMany()
+                        .HasForeignKey("AssigneeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_farm_task_assignments_users_assignee_id");
+
+                    b.HasOne("HouseholdFarm.Api.Domain.Entities.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_farm_task_assignments_asp_net_users_created_by_id");
+
+                    b.HasOne("HouseholdFarm.Api.Domain.Entities.FarmTask", "FarmTask")
+                        .WithMany("Assignments")
+                        .HasForeignKey("FarmTaskId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_farm_task_assignments_farm_tasks_farm_task_id");
+
+                    b.HasOne("HouseholdFarm.Api.Domain.Entities.Household", null)
+                        .WithMany()
+                        .HasForeignKey("HouseholdId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_farm_task_assignments_households_household_id");
+
+                    b.HasOne("HouseholdFarm.Api.Domain.Entities.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_farm_task_assignments_asp_net_users_updated_by_id");
+
+                    b.Navigation("AssignedBy");
+
+                    b.Navigation("Assignee");
+
+                    b.Navigation("FarmTask");
+                });
+
+            modelBuilder.Entity("HouseholdFarm.Api.Domain.Entities.FarmTaskAssignmentPhoto", b =>
+                {
+                    b.HasOne("HouseholdFarm.Api.Domain.Entities.FarmTaskAssignment", "Assignment")
+                        .WithMany("Photos")
+                        .HasForeignKey("AssignmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_farm_task_assignment_photos_farm_task_assignments_assignmen");
+
+                    b.HasOne("HouseholdFarm.Api.Domain.Entities.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_farm_task_assignment_photos_asp_net_users_created_by_id");
+
+                    b.HasOne("HouseholdFarm.Api.Domain.Entities.Household", null)
+                        .WithMany()
+                        .HasForeignKey("HouseholdId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_farm_task_assignment_photos_households_household_id");
+
+                    b.Navigation("Assignment");
+                });
+
             modelBuilder.Entity("HouseholdFarm.Api.Domain.Entities.FarmTaskSupplyUsage", b =>
                 {
                     b.HasOne("HouseholdFarm.Api.Domain.Entities.ApplicationUser", null)
@@ -2506,6 +2861,16 @@ namespace HouseholdFarm.Api.Data.Migrations
 
                     b.Navigation("Settings")
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("HouseholdFarm.Api.Domain.Entities.LookupCodeCounter", b =>
+                {
+                    b.HasOne("HouseholdFarm.Api.Domain.Entities.Household", null)
+                        .WithMany()
+                        .HasForeignKey("HouseholdId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_lookup_code_counters_households_household_id");
                 });
 
             modelBuilder.Entity("HouseholdFarm.Api.Domain.Entities.Notification", b =>
@@ -3014,7 +3379,14 @@ namespace HouseholdFarm.Api.Data.Migrations
 
             modelBuilder.Entity("HouseholdFarm.Api.Domain.Entities.FarmTask", b =>
                 {
+                    b.Navigation("Assignments");
+
                     b.Navigation("SupplyUsages");
+                });
+
+            modelBuilder.Entity("HouseholdFarm.Api.Domain.Entities.FarmTaskAssignment", b =>
+                {
+                    b.Navigation("Photos");
                 });
 
             modelBuilder.Entity("HouseholdFarm.Api.Domain.Entities.HarvestRecord", b =>

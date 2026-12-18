@@ -105,6 +105,17 @@ apiClient.interceptors.response.use(undefined, async (error: unknown) => {
     return Promise.reject(error);
   }
 
+  // Yêu cầu tải tệp (ảnh, báo cáo) nhận lỗi dạng Blob: đọc ProblemDetails trong đó để có `code`, nhất là `UNAUTHENTICATED`
+  // cần làm mới phiên bên dưới.
+  const data: unknown = error.response?.data;
+  if (error.response && data instanceof Blob && data.type.includes("json")) {
+    try {
+      error.response.data = JSON.parse(await data.text());
+    } catch {
+      // Body không phải JSON: để nguyên, `toApiError` dùng câu lỗi chung.
+    }
+  }
+
   const apiError = toApiError(error);
   const config = error.config as RetriableRequestConfig | undefined;
   const usesSession = config !== undefined && !REQUESTS_WITHOUT_SESSION.includes(config.url ?? "");

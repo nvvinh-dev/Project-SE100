@@ -21,6 +21,10 @@ public class ApiFactory(PostgresFixture postgres) : WebApplicationFactory<Progra
     // Khóa ký sinh ngẫu nhiên mỗi lượt chạy: test không cần user-secrets, repo không chứa khóa nào.
     private static readonly string _signingKey = Convert.ToBase64String(RandomNumberGenerator.GetBytes(48));
 
+    /// <summary>Thư mục tạm của kho lưu tệp trong lượt chạy test; không gọi Supabase.</summary>
+    public static string StorageRoot { get; } =
+        Path.Combine(Path.GetTempPath(), "householdfarm-tests", Guid.NewGuid().ToString("N"));
+
     public PostgresFixture Postgres => postgres;
 
     /// <inheritdoc cref="TestData.CreateHouseholdAsync"/>
@@ -49,6 +53,8 @@ public class ApiFactory(PostgresFixture postgres) : WebApplicationFactory<Progra
         {
             ["ConnectionStrings:Default"] = postgres.ConnectionString,
             ["Jwt:SigningKey"] = _signingKey,
+            ["Storage:Provider"] = "Local",
+            ["Storage:LocalRoot"] = StorageRoot,
         }));
     }
 }
