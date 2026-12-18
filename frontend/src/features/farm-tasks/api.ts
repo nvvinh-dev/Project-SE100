@@ -3,6 +3,7 @@ import type {
   CancelRecurrenceGroupResponse,
   CreateFarmTaskRequest,
   FarmTaskAssigneeOption,
+  FarmTaskAssignmentListItem,
   FarmTaskDetail,
   FarmTaskListItem,
   FarmTaskQuery,
@@ -48,6 +49,14 @@ export async function getFarmTaskReminders(mine = false): Promise<FarmTaskRemind
 export async function getFarmTaskAssignees(seasonId?: string): Promise<FarmTaskAssigneeOption[]> {
   const response = await apiClient.get<ResponseEnvelope<FarmTaskAssigneeOption[]>>("/farm-tasks/assignees", {
     params: seasonId ? { seasonId } : undefined,
+  });
+  return response.data.data;
+}
+
+export async function getFarmTaskAssignments(farmTaskId: string, signal: AbortSignal) {
+  const response = await apiClient.get<ResponseEnvelope<FarmTaskAssignmentListItem[]>>("/farm-task-assignments", {
+    params: { farmTaskId },
+    signal,
   });
   return response.data.data;
 }

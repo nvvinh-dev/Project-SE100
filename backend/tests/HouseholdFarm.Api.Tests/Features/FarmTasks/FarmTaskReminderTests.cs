@@ -4,7 +4,7 @@ using HouseholdFarm.Api.Tests.Infrastructure;
 
 namespace HouseholdFarm.Api.Tests.Features.FarmTasks;
 
-public sealed class FarmTaskReminderTests(PostgresFixture postgres) : IClassFixture<PostgresFixture>
+public sealed class FarmTaskReminderTests(PostgresFixture postgres)
 {
     private const string RemindersPath = "/api/farm-tasks/reminders";
 
