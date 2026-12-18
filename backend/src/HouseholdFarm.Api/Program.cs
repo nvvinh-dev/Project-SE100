@@ -160,6 +160,8 @@ builder.Services.AddScoped<TimeNotificationService>();
 
 // Kho lưu tệp ảnh riêng tư: thư mục trên máy khi phát triển, test; Supabase Storage khi demo (D-57).
 builder.Services.AddFileStorage(builder.Configuration);
+builder.Services.AddScoped<IFileReferenceSource, AvatarFileReferenceSource>();
+builder.Services.AddScoped<IFileReferenceSource, EvidenceFileReferenceSource>();
 builder.Services.AddScoped<DevDataSeeder>();
 
 var app = builder.Build();
