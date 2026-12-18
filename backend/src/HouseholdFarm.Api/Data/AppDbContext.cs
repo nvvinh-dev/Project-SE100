@@ -74,6 +74,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUser c
 
     public DbSet<LookupCodeCounter> LookupCodeCounters => Set<LookupCodeCounter>();
 
+    public DbSet<Notification> Notifications => Set<Notification>();
+
     // EF đọc lại thuộc tính này ở mỗi truy vấn (không chụp giá trị lúc dựng model), nên filter luôn theo người của yêu cầu hiện tại.
     private Guid? CurrentHouseholdId => currentUser.HouseholdId;
 

@@ -22,6 +22,7 @@ using HouseholdFarm.Api.Features.Expenses;
 using HouseholdFarm.Api.Features.FarmTasks;
 using HouseholdFarm.Api.Features.Harvests;
 using HouseholdFarm.Api.Features.Households;
+using HouseholdFarm.Api.Features.Notifications;
 using HouseholdFarm.Api.Features.Plots;
 using HouseholdFarm.Api.Features.Reports.Common;
 using HouseholdFarm.Api.Features.Reports.FarmTasks;
@@ -151,9 +152,10 @@ builder.Services.AddScoped<IAISeasonSummaryService, AISeasonSummaryService>();
 builder.Services.AddScoped<IAITaskEntryDraftService, AITaskEntryDraftService>();
 builder.Services.AddScoped<IAITaskPlanDraftService, AITaskPlanDraftService>();
 
+builder.Services.AddScoped<INotificationService, NotificationService>();
+
 // Kho lưu tệp ảnh riêng tư: thư mục trên máy khi phát triển, test; Supabase Storage khi demo (D-57).
 builder.Services.AddFileStorage(builder.Configuration);
-
 builder.Services.AddScoped<DevDataSeeder>();
 
 var app = builder.Build();
