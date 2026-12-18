@@ -239,6 +239,23 @@ public class StockHistoryTests(ApiFactory factory) : IClassFixture<ApiFactory>
         }
     }
 
+    [Fact(DisplayName = "BR-NTF-04: hủy nhập làm tồn xuống dưới ngưỡng báo cho người quản lý kho")]
+    public async Task VoidStockIn_DropsBelowMinimum_NotifiesStockManager()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var household = await factory.CreateHouseholdAsync(ct);
+        var supply = await SupplyTestData.CreateSupplyAsync(factory.Postgres, household, "VT001", ct, minStockLevel: 10m);
+        var receipt = await SupplyTestData.CreateTransactionAsync(factory.Postgres, household, supply, StockTransactionType.In, 10m, ct);
+        var response = await factory.CreateClientFor(household.Owner)
+            .PostAsJsonAsync(VoidPath(receipt.Id), new { reason = "Ghi nhầm" }, ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        await using var db = factory.Postgres.CreateDbContext();
+        var notice = await db.Notifications.IgnoreQueryFilters().SingleAsync(n => n.TargetId == supply.Id, ct);
+        Assert.Equal(household.MemberWithAllPermissions.Id, notice.RecipientId);
+        Assert.Equal($"LowStock:{supply.Id}:{receipt.Id}", notice.DedupKey);
+    }
+
     private static string VoidPath(Guid id) => $"{TransactionsPath}/{id}/void";
 
     private async Task<Example> ArrangeExampleAsync(CancellationToken ct)
