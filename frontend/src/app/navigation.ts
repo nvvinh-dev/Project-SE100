@@ -1,4 +1,5 @@
 import {
+  BellIcon,
   Building2Icon,
   ChartColumnIcon,
   CircleUserIcon,
@@ -122,7 +123,10 @@ export const moreGroups: readonly NavGroup[] = [
   },
   {
     title: "Cá nhân",
-    items: [{ label: "Tài khoản", icon: CircleUserIcon, to: "/account", access: ACCESS.everyone, iconClassName: "text-primary" }],
+    items: [
+      { label: "Thông báo", icon: BellIcon, to: "/notifications", access: ACCESS.everyone, iconClassName: "text-amber-700" },
+      { label: "Tài khoản", icon: CircleUserIcon, to: "/account", access: ACCESS.everyone, iconClassName: "text-primary" },
+    ],
   },
 ];
 

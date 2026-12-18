@@ -7,6 +7,7 @@ using HouseholdFarm.Api.Common.Time;
 using HouseholdFarm.Api.Data;
 using HouseholdFarm.Api.Domain.Entities;
 using HouseholdFarm.Api.Domain.Enums;
+using HouseholdFarm.Api.Features.Notifications;
 using HouseholdFarm.Api.Features.Seasons;
 using HouseholdFarm.Api.Features.Supplies;
 using Microsoft.EntityFrameworkCore;
@@ -21,10 +22,27 @@ public sealed class FarmTaskService(
     ISeasonStateGuard seasonStateGuard,
     IStockService stockService,
     IFarmTaskAssignmentService assignmentService,
+    INotificationService notifications,
     ImageFileReader imageReader,
     IFileStorage storage,
     ILogger<FarmTaskService> logger) : IFarmTaskService
 {
+    private async Task NotifyAssigneesAsync(IEnumerable<FarmTask> tasks, NotificationType type, CancellationToken ct)
+    {
+        // BR-NTF-03: mỗi việc trong nhóm lặp có người nhận và đích mở riêng.
+        foreach (var group in tasks.Where(t => t.AssigneeId.HasValue).GroupBy(t => t.SeasonId))
+        {
+            var items = group.Select(t => new AssigneeNotification(t.Id, t.AssigneeId!.Value, type switch
+            {
+                NotificationType.TaskAssigned => $"Bạn được giao công việc ngày {t.ScheduledDate:dd/MM/yyyy}.",
+                NotificationType.TaskUpdated => $"Công việc ngày {t.ScheduledDate:dd/MM/yyyy} đã được cập nhật.",
+                NotificationType.TaskCancelled => $"Công việc ngày {t.ScheduledDate:dd/MM/yyyy} đã bị hủy.",
+                _ => throw new ArgumentOutOfRangeException(nameof(type)),
+            })).ToList();
+            await notifications.NotifyAssigneesAsync(group.Key, type, items, ct);
+        }
+    }
+
     public async Task<PagedResult<FarmTaskListItem>> GetListAsync(FarmTaskQuery query, CancellationToken ct)
     {
         currentUser.EnsureHouseholdUser();
@@ -328,6 +346,7 @@ public sealed class FarmTaskService(
         }
 
         db.FarmTasks.Add(task);
+        await NotifyAssigneesAsync([task], NotificationType.TaskAssigned, ct);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
 
@@ -404,6 +423,7 @@ public sealed class FarmTaskService(
         }
 
         db.FarmTasks.AddRange(createdTasks);
+        await NotifyAssigneesAsync(createdTasks, NotificationType.TaskAssigned, ct);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
 
@@ -542,7 +562,14 @@ public sealed class FarmTaskService(
                 var assignment = NewAssignment(assigneeId, assigneeRole!.Value, now);
                 assignment.FarmTaskId = task.Id;
                 db.FarmTaskAssignments.Add(assignment);
+                await NotifyAssigneesAsync([task], NotificationType.TaskAssigned, ct);
             }
+        }
+        else if (db.Entry(task).State == EntityState.Modified ||
+                 db.ChangeTracker.Entries<FarmTaskSupplyUsage>().Any(e =>
+                     e.Entity.FarmTaskId == task.Id && e.State != EntityState.Unchanged))
+        {
+            await NotifyAssigneesAsync([task], NotificationType.TaskUpdated, ct);
         }
 
         await SaveWithConcurrencyCheckAsync(ct);
@@ -590,6 +617,7 @@ public sealed class FarmTaskService(
 
         // BR-TSK-14: hủy công việc thì lần giao đang mở kết thúc.
         await assignmentService.CloseOpenAssignmentsAsync([task.Id], ct);
+        await NotifyAssigneesAsync([task], NotificationType.TaskCancelled, ct);
 
         await SaveWithConcurrencyCheckAsync(ct);
         await tx.CommitAsync(ct);
@@ -653,6 +681,7 @@ public sealed class FarmTaskService(
         }
 
         await assignmentService.CloseOpenAssignmentsAsync(cancellableTasks.Select(t => t.Id).ToList(), ct);
+        await NotifyAssigneesAsync(cancellableTasks, NotificationType.TaskCancelled, ct);
 
         await SaveWithConcurrencyCheckAsync(ct);
         await tx.CommitAsync(ct);
@@ -782,7 +811,8 @@ public sealed class FarmTaskService(
             await ApplyActualSuppliesAsync(task, targetStatus, request.PerformedDate, request.Supplies, request.Reason, ct);
         }
 
-        if (task.Status != FarmTaskStatus.Done && targetStatus == FarmTaskStatus.Done)
+        var completing = task.Status != FarmTaskStatus.Done && targetStatus == FarmTaskStatus.Done;
+        if (completing)
         {
             task.CompletedAt = clock.UtcNow;
 
@@ -800,6 +830,24 @@ public sealed class FarmTaskService(
         task.FieldNote = TrimToNull(request.FieldNote);
 
         await SaveWithConcurrencyCheckAsync(ct);
+        if (completing)
+        {
+            await notifications.NotifyAsync(new NotificationEvent(
+                NotificationType.TaskCompleted, task.Id, "Công việc đã hoàn thành.",
+                NotificationAudience.ForUsersAndOwner(task.SeasonId, openAssignment?.AssignedById)), ct);
+
+            // BR-TSK-13: xét sau khi lưu các lần xuất trong cùng giao dịch ghi kết quả.
+            if (await db.FarmTaskSupplyUsages.AnyAsync(u => u.FarmTaskId == task.Id &&
+                u.PlannedQuantity != null && (u.StockTransactionId == null || u.StockTransaction!.VoidedAt != null), ct))
+            {
+                await notifications.NotifyAsync(new NotificationEvent(
+                    NotificationType.TaskUnrecordedSupply, task.Id, "Công việc đã hoàn thành còn vật tư dự kiến chưa ghi.",
+                    NotificationAudience.ForTaskSupplyRecorders(task.SeasonId, task.CreatedById, task.AssigneeId)), ct);
+            }
+
+            await db.SaveChangesAsync(ct);
+        }
+
         await tx.CommitAsync(ct);
 
         var loaded = await LoadTaskQuery().AsNoTracking().FirstAsync(t => t.Id == task.Id, ct);
@@ -875,6 +923,9 @@ public sealed class FarmTaskService(
         assignment.RejectedAt = clock.UtcNow;
         assignment.RejectReason = request.Reason!.Trim();
         db.FarmTaskAssignmentPhotos.AddRange(photos);
+        await notifications.NotifyAsync(new NotificationEvent(
+            NotificationType.TaskRejected, current.Id, "Người được giao đã từ chối công việc.",
+            NotificationAudience.ForUsersAndOwner(current.SeasonId, assignment.AssignedById)), ct);
         await SaveWithConcurrencyCheckAsync(ct);
         await tx.CommitAsync(ct);
         await files.CompleteAsync(CancellationToken.None);
@@ -948,6 +999,9 @@ public sealed class FarmTaskService(
         {
             openAssignment.Status = FarmTaskAssignmentStatus.Accepted;
             openAssignment.AcceptedAt = clock.UtcNow;
+            await notifications.NotifyAsync(new NotificationEvent(
+                NotificationType.TaskAccepted, task.Id, "Người được giao đã nhận việc.",
+                NotificationAudience.ForUsersAndOwner(task.SeasonId, openAssignment.AssignedById)), ct);
             await SaveWithConcurrencyCheckAsync(ct);
         }
 

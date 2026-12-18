@@ -64,6 +64,58 @@ public class NotificationInboxTests(ApiFactory factory) : IClassFixture<ApiFacto
         Assert.Null((await notices.SingleAsync(n => n.Id == other.Id, ct)).ReadAt);
     }
 
+    [Fact(DisplayName = "FR-NTF-02: lọc loại và trạng thái trước khi phân trang tin của chính mình")]
+    public async Task List_FiltersBeforePaging_ReturnsOwnNotifications()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var household = await factory.CreateHouseholdAsync(ct);
+        await using var db = factory.Postgres.CreateDbContext(TestCurrentUser.For(household.Owner));
+        var items = Enumerable.Range(0, 3).Select(i => Create(household.Owner.Id, i)).ToList();
+        var read = Create(household.Owner.Id, 4);
+        read.ReadAt = new DateTime(2026, 12, 17, 4, 0, 0, DateTimeKind.Utc);
+        var otherType = Create(household.Owner.Id, 5);
+        otherType.Type = NotificationType.LowStock;
+        otherType.TargetId = Guid.CreateVersion7();
+        db.Notifications.AddRange(items);
+        db.Notifications.AddRange(read, otherType, Create(household.Member.Id, 6));
+        await db.SaveChangesAsync(ct);
+
+        var client = factory.CreateClientFor(household.Owner);
+        var response = await client.GetAsync($"{Path}?type=PermissionsChanged&isRead=false&page=2&pageSize=2", ct);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.ReadJsonAsync(ct);
+        var meta = body.GetProperty("meta");
+        Assert.Equal(3, meta.GetProperty("totalCount").GetInt32());
+        Assert.Equal(2, meta.GetProperty("page").GetInt32());
+        var oldest = items.OrderBy(n => n.CreatedAt).ThenBy(n => n.Id).First();
+        Assert.Equal(oldest.Id, Assert.Single(body.GetProperty("data").EnumerateArray()).GetProperty("id").GetGuid());
+
+        var readPage = await (await client.GetAsync($"{Path}?isRead=true", ct)).ReadJsonAsync(ct);
+        Assert.Equal(read.Id, Assert.Single(readPage.GetProperty("data").EnumerateArray()).GetProperty("id").GetGuid());
+        await (await client.GetAsync($"{Path}?page=0", ct))
+            .AssertProblemAsync(HttpStatusCode.BadRequest, ErrorCodes.ValidationError, ct);
+    }
+
+    [Fact(DisplayName = "TC-36: chỉ xóa thật thông báo của mình, tin người khác trong hộ trả NOT_FOUND")]
+    public async Task TC36_Delete_SameHousehold_OnlyOwnNotificationRemoved()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var household = await factory.CreateHouseholdAsync(ct);
+        await using var db = factory.Postgres.CreateDbContext(TestCurrentUser.For(household.Owner));
+        var own = Create(household.Member.Id, 1);
+        var other = Create(household.Owner.Id, 2);
+        db.Notifications.AddRange(own, other);
+        await db.SaveChangesAsync(ct);
+        var client = factory.CreateClientFor(household.Member);
+        await (await client.DeleteAsync($"{Path}/{other.Id}", ct))
+            .AssertProblemAsync(HttpStatusCode.NotFound, ErrorCodes.NotFound, ct);
+        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"{Path}/{own.Id}", ct)).StatusCode);
+        await (await client.DeleteAsync($"{Path}/{own.Id}", ct))
+            .AssertProblemAsync(HttpStatusCode.NotFound, ErrorCodes.NotFound, ct);
+        Assert.False(await db.Notifications.AnyAsync(n => n.Id == own.Id, ct));
+        Assert.True(await db.Notifications.AnyAsync(n => n.Id == other.Id, ct));
+    }
+
     private static Notification Create(Guid recipientId, int index) => new()
     {
         RecipientId = recipientId,

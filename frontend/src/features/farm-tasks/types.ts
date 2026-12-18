@@ -1,6 +1,21 @@
 import type { ResponseWarning } from "@/lib/api-client";
 import type { FarmTaskAssignmentStatus, FarmTaskStatus, FarmTaskType, Unit, UserRole } from "@/lib/enums";
 
+export interface FarmTaskAssignmentListItem {
+  id: string;
+  assignedById: string;
+  assignedByName: string;
+  assigneeId: string;
+  assigneeName: string;
+  status: FarmTaskAssignmentStatus;
+  createdAt: string;
+  acceptedAt: string | null;
+  rejectedAt: string | null;
+  closedAt: string | null;
+  rejectReason: string | null;
+  photoIds: string[];
+}
+
 export interface FarmTaskAssigneeOption {
   userId: string;
   userCode: string | null;

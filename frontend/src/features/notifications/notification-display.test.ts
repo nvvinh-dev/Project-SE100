@@ -2,6 +2,10 @@ import { describe, expect, it } from "vitest";
 import { notificationTarget, relativeTime } from "@/features/notifications/notification-display";
 
 describe("Thông báo", () => {
+  it.each(["TaskDueSoon", "TaskOverdue"] as const)("mở công việc từ thông báo %s", (type) => {
+    expect(notificationTarget({ type, targetId: "abc" })).toBe("/tasks/abc");
+  });
+
   it("mở đúng trang theo loại và không ghép đường dẫn khi thiếu đối tượng", () => {
     expect(notificationTarget({ type: "PermissionsChanged", targetId: null })).toBe("/account");
     expect(notificationTarget({ type: "SeasonAssigned", targetId: "a" })).toBe("/seasons/a");
