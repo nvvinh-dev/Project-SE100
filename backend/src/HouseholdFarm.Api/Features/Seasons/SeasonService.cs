@@ -7,6 +7,7 @@ using HouseholdFarm.Api.Common.Time;
 using HouseholdFarm.Api.Data;
 using HouseholdFarm.Api.Domain.Entities;
 using HouseholdFarm.Api.Domain.Enums;
+using HouseholdFarm.Api.Features.FarmTasks;
 using HouseholdFarm.Api.Features.Harvests;
 using HouseholdFarm.Api.Features.Reports.Finance;
 using Microsoft.EntityFrameworkCore;
@@ -19,7 +20,8 @@ public sealed class SeasonService(
     IAppClock clock,
     IAuditLogger audit,
     IProduceStockService produceStockService,
-    ISeasonFinanceService seasonFinanceService) : ISeasonService
+    ISeasonFinanceService seasonFinanceService,
+    IFarmTaskAssignmentService farmTaskAssignments) : ISeasonService
 {
     public async Task<PagedResult<SeasonListItem>> GetListAsync(SeasonQuery query, CancellationToken ct)
     {
@@ -737,6 +739,9 @@ public sealed class SeasonService(
             task.CancelledAt = now;
         }
 
+        // BR-TSK-14: công việc bị hủy thì lần giao đang mở kết thúc.
+        await farmTaskAssignments.CloseOpenAssignmentsAsync(unfinishedTasks.Select(t => t.Id).ToList(), ct);
+
         season.Status = SeasonStatus.Closed;
         season.ClosedAt = now;
         season.ClosedById = currentUser.UserId;
@@ -829,6 +834,9 @@ public sealed class SeasonService(
             task.Status = FarmTaskStatus.Cancelled;
             task.CancelledAt = now;
         }
+
+        // BR-TSK-14: công việc bị hủy thì lần giao đang mở kết thúc.
+        await farmTaskAssignments.CloseOpenAssignmentsAsync(unfinishedTasks.Select(t => t.Id).ToList(), ct);
 
         season.Status = SeasonStatus.Cancelled;
         season.CancelledAt = now;

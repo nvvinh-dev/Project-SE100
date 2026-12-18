@@ -732,6 +732,166 @@ namespace HouseholdFarm.Api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("HouseholdFarm.Api.Domain.Entities.FarmTaskAssignment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime?>("AcceptedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("accepted_at");
+
+                    b.Property<Guid>("AssignedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("assigned_by_id");
+
+                    b.Property<Guid>("AssigneeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("assignee_id");
+
+                    b.Property<DateTime?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_id");
+
+                    b.Property<Guid>("FarmTaskId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("farm_task_id");
+
+                    b.Property<Guid>("HouseholdId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("household_id");
+
+                    b.Property<string>("RejectReason")
+                        .HasColumnType("text")
+                        .HasColumnName("reject_reason");
+
+                    b.Property<DateTime?>("RejectedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("rejected_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by_id");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_farm_task_assignments");
+
+                    b.HasIndex("AssignedById")
+                        .HasDatabaseName("ix_farm_task_assignments_assigned_by_id");
+
+                    b.HasIndex("AssigneeId")
+                        .HasDatabaseName("ix_farm_task_assignments_assignee_id");
+
+                    b.HasIndex("CreatedById")
+                        .HasDatabaseName("ix_farm_task_assignments_created_by_id");
+
+                    b.HasIndex("FarmTaskId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_farm_task_assignments_farm_task_id_open")
+                        .HasFilter("status IN ('Pending', 'Accepted')");
+
+                    b.HasIndex("HouseholdId")
+                        .HasDatabaseName("ix_farm_task_assignments_household_id");
+
+                    b.HasIndex("UpdatedById")
+                        .HasDatabaseName("ix_farm_task_assignments_updated_by_id");
+
+                    b.HasIndex("FarmTaskId", "CreatedAt")
+                        .HasDatabaseName("ix_farm_task_assignments_farm_task_id_created_at");
+
+                    b.ToTable("farm_task_assignments", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_farm_task_assignments_rejected", "(status = 'Rejected') = (rejected_at IS NOT NULL) AND (rejected_at IS NULL OR reject_reason IS NOT NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("HouseholdFarm.Api.Domain.Entities.FarmTaskAssignmentPhoto", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AssignmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("assignment_id");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("content_type");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_id");
+
+                    b.Property<Guid>("HouseholdId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("household_id");
+
+                    b.Property<string>("ObjectKey")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("object_key");
+
+                    b.Property<int>("SizeBytes")
+                        .HasColumnType("integer")
+                        .HasColumnName("size_bytes");
+
+                    b.HasKey("Id")
+                        .HasName("pk_farm_task_assignment_photos");
+
+                    b.HasIndex("AssignmentId")
+                        .HasDatabaseName("ix_farm_task_assignment_photos_assignment_id");
+
+                    b.HasIndex("CreatedById")
+                        .HasDatabaseName("ix_farm_task_assignment_photos_created_by_id");
+
+                    b.HasIndex("HouseholdId")
+                        .HasDatabaseName("ix_farm_task_assignment_photos_household_id");
+
+                    b.HasIndex("ObjectKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_farm_task_assignment_photos_object_key");
+
+                    b.ToTable("farm_task_assignment_photos", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_farm_task_assignment_photos_size_bytes", "size_bytes > 0");
+                        });
+                });
+
             modelBuilder.Entity("HouseholdFarm.Api.Domain.Entities.FarmTaskSupplyUsage", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2433,6 +2593,82 @@ namespace HouseholdFarm.Api.Data.Migrations
                     b.Navigation("Season");
                 });
 
+            modelBuilder.Entity("HouseholdFarm.Api.Domain.Entities.FarmTaskAssignment", b =>
+                {
+                    b.HasOne("HouseholdFarm.Api.Domain.Entities.ApplicationUser", "AssignedBy")
+                        .WithMany()
+                        .HasForeignKey("AssignedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_farm_task_assignments_users_assigned_by_id");
+
+                    b.HasOne("HouseholdFarm.Api.Domain.Entities.ApplicationUser", "Assignee")
+                        .WithMany()
+                        .HasForeignKey("AssigneeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_farm_task_assignments_users_assignee_id");
+
+                    b.HasOne("HouseholdFarm.Api.Domain.Entities.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_farm_task_assignments_asp_net_users_created_by_id");
+
+                    b.HasOne("HouseholdFarm.Api.Domain.Entities.FarmTask", "FarmTask")
+                        .WithMany("Assignments")
+                        .HasForeignKey("FarmTaskId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_farm_task_assignments_farm_tasks_farm_task_id");
+
+                    b.HasOne("HouseholdFarm.Api.Domain.Entities.Household", null)
+                        .WithMany()
+                        .HasForeignKey("HouseholdId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_farm_task_assignments_households_household_id");
+
+                    b.HasOne("HouseholdFarm.Api.Domain.Entities.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_farm_task_assignments_asp_net_users_updated_by_id");
+
+                    b.Navigation("AssignedBy");
+
+                    b.Navigation("Assignee");
+
+                    b.Navigation("FarmTask");
+                });
+
+            modelBuilder.Entity("HouseholdFarm.Api.Domain.Entities.FarmTaskAssignmentPhoto", b =>
+                {
+                    b.HasOne("HouseholdFarm.Api.Domain.Entities.FarmTaskAssignment", "Assignment")
+                        .WithMany("Photos")
+                        .HasForeignKey("AssignmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_farm_task_assignment_photos_farm_task_assignments_assignmen");
+
+                    b.HasOne("HouseholdFarm.Api.Domain.Entities.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_farm_task_assignment_photos_asp_net_users_created_by_id");
+
+                    b.HasOne("HouseholdFarm.Api.Domain.Entities.Household", null)
+                        .WithMany()
+                        .HasForeignKey("HouseholdId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_farm_task_assignment_photos_households_household_id");
+
+                    b.Navigation("Assignment");
+                });
+
             modelBuilder.Entity("HouseholdFarm.Api.Domain.Entities.FarmTaskSupplyUsage", b =>
                 {
                     b.HasOne("HouseholdFarm.Api.Domain.Entities.ApplicationUser", null)
@@ -3044,7 +3280,14 @@ namespace HouseholdFarm.Api.Data.Migrations
 
             modelBuilder.Entity("HouseholdFarm.Api.Domain.Entities.FarmTask", b =>
                 {
+                    b.Navigation("Assignments");
+
                     b.Navigation("SupplyUsages");
+                });
+
+            modelBuilder.Entity("HouseholdFarm.Api.Domain.Entities.FarmTaskAssignment", b =>
+                {
+                    b.Navigation("Photos");
                 });
 
             modelBuilder.Entity("HouseholdFarm.Api.Domain.Entities.HarvestRecord", b =>

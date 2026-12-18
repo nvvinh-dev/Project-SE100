@@ -59,4 +59,6 @@ public class FarmTask : IHouseholdOwned, IAuditable, IVersioned, ILookupCoded
     public ApplicationUser? Assignee { get; set; }
 
     public List<FarmTaskSupplyUsage> SupplyUsages { get; set; } = [];
+
+    public List<FarmTaskAssignment> Assignments { get; set; } = [];
 }
