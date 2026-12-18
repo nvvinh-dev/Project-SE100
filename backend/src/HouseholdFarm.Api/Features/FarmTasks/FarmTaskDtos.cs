@@ -105,7 +105,19 @@ public sealed record FarmTaskResponse(
     string? CreatedByName,
     DateTime? UpdatedAt,
     uint Version,
-    IReadOnlyList<FarmTaskSupplyUsageItem> SupplyUsages);
+    IReadOnlyList<FarmTaskSupplyUsageItem> SupplyUsages,
+    FarmTaskCurrentAssignment? CurrentAssignment);
+
+/// <summary>
+/// Lần giao hiện tại của công việc (FR-TSK-13): người giao lần này có thể khác người tạo. Để trống khi công việc chưa giao người
+/// hoặc đã kết thúc. Không chứa lịch sử các lần giao trước (BR-TSK-18).
+/// </summary>
+public sealed record FarmTaskCurrentAssignment(
+    Guid Id,
+    FarmTaskAssignmentStatus Status,
+    Guid AssignedById,
+    string? AssignedByName,
+    DateTime? AcceptedAt);
 
 /// <summary>Một dòng vật tư dự kiến ở chế độ Nhân công (BR-USR-14: không có tồn kho, đơn giá, tiền).</summary>
 public sealed record WorkerFarmTaskSupplyItem(
@@ -140,7 +152,8 @@ public sealed record WorkerFarmTaskResponse(
     DateTime? CompletedAt,
     DateTime? UpdatedAt,
     uint Version,
-    IReadOnlyList<WorkerFarmTaskSupplyItem> SupplyUsages);
+    IReadOnlyList<WorkerFarmTaskSupplyItem> SupplyUsages,
+    FarmTaskCurrentAssignment? CurrentAssignment);
 
 /// <summary>Một dòng của danh sách công việc canh tác (FR-TSK-09).</summary>
 public sealed record FarmTaskListItem(

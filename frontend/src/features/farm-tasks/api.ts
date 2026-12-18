@@ -69,6 +69,11 @@ export async function cancelFarmTask(
   return response.data.data;
 }
 
+export async function acceptFarmTask(id: string): Promise<FarmTaskDetail> {
+  const response = await apiClient.post<ResponseEnvelope<FarmTaskDetail>>(`/farm-tasks/${id}/accept`);
+  return response.data.data;
+}
+
 export async function recordFarmTaskResult(
   id: string,
   request: RecordFarmTaskResultRequest,

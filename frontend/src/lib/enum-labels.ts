@@ -4,6 +4,7 @@ import type {
   ExpenseCategory,
   ExportFormat,
   ExtraPermission,
+  FarmTaskAssignmentStatus,
   FarmTaskStatus,
   FarmTaskType,
   PaymentStatus,
@@ -91,6 +92,13 @@ export const farmTaskStatusLabels: Record<FarmTaskStatus, string> = {
   WaitingForSupply: "Chờ bổ sung vật tư",
   Done: "Hoàn thành",
   Cancelled: "Đã hủy",
+};
+
+export const farmTaskAssignmentStatusLabels: Record<FarmTaskAssignmentStatus, string> = {
+  Pending: "Chờ nhận",
+  Accepted: "Đã nhận",
+  Rejected: "Đã từ chối",
+  Closed: "Đã kết thúc",
 };
 
 export const qualityGradeLabels: Record<QualityGrade, string> = {

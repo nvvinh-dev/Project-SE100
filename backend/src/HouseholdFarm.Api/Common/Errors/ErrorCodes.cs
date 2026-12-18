@@ -29,6 +29,7 @@ public static class ErrorCodes
     public const string SeasonProduceRemaining = "SEASON_PRODUCE_REMAINING";
     public const string SeasonHasHarvest = "SEASON_HAS_HARVEST";
     public const string TaskInvalidState = "TASK_INVALID_STATE";
+    public const string TaskNotAccepted = "TASK_NOT_ACCEPTED";
     public const string AssigneeNotInSeason = "ASSIGNEE_NOT_IN_SEASON";
     public const string InsufficientStock = "INSUFFICIENT_STOCK";
     public const string StockTxNotLast = "STOCK_TX_NOT_LAST";
@@ -40,12 +41,15 @@ public static class ErrorCodes
     public const string PaymentExceedsOutstanding = "PAYMENT_EXCEEDS_OUTSTANDING";
     public const string AIQuotaExceeded = "AI_QUOTA_EXCEEDED";
     public const string AIUnavailable = "AI_UNAVAILABLE";
+    public const string FileInvalid = "FILE_INVALID";
+    public const string FileStorageUnavailable = "FILE_STORAGE_UNAVAILABLE";
     public const string InternalError = "INTERNAL_ERROR";
 
     // 409 là xung đột với dữ liệu của người khác hoặc bản ghi khác; 422 là vi phạm quy tắc nghiệp vụ.
     private static readonly Dictionary<string, (int Status, string Title)> _definitions = new()
     {
         [ValidationError] = (StatusCodes.Status400BadRequest, "Dữ liệu không hợp lệ"),
+        [FileInvalid] = (StatusCodes.Status400BadRequest, "Tệp ảnh không hợp lệ"),
         [Unauthenticated] = (StatusCodes.Status401Unauthorized, "Chưa đăng nhập"),
         [InvalidCredentials] = (StatusCodes.Status401Unauthorized, "Sai thông tin đăng nhập"),
         [InvalidRefreshToken] = (StatusCodes.Status401Unauthorized, "Phiên đăng nhập không hợp lệ"),
@@ -67,6 +71,7 @@ public static class ErrorCodes
         [SeasonProduceRemaining] = (StatusCodes.Status422UnprocessableEntity, "Còn tồn nông sản"),
         [SeasonHasHarvest] = (StatusCodes.Status422UnprocessableEntity, "Mùa vụ đã có thu hoạch hoặc bán"),
         [TaskInvalidState] = (StatusCodes.Status422UnprocessableEntity, "Trạng thái công việc không cho phép"),
+        [TaskNotAccepted] = (StatusCodes.Status422UnprocessableEntity, "Chưa nhận việc"),
         [AssigneeNotInSeason] = (StatusCodes.Status422UnprocessableEntity, "Người thực hiện không thuộc mùa vụ"),
         [InsufficientStock] = (StatusCodes.Status422UnprocessableEntity, "Không đủ tồn kho"),
         [StockTxNotLast] = (StatusCodes.Status422UnprocessableEntity, "Đã có thao tác sau giao dịch kho"),
@@ -80,6 +85,7 @@ public static class ErrorCodes
         [AIQuotaExceeded] = (StatusCodes.Status429TooManyRequests, "Hết lượt AI trong ngày"),
         [InternalError] = (StatusCodes.Status500InternalServerError, "Lỗi hệ thống"),
         [AIUnavailable] = (StatusCodes.Status503ServiceUnavailable, "Dịch vụ AI không phản hồi"),
+        [FileStorageUnavailable] = (StatusCodes.Status503ServiceUnavailable, "Kho lưu ảnh không phản hồi"),
     };
 
     /// <summary>Tất cả mã lỗi đã khai báo.</summary>
