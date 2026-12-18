@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 export interface ComboboxOption {
   value: string;
   label: string;
+  code?: string | null;
   /** Dòng phụ màu xám dưới nhãn, ví dụ mã vật tư, tồn hiện tại. */
   description?: string;
 }
@@ -33,6 +34,7 @@ interface ComboboxProps {
   options: readonly ComboboxOption[] | readonly ComboboxGroup[];
   /** Nhãn của giá trị đang chọn khi nó không có trong `options` (danh sách tải theo chữ gõ, giá trị từ đường dẫn). */
   selectedLabel?: string;
+  selectedCode?: string | null;
   placeholder?: string;
   searchPlaceholder?: string;
   /** Câu khi không có mục nào khớp, ví dụ "Chưa có vật tư nào." */
@@ -66,6 +68,7 @@ export function Combobox({
   onChange,
   options,
   selectedLabel,
+  selectedCode,
   placeholder = "Chọn",
   searchPlaceholder = "Gõ để tìm",
   emptyText = "Không có kết quả phù hợp.",
@@ -82,6 +85,7 @@ export function Combobox({
   const groups = toGroups(options);
   const selected = groups.flatMap((group) => group.options).find((option) => option.value === value);
   const triggerLabel = selected?.label ?? (value ? selectedLabel : undefined);
+  const triggerCode = selected?.code ?? (value ? selectedCode : undefined);
 
   function handleOpenChange(next: boolean) {
     setOpen(next);
@@ -113,11 +117,14 @@ export function Combobox({
           aria-invalid={invalid}
           disabled={disabled}
           className={cn(
-            "h-11 w-full justify-between px-2.5 font-normal aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20",
+            "h-auto min-h-11 w-full justify-between px-2.5 font-normal aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20",
             className,
           )}
         >
-          <span className={cn("truncate", !triggerLabel && "text-muted-foreground")}>{triggerLabel ?? placeholder}</span>
+          <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+            {triggerCode && <span className="font-mono text-xs whitespace-normal break-all">{triggerCode}</span>}
+            <span className={cn("truncate", !triggerLabel && "text-muted-foreground")}>{triggerLabel ?? placeholder}</span>
+          </span>
           <ChevronsUpDownIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
         </Button>
       </PopoverTrigger>
@@ -140,12 +147,13 @@ export function Combobox({
                       <CommandItem
                         key={option.value}
                         // cmdk lọc theo `value`; ghép nhãn và dòng phụ để gõ mã hay tên đều ra.
-                        value={`${option.label} ${option.description ?? ""} ${option.value}`}
+                        value={`${option.code ?? ""} ${option.label} ${option.description ?? ""} ${option.value}`}
                         data-checked={option.value === value}
                         onSelect={() => choose(option.value)}
                         className="min-h-11"
                       >
                         <span className="flex min-w-0 flex-col">
+                          {option.code && <span className="font-mono text-xs break-all">{option.code}</span>}
                           <span className="truncate">{option.label}</span>
                           {option.description && (
                             <span className="truncate text-xs text-muted-foreground">{option.description}</span>

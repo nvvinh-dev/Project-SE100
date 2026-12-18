@@ -4,6 +4,7 @@ import { useLocation } from "react-router";
 import { ErrorAlert } from "@/components/common/ErrorAlert";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Button } from "@/components/ui/button";
+import { AvatarSection } from "@/features/auth/components/AvatarSection";
 import { ChangePasswordForm } from "@/features/auth/components/ChangePasswordForm";
 import { ProfileForm } from "@/features/auth/components/ProfileForm";
 import { useLogout } from "@/features/auth/queries";
@@ -11,7 +12,7 @@ import type { CurrentUserResponse } from "@/lib/auth/types";
 import { useCurrentUser } from "@/lib/auth/use-current-user";
 import { userRoleLabels } from "@/lib/enum-labels";
 
-/** `/account`: thông tin cá nhân, đổi mật khẩu, đăng xuất. Mọi vai trò, kể cả Quản trị, dùng được. */
+/** `/account`: ảnh đại diện, thông tin cá nhân, đổi mật khẩu, đăng xuất. Mọi vai trò, kể cả Quản trị, dùng được. */
 export function AccountPage() {
   const { data: user } = useCurrentUser();
   const { hash, key } = useLocation();
@@ -30,7 +31,11 @@ export function AccountPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Tài khoản" backTo={backPathFor(user)} />
+      <PageHeader code={user.code} title="Tài khoản" backTo={backPathFor(user)} />
+
+      <Section title="Ảnh đại diện" description="Không bắt buộc. Nhận ảnh JPEG, PNG hoặc WebP, tối đa 2 MB.">
+        <AvatarSection user={user} />
+      </Section>
 
       <Section title="Thông tin cá nhân">
         <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">

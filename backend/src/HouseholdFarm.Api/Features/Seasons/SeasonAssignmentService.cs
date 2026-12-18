@@ -5,6 +5,7 @@ using HouseholdFarm.Api.Common.Persistence;
 using HouseholdFarm.Api.Data;
 using HouseholdFarm.Api.Domain.Entities;
 using HouseholdFarm.Api.Domain.Enums;
+using HouseholdFarm.Api.Features.FarmTasks;
 using Microsoft.EntityFrameworkCore;
 
 namespace HouseholdFarm.Api.Features.Seasons;
@@ -12,7 +13,8 @@ namespace HouseholdFarm.Api.Features.Seasons;
 public sealed class SeasonAssignmentService(
     AppDbContext db,
     ICurrentUser currentUser,
-    IAuditLogger audit) : ISeasonAssignmentService
+    IAuditLogger audit,
+    IFarmTaskAssignmentService farmTaskAssignments) : ISeasonAssignmentService
 {
     public async Task<IReadOnlyList<SeasonAssignmentResponse>> GetListAsync(Guid seasonId, CancellationToken ct)
     {
@@ -33,7 +35,9 @@ public sealed class SeasonAssignmentService(
             .Select(a => new SeasonAssignmentResponse(
                 a.Id,
                 a.SeasonId,
+                a.Season.Code,
                 a.UserId,
+                a.User.Code,
                 a.User.FullName,
                 a.User.Role,
                 a.User.PhoneNumber ?? string.Empty,
@@ -65,10 +69,12 @@ public sealed class SeasonAssignmentService(
             .Select(a => new UserSeasonAssignmentResponse(
                 a.Id,
                 a.SeasonId,
+                a.Season.Code,
                 a.Season.PlotId,
                 a.Season.Plot.Code,
                 a.Season.Plot.LocationDescription,
                 a.Season.CropId,
+                a.Season.Crop.Code,
                 a.Season.Crop.Name,
                 a.Season.StartDate,
                 a.Season.ExpectedHarvestDate,
@@ -153,7 +159,9 @@ public sealed class SeasonAssignmentService(
         return new SeasonAssignmentResponse(
             assignment.Id,
             assignment.SeasonId,
+            season.Code,
             user.Id,
+            user.Code,
             user.FullName,
             user.Role,
             user.PhoneNumber ?? string.Empty,
@@ -221,6 +229,9 @@ public sealed class SeasonAssignmentService(
             {
                 task.AssigneeId = null;
             }
+
+            // BR-TSK-14: lần giao đang mở của các công việc này kết thúc cùng lúc.
+            await farmTaskAssignments.CloseOpenAssignmentsAsync(taskIds, ct);
         }
 
         db.SeasonAssignments.Remove(assignment);

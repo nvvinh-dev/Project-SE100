@@ -105,6 +105,7 @@ export function ManualOutList({ items }: { items: readonly SupplyManualOutItem[]
           <li key={item.stockTransactionId} className="flex items-start justify-between gap-3 py-2">
             <div className="flex min-w-0 flex-col">
               <span className="font-medium">{item.supplyName}</span>
+              <span className="font-mono text-sm text-muted-foreground">{item.stockTransactionCode}</span>
               <span className="text-sm text-muted-foreground">{seasonLabel(item.season)}</span>
               <span className="text-sm text-muted-foreground">
                 <DateText value={item.transactionDate} /> · {item.createdByName}
@@ -120,7 +121,8 @@ export function ManualOutList({ items }: { items: readonly SupplyManualOutItem[]
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Ngày</TableHead>
+              <TableHead>Mã</TableHead>
+                <TableHead>Ngày</TableHead>
               <TableHead>Vật tư</TableHead>
               <TableHead>Mùa vụ</TableHead>
               <TableHead className="text-right">Lượng</TableHead>
@@ -131,6 +133,7 @@ export function ManualOutList({ items }: { items: readonly SupplyManualOutItem[]
           <TableBody>
             {items.map((item) => (
               <TableRow key={item.stockTransactionId}>
+                <TableCell className="font-mono">{item.stockTransactionCode}</TableCell>
                 <TableCell>
                   <DateText value={item.transactionDate} />
                 </TableCell>

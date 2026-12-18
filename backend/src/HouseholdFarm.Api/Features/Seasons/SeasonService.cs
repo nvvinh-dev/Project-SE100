@@ -7,6 +7,7 @@ using HouseholdFarm.Api.Common.Time;
 using HouseholdFarm.Api.Data;
 using HouseholdFarm.Api.Domain.Entities;
 using HouseholdFarm.Api.Domain.Enums;
+using HouseholdFarm.Api.Features.FarmTasks;
 using HouseholdFarm.Api.Features.Harvests;
 using HouseholdFarm.Api.Features.Reports.Finance;
 using Microsoft.EntityFrameworkCore;
@@ -19,7 +20,8 @@ public sealed class SeasonService(
     IAppClock clock,
     IAuditLogger audit,
     IProduceStockService produceStockService,
-    ISeasonFinanceService seasonFinanceService) : ISeasonService
+    ISeasonFinanceService seasonFinanceService,
+    IFarmTaskAssignmentService farmTaskAssignments) : ISeasonService
 {
     public async Task<PagedResult<SeasonListItem>> GetListAsync(SeasonQuery query, CancellationToken ct)
     {
@@ -58,8 +60,10 @@ public sealed class SeasonService(
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
             var pattern = SearchPatterns.Contains(query.Search);
+            var prefix = query.Search.Trim().ToUpperInvariant();
             seasons = seasons.Where(s =>
-                EF.Functions.ILike(s.Plot.Code, pattern, SearchPatterns.EscapeCharacter)
+                s.Code.StartsWith(prefix)
+                || EF.Functions.ILike(s.Plot.Code, pattern, SearchPatterns.EscapeCharacter)
                 || EF.Functions.ILike(s.Crop.Name, pattern, SearchPatterns.EscapeCharacter));
         }
 
@@ -68,10 +72,12 @@ public sealed class SeasonService(
             .Select(s => new
             {
                 s.Id,
+                s.Code,
                 s.PlotId,
                 PlotCode = s.Plot.Code,
                 PlotLocationDescription = s.Plot.LocationDescription,
                 s.CropId,
+                CropCode = s.Crop.Code,
                 CropName = s.Crop.Name,
                 s.Crop.YieldUnit,
                 s.StartDate,
@@ -115,10 +121,12 @@ public sealed class SeasonService(
             taskStats.TryGetValue(s.Id, out var stats);
             return new SeasonListItem(
                 s.Id,
+                s.Code,
                 s.PlotId,
                 s.PlotCode,
                 s.PlotLocationDescription,
                 s.CropId,
+                s.CropCode,
                 s.CropName,
                 s.YieldUnit,
                 s.StartDate,
@@ -182,11 +190,13 @@ public sealed class SeasonService(
             .Select(s => new
             {
                 s.Id,
+                s.Code,
                 s.Status,
                 s.PlotId,
                 PlotCode = s.Plot.Code,
                 PlotLocationDescription = s.Plot.LocationDescription,
                 s.CropId,
+                CropCode = s.Crop.Code,
                 CropName = s.Crop.Name,
                 s.Crop.YieldUnit,
                 s.StartDate,
@@ -200,12 +210,14 @@ public sealed class SeasonService(
             var plotDisplay = string.IsNullOrEmpty(location) ? s.PlotCode : $"{s.PlotCode} ({location})";
             return new SeasonOptionItem(
                 s.Id,
+                s.Code,
                 $"{s.CropName} · {plotDisplay} · {s.StartDate:dd/MM/yyyy}",
                 s.Status,
                 s.PlotId,
                 s.PlotCode,
                 s.PlotLocationDescription,
                 s.CropId,
+                s.CropCode,
                 s.CropName,
                 s.YieldUnit,
                 s.StartDate,
@@ -361,10 +373,12 @@ public sealed class SeasonService(
             .Where(s => s.Id == id)
             .Select(s => new SeasonResponse(
                 s.Id,
+                s.Code,
                 s.PlotId,
                 s.Plot.Code,
                 s.Plot.LocationDescription,
                 s.CropId,
+                s.Crop.Code,
                 s.Crop.Name,
                 s.Crop.YieldUnit,
                 s.StartDate,
@@ -512,7 +526,9 @@ public sealed class SeasonService(
                 .Select(a => new SeasonAssignmentResponse(
                     a.Id,
                     a.SeasonId,
+                    a.Season.Code,
                     a.UserId,
+                    a.User.Code,
                     a.User.FullName,
                     a.User.Role,
                     a.User.PhoneNumber ?? string.Empty,
@@ -571,10 +587,12 @@ public sealed class SeasonService(
 
         return new SeasonDetailResponse(
             season.Id,
+            season.Code,
             season.PlotId,
             season.Plot.Code,
             season.Plot.LocationDescription,
             season.CropId,
+            season.Crop.Code,
             season.Crop.Name,
             season.Crop.YieldUnit,
             season.StartDate,
@@ -737,6 +755,9 @@ public sealed class SeasonService(
             task.CancelledAt = now;
         }
 
+        // BR-TSK-14: công việc bị hủy thì lần giao đang mở kết thúc.
+        await farmTaskAssignments.CloseOpenAssignmentsAsync(unfinishedTasks.Select(t => t.Id).ToList(), ct);
+
         season.Status = SeasonStatus.Closed;
         season.ClosedAt = now;
         season.ClosedById = currentUser.UserId;
@@ -830,6 +851,9 @@ public sealed class SeasonService(
             task.CancelledAt = now;
         }
 
+        // BR-TSK-14: công việc bị hủy thì lần giao đang mở kết thúc.
+        await farmTaskAssignments.CloseOpenAssignmentsAsync(unfinishedTasks.Select(t => t.Id).ToList(), ct);
+
         season.Status = SeasonStatus.Cancelled;
         season.CancelledAt = now;
         season.CancelledById = currentUser.UserId;
@@ -911,10 +935,12 @@ public sealed class SeasonService(
 
     private static SeasonResponse MapToResponse(Season season) => new(
         season.Id,
+        season.Code,
         season.Plot.Id,
         season.Plot.Code,
         season.Plot.LocationDescription,
         season.Crop.Id,
+        season.Crop.Code,
         season.Crop.Name,
         season.Crop.YieldUnit,
         season.StartDate,

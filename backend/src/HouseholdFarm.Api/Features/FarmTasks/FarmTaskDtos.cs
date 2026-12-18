@@ -3,9 +3,19 @@ using HouseholdFarm.Api.Domain.Enums;
 
 namespace HouseholdFarm.Api.Features.FarmTasks;
 
+public sealed class RejectFarmTaskRequest
+{
+    public string? Reason { get; init; }
+
+    public uint? Version { get; init; }
+
+    public List<IFormFile> Photos { get; init; } = [];
+}
+
 /// <summary>Một người có thể được giao công việc trong mùa vụ (BR-TSK-02).</summary>
 public sealed record FarmTaskAssigneeOption(
     Guid UserId,
+    string? UserCode,
     string FullName,
     UserRole Role);
 
@@ -72,19 +82,24 @@ public sealed record FarmTaskSupplyUsageItem(
     decimal? PlannedQuantity,
     decimal? ActualQuantity,
     Guid? StockTransactionId,
+    string? StockTransactionCode,
     decimal CurrentStock,
     decimal MinStockLevel);
 
 /// <summary>Chi tiết công việc canh tác dành cho Chủ hộ và Thành viên hộ.</summary>
 public sealed record FarmTaskResponse(
     Guid Id,
+    string Code,
     Guid SeasonId,
+    string SeasonCode,
     Guid PlotId,
     string PlotCode,
     string? PlotLocationDescription,
     Guid CropId,
+    string CropCode,
     string CropName,
     Guid? AssigneeId,
+    string? AssigneeCode,
     string? AssigneeName,
     FarmTaskType Type,
     string? TypeOther,
@@ -102,10 +117,23 @@ public sealed record FarmTaskResponse(
     Guid? RecurrenceGroupId,
     DateTime CreatedAt,
     Guid CreatedById,
+    string? CreatedByCode,
     string? CreatedByName,
     DateTime? UpdatedAt,
     uint Version,
-    IReadOnlyList<FarmTaskSupplyUsageItem> SupplyUsages);
+    IReadOnlyList<FarmTaskSupplyUsageItem> SupplyUsages,
+    FarmTaskCurrentAssignment? CurrentAssignment);
+
+/// <summary>
+/// Lần giao hiện tại của công việc (FR-TSK-13): người giao lần này có thể khác người tạo. Để trống khi công việc chưa giao người
+/// hoặc đã kết thúc. Không chứa lịch sử các lần giao trước (BR-TSK-18).
+/// </summary>
+public sealed record FarmTaskCurrentAssignment(
+    Guid Id,
+    FarmTaskAssignmentStatus Status,
+    Guid AssignedById,
+    string? AssignedByName,
+    DateTime? AcceptedAt);
 
 /// <summary>Một dòng vật tư dự kiến ở chế độ Nhân công (BR-USR-14: không có tồn kho, đơn giá, tiền).</summary>
 public sealed record WorkerFarmTaskSupplyItem(
@@ -118,13 +146,17 @@ public sealed record WorkerFarmTaskSupplyItem(
 /// <summary>Chi tiết công việc rút gọn dành cho Nhân công (FR-TSK-10, BR-USR-14).</summary>
 public sealed record WorkerFarmTaskResponse(
     Guid Id,
+    string Code,
     Guid SeasonId,
+    string SeasonCode,
     Guid PlotId,
     string PlotCode,
     string? PlotLocationDescription,
     Guid CropId,
+    string CropCode,
     string CropName,
     Guid? AssigneeId,
+    string? AssigneeCode,
     string? AssigneeName,
     FarmTaskType Type,
     string? TypeOther,
@@ -140,22 +172,27 @@ public sealed record WorkerFarmTaskResponse(
     DateTime? CompletedAt,
     DateTime? UpdatedAt,
     uint Version,
-    IReadOnlyList<WorkerFarmTaskSupplyItem> SupplyUsages);
+    IReadOnlyList<WorkerFarmTaskSupplyItem> SupplyUsages,
+    FarmTaskCurrentAssignment? CurrentAssignment);
 
 /// <summary>Một dòng của danh sách công việc canh tác (FR-TSK-09).</summary>
 public sealed record FarmTaskListItem(
     Guid Id,
+    string Code,
     Guid SeasonId,
+    string SeasonCode,
     Guid PlotId,
     string PlotCode,
     string? PlotLocationDescription,
     Guid CropId,
+    string CropCode,
     string CropName,
     FarmTaskType Type,
     string? TypeOther,
     DateOnly ScheduledDate,
     int? PlannedDurationMinutes,
     Guid? AssigneeId,
+    string? AssigneeCode,
     string? AssigneeName,
     FarmTaskStatus Status,
     bool IsOverdue,

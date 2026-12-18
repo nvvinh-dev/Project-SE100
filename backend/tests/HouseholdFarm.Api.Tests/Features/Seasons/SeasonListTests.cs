@@ -15,6 +15,38 @@ public class SeasonListTests(ApiFactory factory) : IClassFixture<ApiFactory>
     private const string SeasonsPath = "/api/seasons";
     private const string OptionsPath = "/api/seasons/options";
 
+    [Fact(DisplayName = "BR-GEN-15: tìm mã nguyên hoặc tiền tố chỉ trả mùa vụ trong hộ và trong phân công")]
+    public async Task SearchCode_RespectsHouseholdAndAssignment()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var household = await factory.CreateHouseholdAsync(ct);
+        var other = await factory.CreateHouseholdAsync(ct);
+        var plot = await TestData.CreatePlotAsync(factory.Postgres, household, "TD001", ct);
+        var foreignPlot = await TestData.CreatePlotAsync(factory.Postgres, other, "TD002", ct);
+        var visible = await TestData.CreateSeasonAsync(factory.Postgres, household, plot, SeasonStatus.InProgress, ct);
+        var hidden = await TestData.CreateSeasonAsync(factory.Postgres, household, plot, SeasonStatus.Planned, ct);
+        var foreign = await TestData.CreateSeasonAsync(factory.Postgres, other, foreignPlot, SeasonStatus.Planned, ct);
+        await TestData.AssignMemberAsync(factory.Postgres, household, visible, household.Member, ct);
+        Assert.Equal(visible.Code, foreign.Code);
+
+        var client = factory.CreateClientFor(household.Member);
+        foreach (var term in new[] { visible.Code, visible.Code[..8].ToLowerInvariant() })
+        {
+            var response = await client.GetAsync($"{SeasonsPath}?search={term}", ct);
+            var item = Assert.Single((await response.ReadJsonAsync(ct)).GetProperty("data").EnumerateArray());
+            Assert.Equal(visible.Id, item.GetProperty("id").GetGuid());
+            Assert.Equal(visible.Code, item.GetProperty("code").GetString());
+            Assert.StartsWith("CT", item.GetProperty("cropCode").GetString());
+        }
+
+        var denied = await client.GetAsync($"{SeasonsPath}?search={hidden.Code}", ct);
+        Assert.Empty((await denied.ReadJsonAsync(ct)).GetProperty("data").EnumerateArray());
+        var owner = factory.CreateClientFor(household.Owner);
+        var exact = await owner.GetAsync($"{SeasonsPath}?search={foreign.Code}", ct);
+        var own = Assert.Single((await exact.ReadJsonAsync(ct)).GetProperty("data").EnumerateArray());
+        Assert.Equal(visible.Id, own.GetProperty("id").GetGuid());
+    }
+
     [Fact(DisplayName = "FR-SEA-11: lọc mùa vụ theo thửa, cây, trạng thái, khoảng ngày và phân trang")]
     public async Task GetList_FiltersAndPaging_ReturnsMatchingSeasons()
     {

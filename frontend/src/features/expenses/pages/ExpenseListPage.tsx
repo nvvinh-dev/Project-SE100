@@ -1,3 +1,4 @@
+import { SearchFilterBar } from "@/components/common/SearchFilterBar";
 import { PlusIcon } from "lucide-react";
 import { Link, useSearchParams } from "react-router";
 import { DataList } from "@/components/common/DataList";
@@ -65,7 +66,7 @@ export function ExpenseListPage() {
   const filteredSeasonMissing = query.seasonId !== undefined && !options.some((option) => option.id === query.seasonId);
   const filteredSeasonItem = expenses.data?.items.find((item) => item.seasonId === query.seasonId);
 
-  const isFiltered = Boolean(query.category || query.seasonId || query.general || query.from || query.to);
+  const isFiltered = Boolean(query.search || query.category || query.seasonId || query.general || query.from || query.to);
   const createLink = (
     <Link to="/expenses/new" className={buttonVariants({ className: "min-h-11" })}>
       <PlusIcon data-icon="inline-start" />
@@ -76,6 +77,7 @@ export function ExpenseListPage() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader title="Chi phí" backTo="/more" action={createLink} />
+      <SearchFilterBar search={query.search ?? ""} onSearchChange={(search) => updateParams({ search })} searchPlaceholder="Tìm theo tên hoặc mã" />
 
       <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
         <div className="flex flex-col gap-1.5">
@@ -102,7 +104,7 @@ export function ExpenseListPage() {
           </label>
           <NativeSelect
             id="filter-season"
-            className="w-full"
+            className="w-full font-mono"
             value={scopeValue}
             onChange={(event) => selectScope(event.target.value)}
           >
@@ -115,7 +117,7 @@ export function ExpenseListPage() {
             )}
             {options.map((option) => (
               <NativeSelectOption key={option.id} value={option.id}>
-                {option.label}
+                {option.code} · {option.label}
               </NativeSelectOption>
             ))}
           </NativeSelect>
@@ -169,6 +171,7 @@ export function ExpenseListPage() {
           <DataList
             items={expenses.data.items}
             getKey={(item) => item.id}
+            getCode={(item) => item.code}
             getHref={(item) => `/expenses/${item.id}`}
             title={(item) => expenseTitle(item)}
             subtitle={(item) => <Summary item={item} />}
@@ -212,6 +215,7 @@ function readQuery(params: URLSearchParams): ExpenseQuery {
   const general = params.get("general") === "true";
   return {
     page: Number.isInteger(page) && page > 1 ? page : 1,
+    search: params.get("search") || undefined,
     category: expenseCategories.find((category) => category === params.get("category")),
     // API từ chối lọc cùng lúc chi phí chung và một mùa vụ; chi phí chung được ưu tiên.
     general: general || undefined,

@@ -146,7 +146,7 @@ public sealed class PaymentService(
         await db.Payments
             .AsNoTracking()
             .Where(p => p.Id == id)
-            .Select(p => new PaymentResponse(p.Id, p.SaleId, p.Amount, p.PaymentDate, p.Note, p.VoidedAt, p.VoidReason, p.CreatedAt))
+            .Select(p => new PaymentResponse(p.Id, p.Code, p.SaleId, p.Sale.Code, p.Amount, p.PaymentDate, p.Note, p.VoidedAt, p.VoidReason, p.CreatedAt))
             .SingleOrDefaultAsync(ct)
             ?? throw AppException.NotFound("thanh toán");
 

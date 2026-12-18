@@ -1,6 +1,7 @@
 import type { Ref } from "react";
 import { AccountMenu } from "@/app/layouts/AccountMenu";
 import { AppBrand } from "@/app/layouts/AppBrand";
+import { NotificationBell } from "@/features/notifications/components/NotificationBell";
 import type { CurrentUserResponse } from "@/lib/auth/types";
 import { cn } from "@/lib/utils";
 
@@ -13,7 +14,7 @@ export function AppHeader({ user, titleRef }: { user: CurrentUserResponse; title
           <div ref={titleRef} className="peer flex items-center gap-2 [&>[data-slot=dropdown-menu-trigger]]:order-last" />
           <AppBrand className="hidden text-lg peer-empty:flex" />
         </div>
-        {/* Chuông thông báo (FR-NTF-01) đặt ở đây, trước menu tài khoản. */}
+        <NotificationBell />
         <AccountMenu user={user} />
       </div>
     </header>

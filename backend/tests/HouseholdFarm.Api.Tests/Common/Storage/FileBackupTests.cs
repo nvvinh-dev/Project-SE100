@@ -85,6 +85,41 @@ public sealed class FileBackupTests : IDisposable
         Assert.Throws<ArgumentException>(() => FileBackupCommand.Parse(["--restore-files", "--seed"]));
     }
 
+    [Fact(DisplayName = "D-57: bỏ qua khóa sai mẫu trước khi đọc tệp, vẫn sao lưu khóa hợp lệ")]
+    public async Task Backup_InvalidKeyFromStorage_SkipsBeforeRead()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var avatar = ObjectKeys.ForAvatar(Guid.CreateVersion7(), ImageFormat.Png);
+        await _storage.SaveAsync(avatar, StorageTestFiles.Png(), ct);
+        var backup = new FileBackup(new StorageWithInvalidKey(_storage), [], new CapturingLogger<FileBackup>());
+
+        Assert.Equal(1, await backup.BackupAsync(_backupRoot, ct));
+        Assert.True(File.Exists(BackupPath(avatar)));
+    }
+
+    private sealed class StorageWithInvalidKey(IFileStorage inner) : IFileStorage
+    {
+        public async IAsyncEnumerable<string> ListAsync([EnumeratorCancellation] CancellationToken ct)
+        {
+            yield return "../anh.png";
+            await foreach (var key in inner.ListAsync(ct))
+            {
+                yield return key;
+            }
+        }
+
+        public Task<StoredFile?> ReadAsync(string objectKey, CancellationToken ct)
+        {
+            Assert.True(ObjectKeys.IsValid(objectKey));
+            return inner.ReadAsync(objectKey, ct);
+        }
+
+        public Task SaveAsync(string objectKey, ReadOnlyMemory<byte> content, CancellationToken ct) =>
+            throw new NotSupportedException();
+
+        public Task DeleteAsync(string objectKey, CancellationToken ct) => throw new NotSupportedException();
+    }
+
     private FileBackup Backup(string[] referencedKeys) =>
         new(_storage, [new FixedReferences(referencedKeys)], new CapturingLogger<FileBackup>());
 

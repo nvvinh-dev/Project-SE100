@@ -183,6 +183,7 @@ public class ProduceStockService(AppDbContext db, ICurrentUser currentUser) : IP
             .Select(s => new
             {
                 s.Id,
+                s.Code,
                 CropName = s.Crop.Name,
                 PlotCode = s.Plot.Code,
                 PlotLocationDescription = s.Plot.LocationDescription,
@@ -223,6 +224,7 @@ public class ProduceStockService(AppDbContext db, ICurrentUser currentUser) : IP
                 var season = seasonMap[s.SeasonId];
                 return new ProduceStockOverviewItem(
                     s.SeasonId,
+                    season.Code,
                     season.CropName,
                     season.PlotCode,
                     season.PlotLocationDescription,
@@ -263,6 +265,10 @@ public class ProduceStockService(AppDbContext db, ICurrentUser currentUser) : IP
             .Select(g => new { g.Key.SeasonId, g.Key.QualityGrade, Total = g.Sum(a => a.Quantity) })
             .ToDictionaryAsync(x => (x.SeasonId, x.QualityGrade), x => x.Total, ct);
 
+        var codes = await db.Seasons
+            .AsNoTracking()
+            .Where(s => distinctIds.Contains(s.Id))
+            .ToDictionaryAsync(s => s.Id, s => s.Code, ct);
         var result = new List<ProduceStockResponse>(distinctIds.Count * AllGrades.Length);
         foreach (var sid in distinctIds)
         {
@@ -272,7 +278,7 @@ public class ProduceStockService(AppDbContext db, ICurrentUser currentUser) : IP
                 sales.TryGetValue((sid, g), out var s);
                 adjustments.TryGetValue((sid, g), out var a);
                 var stock = h - s - a;
-                result.Add(new ProduceStockResponse(sid, g, h, s, a, stock));
+                result.Add(new ProduceStockResponse(sid, codes[sid], g, h, s, a, stock));
             }
         }
 

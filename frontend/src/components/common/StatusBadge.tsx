@@ -1,12 +1,20 @@
 import { Badge } from "@/components/ui/badge";
 import {
+  farmTaskAssignmentStatusLabels,
   farmTaskStatusLabels,
   paymentStatusLabels,
   qualityGradeLabels,
   recordStatusLabels,
   seasonStatusLabels,
 } from "@/lib/enum-labels";
-import type { FarmTaskStatus, PaymentStatus, QualityGrade, RecordStatus, SeasonStatus } from "@/lib/enums";
+import type {
+  FarmTaskAssignmentStatus,
+  FarmTaskStatus,
+  PaymentStatus,
+  QualityGrade,
+  RecordStatus,
+  SeasonStatus,
+} from "@/lib/enums";
 import { cn } from "@/lib/utils";
 
 type Tone = "slate" | "blue" | "green" | "amber" | "red";
@@ -32,6 +40,14 @@ const farmTaskStatusTones: Record<FarmTaskStatus, Tone> = {
   WaitingForSupply: "amber",
   Done: "green",
   Cancelled: "slate",
+};
+
+// Chờ nhận vàng cam, Đã từ chối đỏ theo bảng màu; Đã nhận, Đã kết thúc chưa có trong bảng nên dùng tông của trạng thái gần nhất.
+const farmTaskAssignmentStatusTones: Record<FarmTaskAssignmentStatus, Tone> = {
+  Pending: "amber",
+  Accepted: "green",
+  Rejected: "red",
+  Closed: "slate",
 };
 
 const paymentStatusTones: Record<PaymentStatus, Tone> = {
@@ -76,6 +92,7 @@ export type StatusBadgeProps =
   | { kind: "SeasonStatus"; value: SeasonStatus }
   | { kind: "Voided"; record: VoidableRecord }
   | { kind: "FarmTaskStatus"; value: FarmTaskStatus }
+  | { kind: "FarmTaskAssignmentStatus"; value: FarmTaskAssignmentStatus }
   | { kind: "PaymentStatus"; value: PaymentStatus }
   | { kind: "RecordStatus"; value: RecordStatus }
   | { kind: "QualityGrade"; value: QualityGrade }
@@ -87,6 +104,11 @@ function resolveBadge(props: Exclude<StatusBadgeProps, { kind: "QualityGrade" }>
       return { label: seasonStatusLabels[props.value], tone: seasonStatusTones[props.value] };
     case "FarmTaskStatus":
       return { label: farmTaskStatusLabels[props.value], tone: farmTaskStatusTones[props.value] };
+    case "FarmTaskAssignmentStatus":
+      return {
+        label: farmTaskAssignmentStatusLabels[props.value],
+        tone: farmTaskAssignmentStatusTones[props.value],
+      };
     case "PaymentStatus":
       return { label: paymentStatusLabels[props.value], tone: paymentStatusTones[props.value] };
     case "RecordStatus":

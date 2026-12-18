@@ -4,11 +4,14 @@ using HouseholdFarm.Api.Domain.Enums;
 namespace HouseholdFarm.Api.Domain.Entities;
 
 // Chỉ chi phí ghi tay; chi phí vật tư tính từ giá trị xuất kho để không tính trùng.
-public class Expense : IHouseholdOwned, IAuditable, IVersioned, IVoidable, IRequestIdentified
+public class Expense : IHouseholdOwned, IAuditable, IVersioned, IVoidable, IRequestIdentified, ILookupCoded
 {
     public Guid Id { get; set; } = Guid.CreateVersion7();
 
     public Guid HouseholdId { get; set; }
+
+    // Mã tra cứu (BR-GEN-15), hệ thống cấp khi lưu bản ghi mới.
+    public string Code { get; set; } = null!;
 
     // Để trống nghĩa là chi phí chung của hộ.
     public Guid? SeasonId { get; set; }

@@ -1,8 +1,9 @@
 import type { ResponseWarning } from "@/lib/api-client";
-import type { FarmTaskStatus, FarmTaskType, Unit, UserRole } from "@/lib/enums";
+import type { FarmTaskAssignmentStatus, FarmTaskStatus, FarmTaskType, Unit, UserRole } from "@/lib/enums";
 
 export interface FarmTaskAssigneeOption {
   userId: string;
+  userCode: string | null;
   fullName: string;
   role: UserRole;
 }
@@ -74,6 +75,7 @@ export interface FarmTaskSupplyUsageItem {
   plannedQuantity: number | null;
   actualQuantity: number | null;
   stockTransactionId: string | null;
+  stockTransactionCode: string | null;
   currentStock: number;
   minStockLevel: number;
 }
@@ -88,13 +90,17 @@ export interface WorkerFarmTaskSupplyItem {
 
 export interface FarmTaskResponse {
   id: string;
+  code: string;
   seasonId: string;
+  seasonCode: string;
   plotId: string;
   plotCode: string;
   plotLocationDescription?: string | null;
   cropId: string;
+  cropCode: string;
   cropName: string;
   assigneeId: string | null;
+  assigneeCode: string | null;
   assigneeName: string | null;
   type: FarmTaskType;
   typeOther: string | null;
@@ -112,21 +118,42 @@ export interface FarmTaskResponse {
   recurrenceGroupId: string | null;
   createdAt: string;
   createdById: string;
+  createdByCode: string | null;
   createdByName: string | null;
   updatedAt: string | null;
   version: number;
   supplyUsages: FarmTaskSupplyUsageItem[];
+  currentAssignment: FarmTaskCurrentAssignment | null;
+}
+
+export interface RejectFarmTaskRequest {
+  reason: string;
+  version: number;
+  photos: File[];
+}
+
+/** Lần giao hiện tại; người giao lần này có thể khác người tạo công việc (FR-TSK-13). */
+export interface FarmTaskCurrentAssignment {
+  id: string;
+  status: FarmTaskAssignmentStatus;
+  assignedById: string;
+  assignedByName: string | null;
+  acceptedAt: string | null;
 }
 
 export interface WorkerFarmTaskResponse {
   id: string;
+  code: string;
   seasonId: string;
+  seasonCode: string;
   plotId: string;
   plotCode: string;
   plotLocationDescription?: string | null;
   cropId: string;
+  cropCode: string;
   cropName: string;
   assigneeId: string | null;
+  assigneeCode: string | null;
   assigneeName: string | null;
   type: FarmTaskType;
   typeOther: string | null;
@@ -143,23 +170,28 @@ export interface WorkerFarmTaskResponse {
   updatedAt: string | null;
   version: number;
   supplyUsages: WorkerFarmTaskSupplyItem[];
+  currentAssignment: FarmTaskCurrentAssignment | null;
 }
 
 export type FarmTaskDetail = FarmTaskResponse | WorkerFarmTaskResponse;
 
 export interface FarmTaskListItem {
   id: string;
+  code: string;
   seasonId: string;
+  seasonCode: string;
   plotId: string;
   plotCode: string;
   plotLocationDescription?: string | null;
   cropId: string;
+  cropCode: string;
   cropName: string;
   type: FarmTaskType;
   typeOther: string | null;
   scheduledDate: string;
   plannedDurationMinutes: number | null;
   assigneeId: string | null;
+  assigneeCode: string | null;
   assigneeName: string | null;
   status: FarmTaskStatus;
   isOverdue: boolean;

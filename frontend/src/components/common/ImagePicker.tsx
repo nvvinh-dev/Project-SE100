@@ -62,7 +62,7 @@ export function ImagePicker({
     onChange(value.filter((_, i) => i !== index));
   }
 
-  const message = checkError ?? error;
+  const message = error || checkError;
 
   return (
     <div className="flex flex-col gap-2">

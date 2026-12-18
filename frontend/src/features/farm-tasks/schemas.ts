@@ -13,6 +13,10 @@ import { parseDecimalInput, todayInVietnam } from "@/lib/format";
 const QUANTITY_PATTERN = /^\d{1,15}(?:[.,]\d{1,3})?$/;
 const POSITIVE_INT_PATTERN = /^\d+$/;
 
+export const rejectFarmTaskSchema = z.object({
+  reason: z.string().trim().min(1, "Vui lòng nhập lý do từ chối việc."),
+});
+
 const plannedSupplyRowSchema = z.object({
   supplyId: z.string().trim().min(1, { error: "Vui lòng chọn vật tư." }),
   plannedQuantity: z

@@ -6,6 +6,7 @@ import type { CropGroup, FarmTaskStatus, RecordStatus, SeasonStatus, SoilType, U
 /** Một tài khoản thuộc hộ, ở mức thông tin tài khoản; không có tài khoản Quản trị (BR-USR-06). */
 export interface AdminAccountResponse {
   id: string;
+  code: string | null;
   fullName: string;
   phone: string;
   role: UserRole;
@@ -70,6 +71,7 @@ export interface SupportPlotItem {
 
 export interface SupportCropItem {
   id: string;
+  code: string;
   name: string;
   group: CropGroup;
   yieldUnit: Unit;
@@ -78,6 +80,7 @@ export interface SupportCropItem {
 
 export interface SupportSeasonItem {
   id: string;
+  code: string;
   plotCode: string;
   plotLocationDescription: string | null;
   cropName: string;

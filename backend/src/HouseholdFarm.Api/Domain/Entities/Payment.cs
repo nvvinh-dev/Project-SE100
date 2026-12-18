@@ -3,11 +3,14 @@ using HouseholdFarm.Api.Domain.Common;
 namespace HouseholdFarm.Api.Domain.Entities;
 
 // BR-SAL-07: thanh toán chỉ có Void, không có Correct.
-public class Payment : IHouseholdOwned, IAuditable, IVersioned, IVoidable, IRequestIdentified
+public class Payment : IHouseholdOwned, IAuditable, IVersioned, IVoidable, IRequestIdentified, ILookupCoded
 {
     public Guid Id { get; set; } = Guid.CreateVersion7();
 
     public Guid HouseholdId { get; set; }
+
+    // Mã tra cứu (BR-GEN-15), hệ thống cấp khi lưu bản ghi mới.
+    public string Code { get; set; } = null!;
 
     public Guid SaleId { get; set; }
 

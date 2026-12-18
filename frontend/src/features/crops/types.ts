@@ -9,6 +9,7 @@ import type { CropGroup, RecordStatus, Unit } from "@/lib/enums";
  */
 export interface CropResponse {
   id: string;
+  code: string;
   name: string;
   group: CropGroup | null;
   groupOther: string | null;
@@ -23,6 +24,7 @@ export interface CropResponse {
 
 export interface CropListItem {
   id: string;
+  code: string;
   name: string;
   group: CropGroup | null;
   yieldUnit: Unit | null;

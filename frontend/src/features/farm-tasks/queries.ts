@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  acceptFarmTask,
   cancelFarmTask,
   createFarmTask,
   getFarmTask,
@@ -7,6 +8,7 @@ import {
   getFarmTaskReminders,
   getFarmTasks,
   recordFarmTaskResult,
+  rejectFarmTask,
   updateFarmTask,
 } from "@/features/farm-tasks/api";
 import type {
@@ -14,6 +16,7 @@ import type {
   CreateFarmTaskRequest,
   FarmTaskQuery,
   RecordFarmTaskResultRequest,
+  RejectFarmTaskRequest,
   UpdateFarmTaskRequest,
 } from "@/features/farm-tasks/types";
 import { seasonKeys } from "@/features/seasons/queries";
@@ -89,6 +92,31 @@ export function useCancelFarmTask(id: string) {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: farmTaskKeys.all });
       void queryClient.invalidateQueries({ queryKey: seasonKeys.all });
+    },
+  });
+}
+
+export function useRejectFarmTask(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (request: RejectFarmTaskRequest) => rejectFarmTask(id, request),
+    onSuccess: () => {
+      // BR-USR-14: Nhân công không còn quyền xem chi tiết sau khi từ chối.
+      queryClient.removeQueries({ queryKey: farmTaskKeys.detail(id) });
+      void queryClient.invalidateQueries({ queryKey: farmTaskKeys.all });
+      void queryClient.invalidateQueries({ queryKey: seasonKeys.all });
+    },
+  });
+}
+
+export function useAcceptFarmTask(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => acceptFarmTask(id),
+    onSuccess: (detail) => {
+      queryClient.setQueryData(farmTaskKeys.detail(id), detail);
+      // Danh sách, nhắc việc, trang Hôm nay cùng nằm dưới farmTaskKeys.all.
+      void queryClient.invalidateQueries({ queryKey: farmTaskKeys.all });
     },
   });
 }

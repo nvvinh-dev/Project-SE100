@@ -1,4 +1,4 @@
-import { CheckCircle2Icon, EllipsisVerticalIcon, PencilIcon, RepeatIcon, Trash2Icon } from "lucide-react";
+import { CheckCircle2Icon, CircleXIcon, EllipsisVerticalIcon, HandIcon, PencilIcon, RepeatIcon, Trash2Icon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { NotFoundPage } from "@/app/pages/NotFoundPage";
@@ -19,7 +19,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { useCancelFarmTask, useFarmTask, useFarmTasks } from "@/features/farm-tasks/queries";
+import { useAcceptFarmTask, useCancelFarmTask, useFarmTask, useFarmTasks } from "@/features/farm-tasks/queries";
+import { canRejectFarmTask } from "@/features/farm-tasks/rejection";
 import { formatDurationMinutes, formatFarmTaskTitle } from "@/features/farm-tasks/task-format";
 import type { CancelRecurrenceGroupResponse, FarmTaskDetail, FarmTaskResponse } from "@/features/farm-tasks/types";
 import { ApiError } from "@/lib/api-error";
@@ -36,6 +37,7 @@ export function FarmTaskDetailPage() {
   const { data: user } = useCurrentUser();
   const taskQuery = useFarmTask(id);
   const cancelMutation = useCancelFarmTask(id);
+  const acceptMutation = useAcceptFarmTask(id);
 
   const loadedTask = taskQuery.data;
   const loadedFullDetail = loadedTask && isOwnerOrMemberDetail(loadedTask) ? loadedTask : null;
@@ -92,7 +94,25 @@ export function FarmTaskDetailPage() {
       (user.role === "Member" &&
         (isPendingOrWaiting || task.status === "Done") &&
         (task.assigneeId === user.id || fullDetail?.createdById === user.id)));
+  const assignment = task.currentAssignment;
+  // BR-TSK-15, BR-TSK-16: người được giao phải nhận việc trước; Chủ hộ, người tạo vẫn ghi thay được.
+  const canAccept =
+    user !== undefined &&
+    isPendingOrWaiting &&
+    assignment?.status === "Pending" &&
+    task.assigneeId === user.id;
+  const mustAcceptFirst = canAccept && !isOwnerOrCreator;
+  const canReject = user && canRejectFarmTask(task, user);
   const title = formatFarmTaskTitle(task);
+
+  async function handleAccept() {
+    try {
+      await acceptMutation.mutateAsync();
+      showSuccess("Đã nhận việc.");
+    } catch (error) {
+      showError(error);
+    }
+  }
 
   async function handleCancelTask() {
     try {
@@ -124,63 +144,86 @@ export function FarmTaskDetailPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
+        code={task.code}
         title={title}
         description={formatSeasonName(task)}
         backTo="/tasks"
-        action={
-          <div className="flex items-center gap-2">
-            <PermissionGate allowed={canRecordResult}>
-              <Link to={`/tasks/${task.id}/result`} className={buttonVariants()}>
-                <CheckCircle2Icon data-icon="inline-start" />
-                {task.status === "Done" ? "Bổ sung kết quả" : "Ghi kết quả"}
-              </Link>
-            </PermissionGate>
-            <PermissionGate allowed={canEditOrCancel || canCancelGroup}>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon" aria-label="Thao tác khác">
-                    <EllipsisVerticalIcon />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  {canEditOrCancel && (
-                    <>
-                      <DropdownMenuItem asChild className="min-h-11">
-                        <Link to={`/tasks/${task.id}/edit`}>
-                          <PencilIcon />
-                          Sửa công việc
-                        </Link>
-                      </DropdownMenuItem>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem
-                        className="min-h-11 text-destructive focus:text-destructive"
-                        onSelect={() => setCancelOpen(true)}
-                      >
-                        <Trash2Icon />
-                        Hủy công việc
-                      </DropdownMenuItem>
-                    </>
-                  )}
-                  {canCancelGroup && (
-                    <DropdownMenuItem
-                      className="min-h-11 text-destructive focus:text-destructive"
-                      onSelect={() => setCancelGroupOpen(true)}
-                    >
-                      <RepeatIcon />
-                      Hủy các lần lặp còn lại
-                    </DropdownMenuItem>
-                  )}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </PermissionGate>
-          </div>
-        }
       />
+      <div className="flex flex-wrap items-center gap-2 empty:hidden">
+        {canAccept && (
+          <Button onClick={() => void handleAccept()} disabled={acceptMutation.isPending}>
+            <HandIcon data-icon="inline-start" />
+            Nhận việc
+          </Button>
+        )}
+        <PermissionGate allowed={canRecordResult && !mustAcceptFirst}>
+          <Link
+            to={`/tasks/${task.id}/result`}
+            className={buttonVariants({ variant: canAccept ? "outline" : "default" })}
+          >
+            <CheckCircle2Icon data-icon="inline-start" />
+            {task.status === "Done" ? "Bổ sung kết quả" : "Ghi kết quả"}
+          </Link>
+        </PermissionGate>
+        {canReject && canAccept && (
+          <Link to={`/tasks/${task.id}/reject`} className={buttonVariants({ variant: "outline" })}>
+            <CircleXIcon /> Từ chối việc
+          </Link>
+        )}
+        <PermissionGate allowed={canEditOrCancel || canCancelGroup || Boolean(canReject && !canAccept)}>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon" aria-label="Thao tác khác">
+                <EllipsisVerticalIcon />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {canReject && !canAccept && (
+                <DropdownMenuItem asChild className="min-h-11">
+                  <Link to={`/tasks/${task.id}/reject`}>
+                    <CircleXIcon /> Từ chối việc
+                  </Link>
+                </DropdownMenuItem>
+              )}
+              {canEditOrCancel && (
+                <>
+                  <DropdownMenuItem asChild className="min-h-11">
+                    <Link to={`/tasks/${task.id}/edit`}>
+                      <PencilIcon />
+                      Sửa công việc
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    className="min-h-11 text-destructive focus:text-destructive"
+                    onSelect={() => setCancelOpen(true)}
+                  >
+                    <Trash2Icon />
+                    Hủy công việc
+                  </DropdownMenuItem>
+                </>
+              )}
+              {canCancelGroup && (
+                <DropdownMenuItem
+                  className="min-h-11 text-destructive focus:text-destructive"
+                  onSelect={() => setCancelGroupOpen(true)}
+                >
+                  <RepeatIcon />
+                  Hủy các lần lặp còn lại
+                </DropdownMenuItem>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </PermissionGate>
+      </div>
 
       <section className="flex flex-col gap-4 rounded-lg border p-4">
         <div className="flex flex-wrap items-center gap-2">
           <StatusBadge kind="FarmTaskStatus" value={task.status} />
           {task.isOverdue && <StatusBadge kind="Overdue" />}
+          {assignment && (assignment.status === "Pending" || assignment.status === "Accepted") && (
+            <StatusBadge kind="FarmTaskAssignmentStatus" value={assignment.status} />
+          )}
           {recurrenceGroupId && (
             <span className="inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs text-muted-foreground">
               <RepeatIcon className="h-3 w-3" /> Thuộc nhóm lặp
@@ -203,6 +246,12 @@ export function FarmTaskDetailPage() {
             <DateText value={task.scheduledDate} />
           </InfoRow>
           {!isWorker && <InfoRow label="Người thực hiện">{task.assigneeName ?? "Chưa giao người"}</InfoRow>}
+          {assignment && <InfoRow label="Người giao lần này">{assignment.assignedByName ?? "—"}</InfoRow>}
+          {assignment?.acceptedAt && (
+            <InfoRow label="Nhận việc lúc">
+              <DateText value={assignment.acceptedAt} withTime />
+            </InfoRow>
+          )}
           <InfoRow label="Thời lượng dự kiến">{formatDurationMinutes(task.plannedDurationMinutes) ?? "—"}</InfoRow>
           <InfoRow label="Ghi chú" wide>
             {task.note ?? "—"}

@@ -33,4 +33,9 @@ public interface IFarmTaskService
 
     /// <summary>Ghi hoặc bổ sung kết quả thực hiện công việc (FR-TSK-04..07, FR-TSK-10).</summary>
     Task<object> RecordResultAsync(Guid id, RecordFarmTaskResultRequest request, CancellationToken ct);
+
+    /// <summary>Người được giao nhận việc của lần giao hiện tại (FR-TSK-13, BR-TSK-15).</summary>
+    Task<object> AcceptAsync(Guid id, CancellationToken ct);
+
+    Task RejectAsync(Guid id, RejectFarmTaskRequest request, CancellationToken ct);
 }

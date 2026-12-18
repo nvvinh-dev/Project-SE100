@@ -216,14 +216,14 @@ export function ReportFilterBar({
           </label>
           <NativeSelect
             id="report-filter-crop"
-            className="min-h-11 w-full md:min-h-9 md:w-auto"
+            className="min-h-11 w-full font-mono md:min-h-9 md:w-auto"
             value={filter.cropId ?? ""}
             onChange={(event) => onChange({ cropId: event.target.value || undefined })}
           >
             <NativeSelectOption value="">Cây trồng: tất cả</NativeSelectOption>
             {crops.map((crop) => (
               <NativeSelectOption key={crop.id} value={crop.id}>
-                {crop.name}
+                {crop.code} · {crop.name}
               </NativeSelectOption>
             ))}
           </NativeSelect>

@@ -39,7 +39,9 @@ public sealed class CropService(AppDbContext db, ICurrentUser currentUser) : ICr
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
             var pattern = SearchPatterns.Contains(query.Search);
-            crops = crops.Where(c => EF.Functions.ILike(c.Name, pattern, SearchPatterns.EscapeCharacter));
+            var prefix = query.Search.Trim().ToUpperInvariant();
+            crops = crops.Where(c => c.Code.StartsWith(prefix)
+                || EF.Functions.ILike(c.Name, pattern, SearchPatterns.EscapeCharacter));
         }
 
         // Sắp thêm theo Id để thứ tự giữa các trang ổn định khi giá trị sắp xếp trùng nhau.
@@ -47,6 +49,7 @@ public sealed class CropService(AppDbContext db, ICurrentUser currentUser) : ICr
             .ThenBy(c => c.Id)
             .Select(c => new CropListItem(
                 c.Id,
+                c.Code,
                 c.Name,
                 isWorker ? null : c.Group,
                 isWorker ? null : c.YieldUnit,
@@ -68,6 +71,7 @@ public sealed class CropService(AppDbContext db, ICurrentUser currentUser) : ICr
             .Where(c => c.Id == id)
             .Select(c => new CropResponse(
                 c.Id,
+                c.Code,
                 c.Name,
                 isWorker ? null : c.Group,
                 isWorker ? null : c.GroupOther,
@@ -208,6 +212,7 @@ public sealed class CropService(AppDbContext db, ICurrentUser currentUser) : ICr
 
     private static CropResponse ToOwnerResponse(Crop c, bool yieldUnitLocked) => new(
         c.Id,
+        c.Code,
         c.Name,
         c.Group,
         c.GroupOther,

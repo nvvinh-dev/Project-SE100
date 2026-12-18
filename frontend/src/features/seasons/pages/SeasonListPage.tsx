@@ -38,7 +38,7 @@ export function SeasonListPage() {
 
   // Lấy cả cây ngừng sử dụng: mùa vụ cũ vẫn gắn với các cây đó.
   const crops = useCrops({ page: 1, pageSize: PAGE_SIZE_OPTIONS });
-  const cropOptions = crops.data?.items.map((crop) => ({ id: crop.id, name: crop.name })) ?? [];
+  const cropOptions = crops.data?.items.map((crop) => ({ id: crop.id, name: crop.code + " · " + crop.name })) ?? [];
   const cropMap = new Map(cropOptions.map((crop) => [crop.id, crop.name]));
 
   const { data: user } = useCurrentUser();
@@ -118,7 +118,7 @@ export function SeasonListPage() {
       <SearchFilterBar
         search={query.search ?? ""}
         onSearchChange={(search) => updateParams({ search: search || undefined })}
-        searchPlaceholder="Tìm theo cây, thửa..."
+        searchPlaceholder="Tìm theo tên hoặc mã"
         activeFilters={activeFilters}
         filters={
           <>
@@ -150,7 +150,7 @@ export function SeasonListPage() {
               </label>
               <NativeSelect
                 id="filter-crop"
-                className="w-full md:w-auto"
+                className="w-full font-mono md:w-auto"
                 value={query.cropId ?? ""}
                 onChange={(event) => updateParams({ cropId: event.target.value || undefined })}
               >
@@ -236,6 +236,7 @@ export function SeasonListPage() {
           <DataList
             items={seasons.data.items}
             getKey={(season) => season.id}
+            getCode={(item) => item.code}
             getHref={(season) => `/seasons/${season.id}`}
             title={(season) => formatSeasonName(season)}
             subtitle={(season) => {

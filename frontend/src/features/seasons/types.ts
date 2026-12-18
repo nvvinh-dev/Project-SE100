@@ -24,10 +24,12 @@ export type SeasonOperation = (typeof seasonOperations)[number];
 // Chi tiết một mùa vụ (FR-SEA-01, FR-SEA-12).
 export interface SeasonResponse {
   id: string;
+  code: string;
   plotId: string;
   plotCode: string;
   plotLocationDescription?: string | null;
   cropId: string;
+  cropCode: string;
   cropName: string;
   yieldUnit: Unit;
   startDate: string;
@@ -59,6 +61,7 @@ export interface UpdateSeasonRequest {
 // Thông tin rút gọn của cây trồng dùng cho ô chọn cây (FR-SEA-01, FR-SEA-02).
 export interface CropOptionItem {
   id: string;
+  code: string;
   name: string;
   yieldUnit: Unit;
   status?: string;
@@ -67,10 +70,12 @@ export interface CropOptionItem {
 // Một dòng trong danh sách mùa vụ (FR-SEA-11).
 export interface SeasonListItem {
   id: string;
+  code: string;
   plotId: string;
   plotCode: string;
   plotLocationDescription?: string | null;
   cropId: string;
+  cropCode: string;
   cropName: string;
   yieldUnit: Unit;
   startDate: string;
@@ -101,12 +106,14 @@ export interface SeasonOptionQuery {
 // Mục lựa chọn mùa vụ cho component SeasonSelect dùng chung (FR-SEA-11).
 export interface SeasonOptionItem {
   id: string;
+  code: string;
   label: string;
   status: SeasonStatus;
   plotId: string;
   plotCode: string;
   plotLocationDescription?: string | null;
   cropId: string;
+  cropCode: string;
   cropName: string;
   yieldUnit: Unit;
   startDate: string;
@@ -131,7 +138,9 @@ export interface SeasonFinancialSummary {
 export interface SeasonAssignmentItem {
   id: string;
   seasonId: string;
+  seasonCode: string;
   userId: string;
+  userCode: string | null;
   fullName: string;
   role: UserRole;
   phoneNumber: string;
@@ -141,10 +150,12 @@ export interface SeasonAssignmentItem {
 // Chi tiết mùa vụ đầy đủ (FR-SEA-12).
 export interface SeasonDetailResponse {
   id: string;
+  code: string;
   plotId: string;
   plotCode: string;
   plotLocationDescription?: string | null;
   cropId: string;
+  cropCode: string;
   cropName: string;
   yieldUnit: Unit;
   startDate: string;
@@ -202,8 +213,10 @@ export interface ReopenSeasonRequest {
 export interface SeasonNoteResponse {
   id: string;
   seasonId: string;
+  seasonCode: string;
   content: string;
   createdById: string;
+  createdByCode: string | null;
   authorName: string;
   createdAt: string;
   updatedAt?: string;
@@ -226,6 +239,7 @@ export interface UpdateSeasonNoteRequest {
 // Thành viên hộ để chọn phân công.
 export interface HouseholdMemberOption {
   id: string;
+  code: string | null;
   fullName: string;
   role: UserRole;
   phoneNumber?: string;
@@ -236,6 +250,7 @@ export interface HouseholdMemberOption {
 export interface SeasonSupplyPlanResponse {
   id: string;
   seasonId: string;
+  seasonCode: string;
   supplyId: string;
   supplyName: string;
   unit: Unit;

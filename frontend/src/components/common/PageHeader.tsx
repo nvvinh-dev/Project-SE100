@@ -8,6 +8,7 @@ import { DropdownMenuTriggerContainer } from "@/components/ui/dropdown-menu-cont
 
 interface PageHeaderProps {
   title: ReactNode;
+  code?: string | null;
   /** Dòng mô tả ngắn dưới tiêu đề. */
   description?: ReactNode;
   /** Trang chi tiết, form: đường dẫn của nút quay lại. */
@@ -16,7 +17,7 @@ interface PageHeaderProps {
   action?: ReactNode;
 }
 
-export function PageHeader({ title, description, backTo, action }: PageHeaderProps) {
+export function PageHeader({ title, code, description, backTo, action }: PageHeaderProps) {
   const slot = useContext(PageTitleContext);
   const { onLinkClick } = useFormNavigation();
   const heading = (
@@ -35,9 +36,14 @@ export function PageHeader({ title, description, backTo, action }: PageHeaderPro
   return (
     <>
       {slot && createPortal(heading, slot)}
-      {(description || action) && (
+      {(code || description || action) && (
         <div className="flex flex-wrap items-center gap-2 has-[>:only-child:empty]:hidden">
-          {description && <p className="min-w-0 flex-1 text-sm text-muted-foreground">{description}</p>}
+          {(code || description) && (
+            <div className="min-w-0 flex-1 space-y-1 text-sm text-muted-foreground">
+              {code && <p className="font-mono break-all">{code}</p>}
+              {description && <p>{description}</p>}
+            </div>
+          )}
           {action && (
             <div className="ml-auto empty:hidden">
               <DropdownMenuTriggerContainer value={slot}>{action}</DropdownMenuTriggerContainer>
