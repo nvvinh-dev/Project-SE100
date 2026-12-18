@@ -19,4 +19,10 @@ public interface IAppClock
     /// người dùng chọn (ví dụ từ ngày a đến ngày b là <c>[StartOfDayUtc(a), StartOfDayUtc(b + 1))</c>).
     /// </summary>
     DateTime StartOfDayUtc(DateOnly date);
+
+    /// <summary>
+    /// Ngày theo giờ Việt Nam của thời điểm UTC <paramref name="utc"/>; dùng khi lấy ngày của một cột <c>...At</c>
+    /// (ví dụ phần ngày của mã tra cứu lấy từ <c>CreatedAt</c>, BR-GEN-15).
+    /// </summary>
+    DateOnly DateOf(DateTime utc);
 }
