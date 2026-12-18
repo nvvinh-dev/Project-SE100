@@ -31,6 +31,16 @@ public sealed class SaleService(
 
         var sales = db.Sales.AsNoTracking();
 
+        if (!string.IsNullOrWhiteSpace(query.Search))
+        {
+            var prefix = query.Search.Trim().ToUpperInvariant();
+            var pattern = SearchPatterns.Contains(query.Search);
+            sales = sales.Where(s => s.Code.StartsWith(prefix)
+                || EF.Functions.ILike(s.Customer!.Name, pattern, SearchPatterns.EscapeCharacter)
+                || EF.Functions.ILike(s.Season.Crop.Name, pattern, SearchPatterns.EscapeCharacter)
+                || s.Payments.Any(p => p.Code.StartsWith(prefix)));
+        }
+
         if (query.IncludeVoided != true)
         {
             sales = sales.Where(s => s.VoidedAt == null);
@@ -261,11 +271,14 @@ public sealed class SaleService(
     private static IQueryable<SaleListItem> ToListItems(IQueryable<SaleAmountRow> rows) =>
         rows.Select(r => new SaleListItem(
                 r.Sale.Id,
+                r.Sale.Code,
                 r.Sale.SaleDate,
                 r.Sale.SeasonId,
+                r.Sale.Season.Code,
                 r.Sale.Season.Crop.Name,
                 r.Sale.Season.Plot.Code,
                 r.Sale.CustomerId,
+                r.Sale.Customer == null ? null : r.Sale.Customer.Code,
                 r.Sale.Customer == null ? null : r.Sale.Customer.Name,
                 r.Sale.Channel,
                 r.Sale.ChannelOther,
@@ -430,13 +443,16 @@ public sealed class SaleService(
         await SaleAmounts.Of(db.Sales.AsNoTracking().Where(s => s.Id == id))
             .Select(r => new SaleResponse(
                 r.Sale.Id,
+                r.Sale.Code,
                 r.Sale.SeasonId,
+                r.Sale.Season.Code,
                 r.Sale.Season.Crop.Name,
                 r.Sale.Season.Plot.Code,
                 r.Sale.Season.StartDate,
                 r.Sale.Season.Status,
                 r.Sale.Season.Crop.YieldUnit,
                 r.Sale.CustomerId,
+                r.Sale.Customer == null ? null : r.Sale.Customer.Code,
                 r.Sale.Customer == null ? null : r.Sale.Customer.Name,
                 r.Sale.Channel,
                 r.Sale.ChannelOther,
@@ -453,14 +469,14 @@ public sealed class SaleService(
                     : r.PaidAmount == 0 ? PaymentStatus.Unpaid : PaymentStatus.PartiallyPaid,
                 r.Sale.HarvestLinks
                     .OrderBy(l => l.HarvestRecord.HarvestDate)
-                    .Select(l => new SaleHarvestLinkItem(l.HarvestRecordId, l.HarvestRecord.HarvestDate, l.HarvestRecord.Quantity))
+                    .Select(l => new SaleHarvestLinkItem(l.HarvestRecordId, l.HarvestRecord.Code, l.HarvestRecord.HarvestDate, l.HarvestRecord.Quantity))
                     .ToList(),
                 // Gồm cả thanh toán đã hủy để giao diện hiện lịch sử; đã thu chỉ tính thanh toán chưa hủy.
                 r.Sale.Payments
                     .OrderByDescending(p => p.PaymentDate)
                     .ThenByDescending(p => p.CreatedAt)
                     .Select(p => new PaymentResponse(
-                        p.Id, p.SaleId, p.Amount, p.PaymentDate, p.Note, p.VoidedAt, p.VoidReason, p.CreatedAt))
+                        p.Id, p.Code, p.SaleId, p.Sale.Code, p.Amount, p.PaymentDate, p.Note, p.VoidedAt, p.VoidReason, p.CreatedAt))
                     .ToList(),
                 r.Sale.VoidedAt,
                 r.Sale.VoidReason,

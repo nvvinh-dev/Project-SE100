@@ -17,6 +17,26 @@ public class StockHistoryTests(ApiFactory factory) : IClassFixture<ApiFactory>
     private const string TransactionsPath = "/api/stock-transactions";
     private const string SuppliesPath = "/api/supplies";
 
+    [Fact(DisplayName = "BR-GEN-15: tìm lịch sử kho theo mã giao dịch, không lộ giao dịch hộ khác")]
+    public async Task SearchCode_MatchesTransactionInCurrentHousehold()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var household = await factory.CreateHouseholdAsync(ct);
+        var supply = await SupplyTestData.CreateSupplyAsync(factory.Postgres, household, "VT001", ct);
+        var receipt = await SupplyTestData.CreateTransactionAsync(
+            factory.Postgres, household, supply, StockTransactionType.In, 10m, ct, unitCost: 100m);
+        await SupplyTestData.CreateTransactionAsync(factory.Postgres, household, supply, StockTransactionType.Adjustment, 1m, ct);
+        var other = await factory.CreateHouseholdAsync(ct);
+        var otherSupply = await SupplyTestData.CreateSupplyAsync(factory.Postgres, other, "VT001", ct);
+        await SupplyTestData.CreateTransactionAsync(
+            factory.Postgres, other, otherSupply, StockTransactionType.In, 10m, ct, unitCost: 100m);
+        var client = factory.CreateClientFor(household.Owner);
+
+        Assert.Equal([receipt.Id], await IdsAsync(client, $"?search={receipt.Code}", ct));
+        Assert.Equal([receipt.Id], await IdsAsync(client, $"?search={receipt.Code[..8].ToLowerInvariant()}", ct));
+        Assert.Empty(await IdsAsync(client, $"?search={receipt.Code[2..]}", ct));
+    }
+
     [Fact(DisplayName = "TC-08: sau bước 4 của ví dụ giá vốn, hủy giao dịch xuất #3: tồn 25 kg, giá bình quân 23.600đ")]
     public async Task TC08_VoidStockOut_ReceivesBackAtOwnCost()
     {

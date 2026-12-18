@@ -87,9 +87,11 @@ public static class ReportSeasonQueryExtensions
     public static ReportSeasonSummaryDto ToSummaryDto(this Season season) =>
         new(
             season.Id,
+            season.Code,
             season.PlotId,
             season.Plot.Code,
             season.CropId,
+            season.Crop.Code,
             season.Crop.Name,
             season.Crop.YieldUnit,
             season.Plot.AreaM2,

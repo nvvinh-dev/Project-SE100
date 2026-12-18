@@ -1,5 +1,6 @@
 using HouseholdFarm.Api.Common.Auth;
 using HouseholdFarm.Api.Common.Errors;
+using HouseholdFarm.Api.Common.Persistence;
 using HouseholdFarm.Api.Data;
 using HouseholdFarm.Api.Domain.Entities;
 using HouseholdFarm.Api.Domain.Enums;
@@ -34,9 +35,11 @@ public sealed class SeasonNoteService(
             {
                 n.Id,
                 n.SeasonId,
+                SeasonCode = n.Season.Code,
                 n.Content,
                 n.CreatedById,
-                AuthorName = db.Users.Where(u => u.Id == n.CreatedById).Select(u => u.FullName).FirstOrDefault() ?? "Người dùng",
+                AuthorCode = db.Users.InCurrentHousehold(currentUser).Where(u => u.Id == n.CreatedById).Select(u => u.Code).FirstOrDefault(),
+                AuthorName = db.Users.InCurrentHousehold(currentUser).Where(u => u.Id == n.CreatedById).Select(u => u.FullName).FirstOrDefault() ?? "Người dùng",
                 n.CreatedAt,
                 n.UpdatedAt,
                 n.Version,
@@ -46,8 +49,10 @@ public sealed class SeasonNoteService(
         return notes.Select(n => new SeasonNoteResponse(
             n.Id,
             n.SeasonId,
+            n.SeasonCode,
             n.Content,
             n.CreatedById,
+            n.AuthorCode,
             n.AuthorName,
             n.CreatedAt,
             n.UpdatedAt,
@@ -68,9 +73,9 @@ public sealed class SeasonNoteService(
             throw AppException.NotFound("mùa vụ");
         }
 
-        var seasonExists = await db.Seasons
-            .AnyAsync(s => s.Id == request.SeasonId, ct);
-        if (!seasonExists)
+        var seasonCode = await db.Seasons
+            .Where(s => s.Id == request.SeasonId).Select(s => s.Code).FirstOrDefaultAsync(ct);
+        if (seasonCode is null)
         {
             throw AppException.NotFound("mùa vụ");
         }
@@ -87,17 +92,19 @@ public sealed class SeasonNoteService(
         db.SeasonNotes.Add(note);
         await db.SaveChangesAsync(ct);
 
-        var authorName = await db.Users
+        var author = await db.Users.InCurrentHousehold(currentUser)
             .Where(u => u.Id == currentUser.UserId)
-            .Select(u => u.FullName)
-            .FirstOrDefaultAsync(ct) ?? "Người dùng";
+            .Select(u => new { u.FullName, u.Code })
+            .FirstOrDefaultAsync(ct);
 
         return new SeasonNoteResponse(
             note.Id,
             note.SeasonId,
+            seasonCode,
             note.Content,
             currentUser.UserId,
-            authorName,
+            author?.Code,
+            author?.FullName ?? "Người dùng",
             note.CreatedAt,
             note.UpdatedAt,
             note.Version,
@@ -111,7 +118,7 @@ public sealed class SeasonNoteService(
             throw AppException.NotFound("ghi chú");
         }
 
-        var note = await db.SeasonNotes
+        var note = await db.SeasonNotes.Include(n => n.Season)
             .FirstOrDefaultAsync(n => n.Id == id, ct)
             ?? throw AppException.NotFound("ghi chú");
 
@@ -138,17 +145,19 @@ public sealed class SeasonNoteService(
 
         await db.SaveChangesAsync(ct);
 
-        var authorName = await db.Users
+        var author = await db.Users.InCurrentHousehold(currentUser)
             .Where(u => u.Id == currentUser.UserId)
-            .Select(u => u.FullName)
-            .FirstOrDefaultAsync(ct) ?? "Người dùng";
+            .Select(u => new { u.FullName, u.Code })
+            .FirstOrDefaultAsync(ct);
 
         return new SeasonNoteResponse(
             note.Id,
             note.SeasonId,
+            note.Season.Code,
             note.Content,
             note.CreatedById,
-            authorName,
+            author?.Code,
+            author?.FullName ?? "Người dùng",
             note.CreatedAt,
             note.UpdatedAt,
             note.Version,

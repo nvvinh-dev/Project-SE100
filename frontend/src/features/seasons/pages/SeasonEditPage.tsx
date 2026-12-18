@@ -98,6 +98,7 @@ export function SeasonEditPage() {
         seasonStatus={season.data.status}
         selectedCropFallback={{
           id: season.data.cropId,
+          code: season.data.cropCode,
           name: season.data.cropName,
           yieldUnit: season.data.yieldUnit,
         }}

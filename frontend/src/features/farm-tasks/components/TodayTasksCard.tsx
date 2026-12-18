@@ -115,6 +115,7 @@ export function TodayTasksCard() {
                     >
                       <div className="flex flex-col">
                         <span className="font-medium">
+                          {item.code && <span className="block font-mono text-xs break-all text-muted-foreground">{item.code}</span>}
                           {formatFarmTaskTitle(item)} · {formatSeasonName(item)}
                         </span>
                         <span className="text-xs text-muted-foreground">

@@ -41,6 +41,7 @@ public sealed record ResetMemberPasswordRequest(string NewPassword);
 /// <param name="IsLocked">Khóa do Chủ hộ thực hiện, khác khóa tạm do đăng nhập sai (BR-USR-15).</param>
 public sealed record MemberResponse(
     Guid Id,
+    string? Code,
     string FullName,
     string Phone,
     UserRole Role,
@@ -57,6 +58,7 @@ public sealed record MemberResponse(
 /// <param name="AvatarVersion">Đổi mỗi lần người đó đổi ảnh đại diện, để trống khi chưa có ảnh (FR-AUTH-08).</param>
 public sealed record MemberListItem(
     Guid Id,
+    string? Code,
     string FullName,
     string? Phone,
     UserRole Role,

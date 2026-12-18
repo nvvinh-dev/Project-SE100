@@ -50,10 +50,13 @@ public sealed class MemberService(
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
             var pattern = SearchPatterns.Contains(query.Search);
+            var prefix = query.Search.Trim().ToUpperInvariant();
             users = isOwner
-                ? users.Where(u => EF.Functions.ILike(u.FullName, pattern, SearchPatterns.EscapeCharacter)
+                ? users.Where(u => (u.Code != null && u.Code.StartsWith(prefix))
+                    || EF.Functions.ILike(u.FullName, pattern, SearchPatterns.EscapeCharacter)
                     || EF.Functions.ILike(u.PhoneNumber!, pattern, SearchPatterns.EscapeCharacter))
-                : users.Where(u => EF.Functions.ILike(u.FullName, pattern, SearchPatterns.EscapeCharacter));
+                : users.Where(u => (u.Code != null && u.Code.StartsWith(prefix))
+                    || EF.Functions.ILike(u.FullName, pattern, SearchPatterns.EscapeCharacter));
         }
 
         // Sắp thêm theo Id để thứ tự giữa các trang ổn định khi giá trị sắp xếp trùng nhau.
@@ -61,6 +64,7 @@ public sealed class MemberService(
             .ThenBy(u => u.Id)
             .Select(u => new MemberListItem(
                 u.Id,
+                u.Code,
                 u.FullName,
                 isOwner ? u.PhoneNumber : null,
                 u.Role,
@@ -344,6 +348,7 @@ public sealed class MemberService(
 
     private static MemberResponse ToResponse(ApplicationUser u) => new(
         u.Id,
+        u.Code,
         u.FullName,
         u.PhoneNumber!,
         u.Role,

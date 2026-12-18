@@ -161,7 +161,7 @@ export function FarmTaskListSection({
       <SearchFilterBar
         search={state.search ?? ""}
         onSearchChange={(search) => updateState({ search: search || undefined })}
-        searchPlaceholder={isWorker ? "Tìm theo loại việc, ghi chú, thửa" : "Tìm theo loại việc, thửa, người làm"}
+        searchPlaceholder="Tìm theo tên hoặc mã"
         activeFilters={activeFilters}
         filters={
           <>
@@ -204,14 +204,14 @@ export function FarmTaskListSection({
                 <Label htmlFor="filter-task-assignee">Người thực hiện</Label>
                 <NativeSelect
                   id="filter-task-assignee"
-                  className="w-full"
+                  className="w-full font-mono"
                   value={state.assigneeId ?? ""}
                   onChange={(e) => updateState({ assigneeId: e.target.value || undefined })}
                 >
                   <NativeSelectOption value="">Tất cả người thực hiện</NativeSelectOption>
                   {assignees.map((member) => (
                     <NativeSelectOption key={member.userId} value={member.userId}>
-                      {member.fullName}
+                      {member.userCode && member.userCode + " · "}{member.fullName}
                     </NativeSelectOption>
                   ))}
                 </NativeSelect>
@@ -338,6 +338,7 @@ export function FarmTaskDataList({ items, includeSeason = true, isWorker = false
     <DataList
       items={items}
       getKey={(item) => item.id}
+      getCode={(item) => item.code}
       getHref={(item) => `/tasks/${item.id}`}
       title={(item) => (
         <span className="flex items-center gap-1.5">

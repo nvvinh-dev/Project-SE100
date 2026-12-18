@@ -23,6 +23,7 @@ export function CurrentUserBlock({ user, className }: CurrentUserBlockProps) {
     <section aria-label="Tài khoản đang đăng nhập" className={cn("flex flex-wrap items-center gap-3 rounded-lg border p-3", className)}>
       <UserAvatar fullName={user.fullName} userId={user.id} avatarVersion={user.avatarVersion} />
       <div className="min-w-32 flex-1">
+        {user.code && <span className="block font-mono text-xs break-all text-muted-foreground">{user.code}</span>}
         <p className="truncate font-medium">{user.fullName}</p>
         <p className="truncate text-sm text-muted-foreground">{userRoleLabels[user.role]}</p>
       </div>

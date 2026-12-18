@@ -77,7 +77,7 @@ export function MemberListPage() {
       <SearchFilterBar
         search={query.search ?? ""}
         onSearchChange={(search) => updateParams({ search: search || undefined })}
-        searchPlaceholder="Tìm theo tên, số điện thoại"
+        searchPlaceholder="Tìm theo tên hoặc mã"
         activeFilters={activeFilters}
         filters={
           <>
@@ -114,6 +114,7 @@ export function MemberListPage() {
           <DataList
             items={members.data.items}
             getKey={(member) => member.id}
+            getCode={(item) => item.code}
             getHref={(member) => `/members/${member.id}`}
             title={(member) => <MemberName member={member} />}
             subtitle={memberSummary}

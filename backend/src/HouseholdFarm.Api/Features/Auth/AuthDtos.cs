@@ -12,6 +12,7 @@ public sealed record AccessTokenResponse(string AccessToken);
 /// <param name="AvatarVersion">Đổi mỗi lần đổi ảnh đại diện, để trống khi chưa có ảnh (FR-AUTH-08).</param>
 public sealed record CurrentUserResponse(
     Guid Id,
+    string? Code,
     string FullName,
     string Phone,
     UserRole Role,

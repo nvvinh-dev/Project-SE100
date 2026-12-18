@@ -189,9 +189,10 @@ export function SeasonMembersPage() {
               key={assignment.id}
               className="flex items-center justify-between rounded-lg border bg-card p-3.5"
             >
-              <div className="space-y-0.5">
-                <div className="flex items-center gap-2">
-                  <span className="font-semibold text-sm">{assignment.fullName}</span>
+              <div className="min-w-0 space-y-0.5">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  {assignment.userCode && <span className="block font-mono text-xs break-all text-muted-foreground">{assignment.userCode}</span>}
+                  <span className="text-sm font-semibold wrap-anywhere">{assignment.fullName}</span>
                   <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-medium">
                     {userRoleLabels[assignment.role]}
                   </span>
@@ -257,8 +258,9 @@ export function SeasonMembersPage() {
                       className="h-4 w-4 accent-primary"
                     />
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <span className="truncate font-medium">{m.fullName}</span>
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                        {m.code && <span className="block font-mono text-xs break-all text-muted-foreground">{m.code}</span>}
+                        <span className="font-medium wrap-anywhere">{m.fullName}</span>
                         <span className="shrink-0 rounded-full bg-secondary px-2 py-0.5 text-[10px] font-medium">
                           {userRoleLabels[m.role]}
                         </span>

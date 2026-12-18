@@ -31,6 +31,7 @@ export function MemberSeasonsSection({ memberId }: { memberId: string }) {
         <DataList
           items={assignments.data}
           getKey={(item) => item.id}
+          getCode={(item) => item.seasonCode}
           getHref={(item) => `/seasons/${item.seasonId}`}
           title={(item) => formatSeasonName(item)}
           subtitle={(item) => <SeasonDates item={item} />}

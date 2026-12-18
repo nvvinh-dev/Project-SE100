@@ -31,7 +31,7 @@ export function AccountPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Tài khoản" backTo={backPathFor(user)} />
+      <PageHeader code={user.code} title="Tài khoản" backTo={backPathFor(user)} />
 
       <Section title="Ảnh đại diện" description="Không bắt buộc. Nhận ảnh JPEG, PNG hoặc WebP, tối đa 2 MB.">
         <AvatarSection user={user} />
