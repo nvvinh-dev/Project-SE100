@@ -59,19 +59,33 @@ public class PaymentTests(ApiFactory factory) : IClassFixture<ApiFactory>
         await response.AssertProblemAsync(HttpStatusCode.UnprocessableEntity, ErrorCodes.PaymentExceedsOutstanding, ct);
     }
 
-    [Fact(DisplayName = "TC-17 (b): mùa vụ Closed còn công nợ 2.000.000, ghi thanh toán 2.000.000 thành công, trạng thái Paid")]
-    public async Task TC17_CreatePayment_SeasonClosed_Succeeds()
+    [Fact(DisplayName = "TC-17: mùa vụ đã đóng cho phép thu nợ nhưng phải mở lại mới sửa được phiếu thu hoạch")]
+    public async Task TC17_ClosedSeason_AllowsPaymentButRequiresReopenForHarvestCorrection()
     {
         var ct = TestContext.Current.CancellationToken;
         var (household, season) = await ArrangeSeasonAsync(factory, SeasonStatus.Closed, ct);
+        var harvest = await CreateHarvestAsync(factory.Postgres, household, season.Id, 200m, ct);
         var sale = await CreateSaleAsync(factory.Postgres, household, season.Id, ct, quantity: 200m, unitPrice: 10_000m);
         var client = factory.CreateClientFor(household.Owner);
+        var path = $"/api/harvest-records/{harvest.Id}/correct";
+        var correction = new { harvest.HarvestDate, qualityGrade = "Grade1", quantity = 201m, reason = "Cân lại", harvest.Version };
+        var blocked = await client.PostAsJsonAsync(path, correction, ct);
+        await blocked.AssertProblemAsync(HttpStatusCode.UnprocessableEntity, ErrorCodes.SeasonInvalidState, ct);
 
         var response = await client.PostAsJsonAsync(PaymentsPath, Pay(sale.Id, 2_000_000m), ct);
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var detail = (await (await client.GetAsync($"{SalesPath}/{sale.Id}", ct)).ReadJsonAsync(ct)).GetProperty("data");
         Assert.Equal("Paid", detail.GetProperty("paymentStatus").GetString());
+
+        var reopened = await client.PostAsJsonAsync($"/api/seasons/{season.Id}/reopen", new { reason = "Điều chỉnh phiếu thu hoạch" }, ct);
+        Assert.Equal(HttpStatusCode.OK, reopened.StatusCode);
+        var corrected = await client.PostAsJsonAsync(path, correction, ct);
+        Assert.Equal(HttpStatusCode.OK, corrected.StatusCode);
+        await using var db = factory.Postgres.CreateDbContext(TestCurrentUser.For(household.Owner));
+        Assert.Equal(201m, (await db.HarvestRecords.SingleAsync(h => h.Id == harvest.Id, ct)).Quantity);
+        Assert.True(await db.AuditLogs.AnyAsync(l => l.EntityId == season.Id && l.Action == AuditActions.SeasonReopen, ct));
+        Assert.True(await db.AuditLogs.AnyAsync(l => l.EntityId == harvest.Id && l.Action == AuditActions.HarvestRecordCorrect, ct));
     }
 
     [Fact(DisplayName = "BR-SAL-06: hủy thanh toán làm công nợ tăng lại, trạng thái đổi đúng; hủy lần hai trả ALREADY_VOIDED")]
