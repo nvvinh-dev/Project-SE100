@@ -117,7 +117,7 @@ export function Combobox({
           aria-invalid={invalid}
           disabled={disabled}
           className={cn(
-            "h-auto min-h-11 w-full justify-between px-2.5 font-normal md:min-h-8 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20",
+            "h-auto min-h-11 w-full justify-between px-2.5 font-normal aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20",
             className,
           )}
         >
@@ -150,7 +150,7 @@ export function Combobox({
                         value={`${option.code ?? ""} ${option.label} ${option.description ?? ""} ${option.value}`}
                         data-checked={option.value === value}
                         onSelect={() => choose(option.value)}
-                        className="min-h-11 md:min-h-8"
+                        className="min-h-11"
                       >
                         <span className="flex min-w-0 flex-col">
                           {option.code && <span className="font-mono text-xs break-all">{option.code}</span>}
@@ -174,7 +174,7 @@ export function Combobox({
                     handleOpenChange(false);
                     createAction.onSelect();
                   }}
-                  className="min-h-11 text-primary md:min-h-8"
+                  className="min-h-11 text-primary"
                 >
                   <PlusIcon aria-hidden />
                   {createAction.label}

@@ -1,5 +1,6 @@
 import { NavLink } from "react-router";
 import { AppBrand } from "@/app/layouts/AppBrand";
+import { useFormNavigation } from "@/app/layouts/page-context";
 import { type NavItem, quickAddButton, type UserNavGroup } from "@/app/navigation";
 import { PermissionHint } from "@/components/common/PermissionGate";
 import { Button } from "@/components/ui/button";
@@ -20,7 +21,7 @@ interface AppSidebarProps {
  */
 export function AppSidebar({ items, groups, onQuickAdd }: AppSidebarProps) {
   return (
-    <aside className="fixed inset-y-0 left-0 hidden w-60 flex-col border-r bg-card md:flex">
+    <aside className="fixed top-(--offline-height) bottom-0 left-0 hidden w-60 flex-col border-r bg-card md:flex">
       <div className="flex h-16 shrink-0 items-center border-b px-4">
         <AppBrand className="text-lg" />
       </div>
@@ -71,19 +72,25 @@ export function AppSidebar({ items, groups, onQuickAdd }: AppSidebarProps) {
 }
 
 function SidebarLink({ item }: { item: NavItem }) {
+  const { onLinkClick } = useFormNavigation();
   return (
     <NavLink
       to={item.to}
+      onClick={onLinkClick}
       end={item.end}
       className={({ isActive }) =>
         cn(
           "flex min-h-11 items-center gap-3 rounded-lg px-3 text-[0.9375rem] transition-colors",
-          isActive ? "bg-accent font-semibold text-primary" : "text-foreground hover:bg-muted",
+          isActive ? "bg-muted font-semibold text-primary" : "text-foreground hover:bg-muted",
         )
       }
     >
-      <item.icon className={cn("size-5 shrink-0", item.iconClassName)} aria-hidden />
-      {item.label}
+      {({ isActive }) => (
+        <>
+          <item.icon className={cn("size-5 shrink-0", !isActive && item.iconClassName)} aria-hidden />
+          {item.label}
+        </>
+      )}
     </NavLink>
   );
 }

@@ -1,5 +1,6 @@
 import { ChevronDownIcon, CircleUserIcon, KeyRoundIcon, Loader2Icon, LogOutIcon } from "lucide-react";
-import { Link } from "react-router";
+import { useNavigate } from "react-router";
+import { useFormNavigation } from "@/app/layouts/page-context";
 import { showError } from "@/components/common/toast";
 import { UserAvatar } from "@/components/common/UserAvatar";
 import {
@@ -20,15 +21,22 @@ import { userRoleLabels } from "@/lib/enum-labels";
  */
 export function AccountMenu({ user }: { user: CurrentUserResponse }) {
   const logout = useLogout();
+  const { leaveForm } = useFormNavigation();
+  const navigate = useNavigate();
   const roleLabel = userRoleLabels[user.role];
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label={`Tài khoản: ${user.fullName}, ${roleLabel}`}
+        disabled={logout.isPending}
         className="flex min-h-11 max-w-64 items-center gap-2 rounded-full p-0.5 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/30 md:rounded-xl md:py-1 md:pr-2 md:pl-1"
       >
-        <UserAvatar fullName={user.fullName} userId={user.id} avatarVersion={user.avatarVersion} />
+        {logout.isPending ? (
+          <Loader2Icon className="size-10 animate-spin" aria-hidden />
+        ) : (
+          <UserAvatar fullName={user.fullName} userId={user.id} avatarVersion={user.avatarVersion} />
+        )}
         <span className="hidden min-w-0 flex-col text-left md:flex">
           <span className="truncate text-sm font-semibold">{user.fullName}</span>
           <span className="truncate text-xs text-muted-foreground">{roleLabel}</span>
@@ -45,30 +53,28 @@ export function AccountMenu({ user }: { user: CurrentUserResponse }) {
           </span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        <DropdownMenuItem asChild className="min-h-11 text-[0.9375rem]">
-          <Link to="/account">
-            <CircleUserIcon aria-hidden />
-            Thông tin cá nhân
-          </Link>
+        <DropdownMenuItem
+          className="min-h-11 text-[0.9375rem]"
+          onSelect={() => leaveForm(() => void navigate("/account"))}
+        >
+          <CircleUserIcon aria-hidden />
+          Thông tin cá nhân
         </DropdownMenuItem>
-        <DropdownMenuItem asChild className="min-h-11 text-[0.9375rem]">
-          <Link to="/account#doi-mat-khau">
-            <KeyRoundIcon aria-hidden />
-            Đổi mật khẩu
-          </Link>
+        <DropdownMenuItem
+          className="min-h-11 text-[0.9375rem]"
+          onSelect={() => leaveForm(() => void navigate("/account#doi-mat-khau"))}
+        >
+          <KeyRoundIcon aria-hidden />
+          Đổi mật khẩu
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem
           variant="destructive"
           className="min-h-11 text-[0.9375rem]"
           disabled={logout.isPending}
-          // Giữ menu mở để thấy vòng quay; đăng xuất xong thì cả khung ứng dụng được gỡ.
-          onSelect={(event) => {
-            event.preventDefault();
-            logout.mutate(undefined, { onError: showError });
-          }}
+          onSelect={() => leaveForm(() => logout.mutate(undefined, { onError: showError }))}
         >
-          {logout.isPending ? <Loader2Icon className="animate-spin" aria-hidden /> : <LogOutIcon aria-hidden />}
+          <LogOutIcon aria-hidden />
           Đăng xuất
         </DropdownMenuItem>
       </DropdownMenuContent>

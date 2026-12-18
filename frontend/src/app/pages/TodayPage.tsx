@@ -7,6 +7,7 @@ import { quickAddButton } from "@/app/navigation";
 import { illustrations } from "@/assets/illustrations";
 import { ErrorAlert } from "@/components/common/ErrorAlert";
 import { LoadingState } from "@/components/common/LoadingState";
+import { PageHeader } from "@/components/common/PageHeader";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { AskAssistantCard } from "@/features/ai/components/AskAssistantCard";
 import { TodayTasksCard } from "@/features/farm-tasks/components/TodayTasksCard";
@@ -59,14 +60,15 @@ export function TodayPage() {
   // Điện thoại một cột theo đúng thứ tự khai báo; màn hình rộng hai cột. Trình đọc màn hình đọc cột trái rồi cột phải.
   const blockList = (
     <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start lg:gap-5">
-      <div className="flex flex-col gap-4 lg:gap-5">{renderColumn("main")}</div>
-      <div className="flex flex-col gap-4 lg:gap-5">{renderColumn("side")}</div>
-      <div className="flex flex-col gap-4 lg:col-span-2 lg:gap-5">{renderColumn("full")}</div>
+      <div className="flex flex-col gap-4 empty:hidden lg:gap-5">{renderColumn("main")}</div>
+      <div className="flex flex-col gap-4 empty:hidden lg:gap-5">{renderColumn("side")}</div>
+      <div className="flex flex-col gap-4 empty:hidden lg:col-span-2 lg:gap-5">{renderColumn("full")}</div>
     </div>
   );
 
   return (
     <div className="flex flex-col gap-5">
+      <PageHeader title="Hôm nay" />
       <TodayBanner user={user} />
       {/* Chỉ Chủ hộ tạo được thửa, cây, mùa vụ nên danh sách "Bắt đầu" chỉ hiện với Chủ hộ. */}
       {user.role === "Owner" ? <OwnerContent blocks={blockList} /> : blockList}
@@ -96,9 +98,9 @@ function TodayBanner({ user }: { user: CurrentUserResponse }) {
           <CalendarDaysIcon className="size-4 shrink-0" aria-hidden />
           {formatWeekdayDate(now)}
         </p>
-        <h1 className="text-xl font-bold break-words md:text-3xl">
+        <p className="text-xl font-bold break-words md:text-3xl">
           {greetingOf(now)}, {shortNameOf(user.fullName)}!
-        </h1>
+        </p>
         {user.household && <p className="truncate text-sm text-muted-foreground md:text-base">{user.household.name}</p>}
         {openQuickAdd && (
           <Button size="lg" className="mt-3 hidden self-start md:inline-flex" onClick={openQuickAdd}>

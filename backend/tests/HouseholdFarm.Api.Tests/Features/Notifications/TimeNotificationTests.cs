@@ -9,7 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HouseholdFarm.Api.Tests.Features.Notifications;
 
-public sealed class TimeNotificationTests(PostgresFixture postgres) : IClassFixture<PostgresFixture>
+public sealed class TimeNotificationTests(PostgresFixture postgres)
 {
     private const string Path = "/api/notifications/unread-count";
     // 00:30 ngày 08/01 tại Việt Nam, cách mốc thu hoạch của mùa vụ mẫu đúng 7 ngày.
