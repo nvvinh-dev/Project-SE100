@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http.Features;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.Options;
 
@@ -14,10 +15,12 @@ public static class FileStorageServiceCollectionExtensions
             .Bind(section)
             .Validate(
                 o => o.Provider != StorageProvider.Supabase
-                    || !(string.IsNullOrWhiteSpace(o.SupabaseUrl)
-                        || string.IsNullOrWhiteSpace(o.Bucket)
-                        || string.IsNullOrWhiteSpace(o.SupabaseServiceKey)),
-                "Storage:Provider là Supabase thì phải khai báo Storage:SupabaseUrl, Storage:Bucket, Storage:SupabaseServiceKey.")
+                    || (Uri.TryCreate(o.SupabaseUrl, UriKind.Absolute, out var uri)
+                        && uri.Scheme is "http" or "https"
+                        && !string.IsNullOrWhiteSpace(uri.Host)
+                        && !string.IsNullOrWhiteSpace(o.Bucket)
+                        && !string.IsNullOrWhiteSpace(o.SupabaseServiceKey)),
+                "Kho Supabase cần Storage:SupabaseUrl là địa chỉ HTTP hoặc HTTPS hợp lệ, Storage:Bucket và Storage:SupabaseServiceKey.")
             .Validate(o => o.AvatarMaxBytes > 0 && o.EvidenceMaxBytes > 0, "Giới hạn dung lượng ảnh phải lớn hơn 0.")
             .ValidateOnStart();
 
@@ -34,6 +37,7 @@ public static class FileStorageServiceCollectionExtensions
 
         services.AddSingleton<ImageFileReader>();
         services.AddScoped<FileBackup>();
+        services.Configure<MvcOptions>(options => options.Filters.Add<ImageUploadFilter>());
 
         // Vừa đủ một lần gửi nhiều ảnh minh chứng lớn nhất; JSON của các API khác nhỏ hơn nhiều.
         services.AddOptions<FormOptions>().Configure<IOptions<StorageOptions>>(
