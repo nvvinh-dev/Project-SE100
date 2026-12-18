@@ -237,6 +237,114 @@ public class NotificationServiceTests(ApiFactory factory) : IClassFixture<ApiFac
         Assert.Equal(4, (await ReadAllAsync(household, ct)).Count);
     }
 
+    [Fact(DisplayName = "BR-NTF-04: hai giao dịch cùng xét một khóa chỉ lưu một tin và giữ thay đổi nghiệp vụ")]
+    public async Task Notify_TwoContextsBeforeEitherSave_PreservesBusinessChange()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (household, season) = await CreateSeasonAsync(ct);
+        var currentUser = TestCurrentUser.For(household.Owner);
+        await using var first = factory.Postgres.CreateDbContext(currentUser);
+        await using var second = factory.Postgres.CreateDbContext(currentUser);
+        var notice = NewLowStockNotice();
+
+        // Cả hai bên đã chọn người nhận trước khi lần lưu đầu tiên bắt đầu.
+        var recipients = await new NotificationService(first, currentUser).NotifyAsync(notice, ct);
+        Assert.Single(recipients);
+        Assert.Equal(recipients, await new NotificationService(second, currentUser).NotifyAsync(notice, ct));
+        var plot = await second.Plots.SingleAsync(p => p.Id == season.PlotId, ct);
+        plot.Note = "Đã kiểm tra vật tư";
+        await first.SaveChangesAsync(ct);
+        await second.SaveChangesAsync(ct);
+
+        await using var check = factory.Postgres.CreateDbContext(currentUser);
+        Assert.Equal(plot.Note, await check.Plots.Where(p => p.Id == plot.Id).Select(p => p.Note).SingleAsync(ct));
+        var saved = await check.Notifications.SingleAsync(ct);
+        Assert.Equal(recipients[0], saved.RecipientId);
+        Assert.Equal(notice.DedupKey, saved.DedupKey);
+    }
+
+    [Fact(DisplayName = "BR-NTF-04: lưu song song vẫn giữ tin khác người, khác khóa và các tin không có khóa")]
+    public async Task Notify_ParallelSaves_DeduplicatesOnlySameRecipientAndKey()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var household = await factory.CreateHouseholdAsync(ct);
+        var firstUser = TestCurrentUser.For(household.Owner);
+        var secondUser = TestCurrentUser.For(household.Worker);
+        await using var first = factory.Postgres.CreateDbContext(firstUser);
+        await using var second = factory.Postgres.CreateDbContext(secondUser);
+        var serviceA = new NotificationService(first, firstUser);
+        var serviceB = new NotificationService(second, secondUser);
+        var notice = NewLowStockNotice();
+        var next = notice with { DedupKey = $"LowStock:{notice.TargetId}:{Guid.CreateVersion7()}" };
+        var unkeyed = new NotificationEvent(NotificationType.PermissionsChanged, null, "Quyền đã thay đổi.",
+            NotificationAudience.ForUsers(null, household.Member.Id));
+
+        Assert.Single(await serviceA.NotifyAsync(notice, ct));
+        Assert.Single(await serviceA.NotifyAsync(next, ct));
+        Assert.Equal(2, (await serviceB.NotifyAsync(next, ct)).Count);
+        Assert.Equal(2, (await serviceB.NotifyAsync(notice, ct)).Count);
+        await serviceA.NotifyAsync(unkeyed, ct);
+        await serviceA.NotifyAsync(unkeyed, ct);
+        await Task.WhenAll(first.SaveChangesAsync(ct), second.SaveChangesAsync(ct));
+
+        var saved = await ReadAllAsync(household, ct);
+        Assert.Equal(6, saved.Count);
+        Assert.Equal(2, saved.Count(n => n.DedupKey == null));
+        foreach (var key in new[] { notice.DedupKey, next.DedupKey })
+        {
+            Assert.Equal(2, saved.Where(n => n.DedupKey == key).Select(n => n.RecipientId).Distinct().Count());
+        }
+    }
+
+    [Fact(DisplayName = "BR-NTF-02: hủy giao dịch có khóa chống lặp không để lại tin và không giữ khóa")]
+    public async Task Notify_KeyedRollback_AllowsNextSave()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var household = await factory.CreateHouseholdAsync(ct);
+        var user = TestCurrentUser.For(household.Owner);
+        var notice = NewLowStockNotice();
+        await using (var db = factory.Postgres.CreateDbContext(user))
+        {
+            await using var transaction = await db.Database.BeginTransactionAsync(ct);
+            await new NotificationService(db, user).NotifyAsync(notice, ct);
+            await db.SaveChangesAsync(ct);
+            Assert.Single(await db.Notifications.ToListAsync(ct));
+            await transaction.RollbackAsync(ct);
+        }
+
+        Assert.Empty(await ReadAllAsync(household, ct));
+        Assert.Single(await NotifyAsync(household.Owner, notice, ct));
+        Assert.Single(await ReadAllAsync(household, ct));
+    }
+
+    [Fact(DisplayName = "BR-NTF-04: vi phạm khóa chính khác khóa chống lặp vẫn phải báo lỗi")]
+    public async Task Notify_DuplicatePrimaryKey_DoesNotSwallowUniqueViolation()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var household = await factory.CreateHouseholdAsync(ct);
+        var user = TestCurrentUser.For(household.Owner);
+        var notice = NewLowStockNotice();
+        await NotifyAsync(household.Owner, notice, ct);
+        var saved = Assert.Single(await ReadAllAsync(household, ct));
+        await using var db = factory.Postgres.CreateDbContext(user);
+        saved.DedupKey = $"LowStock:{notice.TargetId}:{Guid.CreateVersion7()}";
+        db.Notifications.Add(saved);
+
+        var error = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync(ct));
+        var postgres = Assert.IsType<Npgsql.PostgresException>(error.InnerException);
+        Assert.Equal(Npgsql.PostgresErrorCodes.UniqueViolation, postgres.SqlState);
+        Assert.Equal("pk_notifications", postgres.ConstraintName);
+        Assert.Single(await ReadAllAsync(household, ct));
+    }
+
+    private static NotificationEvent NewLowStockNotice()
+    {
+        var supplyId = Guid.CreateVersion7();
+        return new NotificationEvent(
+            NotificationType.LowStock, supplyId, "Vật tư NPK đã xuống dưới ngưỡng tối thiểu.",
+            NotificationAudience.ForStockManagers(), $"LowStock:{supplyId}:{Guid.CreateVersion7()}");
+    }
+
     [Fact(DisplayName = "BR-NTF-02: Thao tác lỗi, giao dịch rollback thì không có thông báo")]
     public async Task Notify_TransactionRolledBack_NoNotification()
     {
