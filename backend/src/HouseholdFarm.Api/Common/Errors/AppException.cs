@@ -50,6 +50,13 @@ public sealed class AppException : Exception
     public static AppException NotFound(string entityLabel) =>
         new(ErrorCodes.NotFound, $"Không tìm thấy {entityLabel}.");
 
+    /// <summary>
+    /// Tệp ảnh sai định dạng, quá dung lượng hoặc quá số ảnh (BR-GEN-16). Lỗi gắn vào trường tệp (<c>file</c>, <c>photos</c>)
+    /// để giao diện hiện dưới ô chọn ảnh.
+    /// </summary>
+    public static AppException FileInvalid(string field, string message) =>
+        new(ErrorCodes.FileInvalid, message, details: null, new Dictionary<string, string[]> { [field] = [message] });
+
     /// <param name="errors">Tên trường camelCase → các thông báo lỗi tiếng Việt.</param>
     public static AppException Validation(IReadOnlyDictionary<string, string[]> errors) =>
         new(ErrorCodes.ValidationError, "Dữ liệu gửi lên chưa hợp lệ, vui lòng kiểm tra lại.", details: null, errors);
