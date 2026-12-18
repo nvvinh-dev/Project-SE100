@@ -11,7 +11,7 @@ import { LoadingState } from "@/components/common/LoadingState";
 import { PageHeader } from "@/components/common/PageHeader";
 import { QuantityText } from "@/components/common/QuantityText";
 import { ReasonDialog } from "@/components/common/ReasonDialog";
-import { showSuccess, showWarnings } from "@/components/common/toast";
+import { showError, showSuccess, showWarnings } from "@/components/common/toast";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Dialog,
@@ -27,7 +27,8 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Textarea } from "@/components/ui/textarea";
 import { type TaskEntryDraftApplyResult, TaskEntryDraftCard } from "@/features/ai/components/TaskEntryDraftCard";
 import type { TaskEntryDraftResponse } from "@/features/ai/types";
-import { useFarmTask, useRecordFarmTaskResult } from "@/features/farm-tasks/queries";
+import { AcceptRequiredAlert } from "@/features/farm-tasks/components/AcceptRequiredAlert";
+import { useAcceptFarmTask, useFarmTask, useRecordFarmTaskResult } from "@/features/farm-tasks/queries";
 import {
   applyRecordResultServerErrors,
   farmTaskToResultFormValues,
@@ -123,17 +124,36 @@ export function FarmTaskResultPage() {
     );
   }
 
-  return <FarmTaskResultForm key={`${task.id}-${task.version}`} task={task} isWorker={isWorker} />;
+  const isOwnerOrCreator = user.role === "Owner" || fullDetail?.createdById === user.id;
+  const isPendingAssignment = task.currentAssignment?.status === "Pending";
+  const isOwnAssignment = task.assigneeId === user.id;
+
+  // Nhận việc chỉ đổi lần giao, không đổi version của công việc nên form giữ nguyên dữ liệu đang nhập.
+  return (
+    <FarmTaskResultForm
+      key={`${task.id}-${task.version}`}
+      task={task}
+      isWorker={isWorker}
+      mustAcceptFirst={isPendingAssignment && isOwnAssignment && !isOwnerOrCreator}
+      onBehalfOfName={isPendingAssignment && !isOwnAssignment ? task.assigneeName : null}
+    />
+  );
 }
 
 interface FarmTaskResultFormProps {
   task: FarmTaskDetail;
   isWorker: boolean;
+  /** BR-TSK-16: người được giao chưa nhận việc thì phải nhận trước khi tự ghi. */
+  mustAcceptFirst: boolean;
+  /** Chủ hộ, người tạo ghi thay cho người được giao chưa nhận việc. */
+  onBehalfOfName: string | null;
 }
 
-function FarmTaskResultForm({ task, isWorker }: FarmTaskResultFormProps) {
+function FarmTaskResultForm({ task, isWorker, mustAcceptFirst, onBehalfOfName }: FarmTaskResultFormProps) {
   const navigate = useNavigate();
   const recordMutation = useRecordFarmTaskResult(task.id);
+  const acceptMutation = useAcceptFarmTask(task.id);
+  const [notAcceptedMessage, setNotAcceptedMessage] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<unknown>(null);
   const [pendingValues, setPendingValues] = useState<RecordResultFormOutput | null>(null);
   const [workerConfirmOpen, setWorkerConfirmOpen] = useState(false);
@@ -177,6 +197,13 @@ function FarmTaskResultForm({ task, isWorker }: FarmTaskResultFormProps) {
       showWarnings(outcome.warnings);
       void navigate(`/tasks/${task.id}`, { replace: true });
     } catch (error) {
+      // Dữ liệu trên trang có thể đã cũ (vừa bị giao lại): hiện nguyên văn lỗi, giữ dữ liệu đã nhập để gửi lại sau khi nhận việc.
+      if (error instanceof ApiError && error.code === "TASK_NOT_ACCEPTED") {
+        setReasonOpen(false);
+        setNotAcceptedMessage(error.message);
+        return;
+      }
+
       if (error instanceof ApiError && error.code === "INSUFFICIENT_STOCK") {
         setReasonOpen(false);
         setInsufficientError(error);
@@ -191,6 +218,16 @@ function FarmTaskResultForm({ task, isWorker }: FarmTaskResultFormProps) {
       if (!applyRecordResultServerErrors(error, form.setError)) {
         setSubmitError(error);
       }
+    }
+  }
+
+  async function handleAccept() {
+    try {
+      await acceptMutation.mutateAsync();
+      setNotAcceptedMessage(null);
+      showSuccess("Đã nhận việc. Bạn có thể ghi kết quả.");
+    } catch (error) {
+      showError(error);
     }
   }
 
@@ -324,6 +361,20 @@ function FarmTaskResultForm({ task, isWorker }: FarmTaskResultFormProps) {
         description={`${formatFarmTaskTitle(task)} · ${formatSeasonName(task)}`}
         backTo={`/tasks/${task.id}`}
       />
+
+      {mustAcceptFirst && notAcceptedMessage === null && (
+        <AcceptRequiredAlert
+          message="Cần nhận việc trước khi ghi kết quả."
+          pending={acceptMutation.isPending}
+          onAccept={() => void handleAccept()}
+        />
+      )}
+
+      {onBehalfOfName !== null && (
+        <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+          Ghi thay cho {onBehalfOfName}, người này chưa nhận việc.
+        </p>
+      )}
 
       {!isWorker && <TaskEntryDraftCard farmTaskId={task.id} onApply={applyAIDraft} />}
 
@@ -487,6 +538,14 @@ function FarmTaskResultForm({ task, isWorker }: FarmTaskResultFormProps) {
               </div>
             )}
           </section>
+        )}
+
+        {notAcceptedMessage !== null && (
+          <AcceptRequiredAlert
+            message={notAcceptedMessage}
+            pending={acceptMutation.isPending}
+            onAccept={() => void handleAccept()}
+          />
         )}
 
         {submitError !== null && <ErrorAlert error={submitError} />}

@@ -5,6 +5,7 @@ using FluentValidation;
 using HouseholdFarm.Api.Common.Auditing;
 using HouseholdFarm.Api.Common.Auth;
 using HouseholdFarm.Api.Common.Errors;
+using HouseholdFarm.Api.Common.LookupCodes;
 using HouseholdFarm.Api.Common.Persistence;
 using HouseholdFarm.Api.Common.Responses;
 using HouseholdFarm.Api.Common.Storage;
@@ -85,12 +86,16 @@ builder.Services.AddAppAuthentication();
 // Chuỗi kết nối đọc lúc tạo DbContext, không đọc lúc khởi động, để test thay được bằng database của Testcontainers.
 // Không bật EnableRetryOnFailure: cơ chế tự thử lại không chạy được với giao dịch database mở bằng tay.
 builder.Services.AddScoped<CommonColumnsInterceptor>();
+builder.Services.AddSingleton<ILookupCodeGenerator, LookupCodeGenerator>();
+builder.Services.AddScoped<LookupCodeInterceptor>();
 builder.Services.AddSingleton<AuditLogImmutabilityInterceptor>();
 builder.Services.AddDbContext<AppDbContext>((services, options) => options
     .UseNpgsql(services.GetRequiredService<IConfiguration>().GetConnectionString("Default"))
     .UseSnakeCaseNamingConvention()
     .AddInterceptors(
         services.GetRequiredService<CommonColumnsInterceptor>(),
+        // Sau CommonColumnsInterceptor: mã tra cứu lấy ngày từ CreatedAt, hộ từ HouseholdId vừa điền (BR-GEN-15).
+        services.GetRequiredService<LookupCodeInterceptor>(),
         services.GetRequiredService<AuditLogImmutabilityInterceptor>()));
 
 // Scoped để dùng chung AppDbContext với service gọi nó: nhật ký được lưu cùng lần SaveChangesAsync của thao tác (BR-GEN-07).
@@ -118,6 +123,7 @@ builder.Services.AddScoped<ISeasonAssignmentService, SeasonAssignmentService>();
 builder.Services.AddScoped<ISeasonNoteService, SeasonNoteService>();
 builder.Services.AddScoped<ISeasonSupplyPlanService, SeasonSupplyPlanService>();
 builder.Services.AddScoped<IFarmTaskService, FarmTaskService>();
+builder.Services.AddScoped<IFarmTaskAssignmentService, FarmTaskAssignmentService>();
 builder.Services.AddScoped<ISupplyService, SupplyService>();
 builder.Services.AddScoped<IHarvestService, HarvestService>();
 builder.Services.AddScoped<IProduceStockAdjustmentService, ProduceStockAdjustmentService>();

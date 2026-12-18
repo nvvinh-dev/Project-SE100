@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using HouseholdFarm.Api.Common.Auditing;
 using HouseholdFarm.Api.Common.Errors;
 using HouseholdFarm.Api.Domain.Enums;
+using HouseholdFarm.Api.Features.FarmTasks;
 using HouseholdFarm.Api.Features.Harvests;
 using HouseholdFarm.Api.Features.Reports.Finance;
 using HouseholdFarm.Api.Features.Seasons;
@@ -502,7 +503,7 @@ public class SeasonTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var audit = new DummyAuditLogger();
         var produceStock = new ProduceStockService(db, user);
         var finance = new SeasonFinanceService(db, user);
-        var seasonService = new SeasonService(db, user, clock, audit, produceStock, finance);
+        var seasonService = new SeasonService(db, user, clock, audit, produceStock, finance, new FarmTaskAssignmentService(db, clock));
 
         // Chưa bật AllowOverlappingSeasons: ném SEASON_PLOT_BUSY
         var ex = await Assert.ThrowsAsync<AppException>(
