@@ -3,6 +3,15 @@ using HouseholdFarm.Api.Domain.Enums;
 
 namespace HouseholdFarm.Api.Features.FarmTasks;
 
+public sealed class RejectFarmTaskRequest
+{
+    public string? Reason { get; init; }
+
+    public uint? Version { get; init; }
+
+    public List<IFormFile> Photos { get; init; } = [];
+}
+
 /// <summary>Một người có thể được giao công việc trong mùa vụ (BR-TSK-02).</summary>
 public sealed record FarmTaskAssigneeOption(
     Guid UserId,

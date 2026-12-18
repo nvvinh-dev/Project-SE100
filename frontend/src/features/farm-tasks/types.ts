@@ -119,6 +119,12 @@ export interface FarmTaskResponse {
   currentAssignment: FarmTaskCurrentAssignment | null;
 }
 
+export interface RejectFarmTaskRequest {
+  reason: string;
+  version: number;
+  photos: File[];
+}
+
 /** Lần giao hiện tại; người giao lần này có thể khác người tạo công việc (FR-TSK-13). */
 export interface FarmTaskCurrentAssignment {
   id: string;
