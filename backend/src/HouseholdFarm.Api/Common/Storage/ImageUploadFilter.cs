@@ -1,6 +1,7 @@
 using HouseholdFarm.Api.Common.Errors;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Options;
 
 namespace HouseholdFarm.Api.Common.Storage;
@@ -34,6 +35,14 @@ public sealed class ImageUploadFilter(IOptions<StorageOptions> options) : IAsync
             catch (BadHttpRequestException e) when (e.StatusCode == StatusCodes.Status413PayloadTooLarge)
             {
                 throw AppException.FileInvalid(field, tooLarge);
+            }
+            // BR-GEN-16: bộ đọc multipart báo thiếu ranh giới cuối bằng IOException, cùng kiểu với lỗi I/O khác.
+            catch (IOException e) when (!context.HttpContext.RequestAborted.IsCancellationRequested
+                && e.GetType() == typeof(IOException)
+                && e.Source == typeof(MultipartReader).Assembly.GetName().Name
+                && e.Message.StartsWith("Unexpected end of Stream", StringComparison.Ordinal))
+            {
+                throw AppException.FileInvalid(field, "Dữ liệu ảnh không đầy đủ. Vui lòng tải lại ảnh.");
             }
             catch (InvalidDataException)
             {

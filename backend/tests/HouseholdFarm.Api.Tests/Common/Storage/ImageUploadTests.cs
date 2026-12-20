@@ -27,14 +27,8 @@ public class ImageUploadTests(ProbeApiFactory factory) : IClassFixture<ProbeApiF
     public async Task Upload_TooLargeWhileReading_ReturnsFileInvalid()
     {
         var ct = TestContext.Current.CancellationToken;
-        var context = await factory.Server.SendAsync(http =>
-        {
-            http.Request.Method = HttpMethods.Post;
-            http.Request.Path = "/api/probe/avatar";
-            http.Request.ContentType = "multipart/form-data; boundary=images";
-            http.Request.Headers.TransferEncoding = "chunked";
-            http.Request.Body = new OversizedStream();
-        }, ct);
+        var context = await SendUploadAsync(_ => throw new BadHttpRequestException(
+            "Request body too large.", StatusCodes.Status413PayloadTooLarge), ct);
 
         Assert.Equal(StatusCodes.Status400BadRequest, context.Response.StatusCode);
         using var body = await JsonDocument.ParseAsync(context.Response.Body, cancellationToken: ct);
@@ -42,13 +36,46 @@ public class ImageUploadTests(ProbeApiFactory factory) : IClassFixture<ProbeApiF
         Assert.Contains("quá lớn", body.RootElement.GetProperty("errors").GetProperty("file")[0].GetString());
     }
 
-    private sealed class OversizedStream : MemoryStream
+    [Fact(DisplayName = "BR-GEN-16: lỗi I/O từ luồng yêu cầu không phải lỗi định dạng ảnh")]
+    public async Task Upload_ReadFailure_PreservesServerError()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var context = await SendUploadAsync(_ => throw new IOException("Unexpected end of Stream"), ct);
+
+        Assert.Equal(StatusCodes.Status500InternalServerError, context.Response.StatusCode);
+        using var body = await JsonDocument.ParseAsync(context.Response.Body, cancellationToken: ct);
+        Assert.Equal(ErrorCodes.InternalError, body.RootElement.GetProperty("code").GetString());
+    }
+
+    [Fact(DisplayName = "BR-GEN-16: ngắt kết nối khi đọc multipart không trả lỗi định dạng ảnh")]
+    public async Task Upload_RequestAborted_PreservesDisconnect()
+    {
+        var context = await SendUploadAsync(http =>
+        {
+            http.RequestAborted = new CancellationToken(canceled: true);
+            return 0;
+        }, TestContext.Current.CancellationToken);
+
+        Assert.Equal(StatusCodes.Status499ClientClosedRequest, context.Response.StatusCode);
+    }
+
+    private Task<HttpContext> SendUploadAsync(Func<HttpContext, int> read, CancellationToken ct) =>
+        factory.Server.SendAsync(http =>
+        {
+            http.Request.Method = HttpMethods.Post;
+            http.Request.Path = "/api/probe/avatar";
+            http.Request.ContentType = "multipart/form-data; boundary=images";
+            http.Request.Headers.TransferEncoding = "chunked";
+            http.Request.Body = new TestUploadStream(() => read(http));
+        }, ct);
+
+    private sealed class TestUploadStream(Func<int> read) : MemoryStream
     {
         public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) =>
-            throw new BadHttpRequestException("Request body too large.", StatusCodes.Status413PayloadTooLarge);
+            ValueTask.FromResult(read());
 
         public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
-            throw new BadHttpRequestException("Request body too large.", StatusCodes.Status413PayloadTooLarge);
+            Task.FromResult(read());
     }
 
     [Fact(DisplayName = "BR-GEN-16: multipart thiếu ranh giới trả lỗi tệp, không lộ chi tiết máy chủ")]
