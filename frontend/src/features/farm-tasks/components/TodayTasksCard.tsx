@@ -1,7 +1,9 @@
+import { ListChecksIcon } from "lucide-react";
 import { Link } from "react-router";
 import { DateText } from "@/components/common/DateText";
 import { ErrorAlert } from "@/components/common/ErrorAlert";
 import { LoadingState } from "@/components/common/LoadingState";
+import { StatTile } from "@/components/common/StatTile";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { buttonVariants } from "@/components/ui/button";
 import { useFarmTaskReminders } from "@/features/farm-tasks/queries";
@@ -9,13 +11,13 @@ import { formatFarmTaskTitle } from "@/features/farm-tasks/task-format";
 import { formatSeasonName } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-/** Thẻ "Việc cần làm" cho trang Hôm nay (FR-TSK-08), sẵn sàng ghép ở CHUNG-02. */
+/** Thẻ "Việc cần làm" cho trang Hôm nay (FR-TSK-08). */
 export function TodayTasksCard() {
   const remindersQuery = useFarmTaskReminders(false);
 
   if (remindersQuery.isPending) {
     return (
-      <section className="flex flex-col gap-3 rounded-lg border p-4">
+      <section className="flex flex-col gap-3 rounded-lg border bg-card p-4">
         <h2 className="font-semibold">Việc cần làm</h2>
         <LoadingState variant="list" />
       </section>
@@ -24,7 +26,7 @@ export function TodayTasksCard() {
 
   if (remindersQuery.isError) {
     return (
-      <section className="flex flex-col gap-3 rounded-lg border p-4">
+      <section className="flex flex-col gap-3 rounded-lg border bg-card p-4">
         <h2 className="font-semibold">Việc cần làm</h2>
         <ErrorAlert error={remindersQuery.error} onRetry={() => void remindersQuery.refetch()} />
       </section>
@@ -57,15 +59,25 @@ export function TodayTasksCard() {
   ] as const;
 
   return (
-    <section className="flex flex-col gap-3 rounded-lg border p-4">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="font-semibold">Việc cần làm</h2>
-        <Link to="/tasks" className={buttonVariants({ variant: "ghost", size: "sm", className: "min-h-11" })}>
-          Xem tất cả
-        </Link>
-      </div>
+    <section className="flex flex-col gap-3">
+      <StatTile
+        label="Việc trễ hạn"
+        value={data.overdueCount}
+        illustration="statTasks"
+      />
 
-      <div className="grid grid-cols-3 gap-2 text-center text-sm">
+      <div className="flex flex-col gap-3 rounded-lg border bg-card p-4">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <ListChecksIcon className="size-4 text-primary" aria-hidden />
+            <h2 className="font-semibold">Việc cần làm</h2>
+          </div>
+          <Link to="/tasks" className={buttonVariants({ variant: "ghost", size: "sm", className: "min-h-11" })}>
+            Xem tất cả
+          </Link>
+        </div>
+
+        <div className="grid grid-cols-3 gap-2 text-center text-sm">
         <Link
           to="/tasks?tab=overdue"
           className={cn(
@@ -133,6 +145,7 @@ export function TodayTasksCard() {
             )}
           </div>
         ))}
+        </div>
       </div>
     </section>
   );

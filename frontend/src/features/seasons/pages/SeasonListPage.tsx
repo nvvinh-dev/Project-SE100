@@ -261,7 +261,7 @@ export function SeasonListPage() {
                     </div>
                     <div className="h-1.5 w-full overflow-hidden rounded-full bg-secondary">
                       <div
-                        className="h-full bg-emerald-600"
+                        className="h-full bg-primary"
                         style={{ width: `${computeYieldProgressPercent(season.harvestedYield, season.targetYield)}%` }}
                       />
                     </div>
@@ -303,7 +303,7 @@ export function SeasonListPage() {
                     </span>
                     <div className="h-1.5 w-32 overflow-hidden rounded-full bg-secondary">
                       <div
-                        className="h-full bg-emerald-600"
+                        className="h-full bg-primary"
                         style={{ width: `${computeYieldProgressPercent(season.harvestedYield, season.targetYield)}%` }}
                       />
                     </div>

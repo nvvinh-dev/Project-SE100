@@ -298,7 +298,7 @@ export function FarmTaskListPage() {
               aria-pressed={unrecordedSupplyOnly}
               className={cn(
                 "min-h-11",
-                !unrecordedSupplyOnly && "border-amber-300 text-amber-900 hover:bg-amber-50 dark:text-amber-200",
+                !unrecordedSupplyOnly && "border-amber-300 text-amber-900 hover:bg-amber-50",
               )}
               onClick={toggleUnrecordedSupply}
             >

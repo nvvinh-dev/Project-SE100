@@ -1,3 +1,4 @@
+import { PackageIcon } from "lucide-react";
 import { Link } from "react-router";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -28,9 +29,10 @@ export function UnrecordedSupplyTasksCard() {
   }
 
   return (
-    <section className="flex flex-col gap-3 rounded-lg border border-amber-200 bg-amber-50/40 p-4 dark:border-amber-900/50 dark:bg-amber-950/20">
+    <section className="flex flex-col gap-3 rounded-lg border border-amber-200 bg-amber-50/40 p-4">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
+          <PackageIcon className="size-4 shrink-0 text-amber-800" aria-hidden />
           <h2 className="font-semibold">Việc xong chưa ghi vật tư</h2>
           <Badge className="bg-amber-100 text-amber-800">{tasksQuery.data.meta.totalCount}</Badge>
         </div>
@@ -61,7 +63,7 @@ export function UnrecordedSupplyTasksCard() {
                 {task.assigneeName && <span>· {task.assigneeName}</span>}
               </div>
               {task.unrecordedSupplyNames.length > 0 && (
-                <div className="text-xs text-amber-900 dark:text-amber-200">
+                <div className="text-xs text-amber-900">
                   Vật tư chưa ghi: {task.unrecordedSupplyNames.join(", ")}
                 </div>
               )}
