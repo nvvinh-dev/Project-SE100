@@ -655,8 +655,45 @@ public class SeasonAssignmentAndDetailTests(ApiFactory factory) : IClassFixture<
             FarmTaskTestData.JsonOptions,
             ct);
 
-        // Chờ một trong hai: nếu không có khóa mùa vụ, reassignTask sẽ xong trước khi thả release (tái hiện lỗi cũ).
-        await Task.WhenAny(reassignTask, Task.Delay(300, ct));
+        // Chờ PostgreSQL xác nhận phiên giao lại đang bị chặn trên khóa mùa vụ hoặc yêu cầu giao lại đã kết thúc.
+        var blockedOnSeasonLock = false;
+        var deadline = DateTimeOffset.UtcNow.AddSeconds(10);
+        while (DateTimeOffset.UtcNow < deadline)
+        {
+            if (reassignTask.IsCompleted)
+            {
+                break;
+            }
+
+            await using var probe = factory.Postgres.CreateDbContext(TestCurrentUser.For(household.Owner));
+            var blockedCount = await probe.Database
+                .SqlQueryRaw<int>(
+                    """
+                    SELECT COUNT(*)::int AS "Value"
+                    FROM pg_stat_activity
+                    WHERE datname = current_database()
+                      AND pid <> pg_backend_pid()
+                      AND wait_event_type = 'Lock'
+                      AND COALESCE(array_length(pg_blocking_pids(pid), 1), 0) > 0
+                      AND query ILIKE '%seasons%'
+                    """)
+                .SingleAsync(ct);
+
+            if (blockedCount > 0)
+            {
+                blockedOnSeasonLock = true;
+                break;
+            }
+
+            await Task.Delay(25, ct);
+        }
+
+        if (!blockedOnSeasonLock && !reassignTask.IsCompleted)
+        {
+            release.TrySetResult();
+            Assert.Fail("Hết thời gian chờ nhưng phiên giao lại chưa chạm khóa mùa vụ và cũng chưa kết thúc.");
+        }
+
         release.SetResult();
 
         var unassignRes = await unassignTask.WaitAsync(TimeSpan.FromSeconds(15), ct);
@@ -671,16 +708,22 @@ public class SeasonAssignmentAndDetailTests(ApiFactory factory) : IClassFixture<
                         && (a.Status == FarmTaskAssignmentStatus.Pending || a.Status == FarmTaskAssignmentStatus.Accepted))
             .ToListAsync(ct);
 
-        if (reassignRes.StatusCode == HttpStatusCode.OK)
+        if (blockedOnSeasonLock)
         {
-            // Nếu giao B thành công thì B vẫn phải là người thực hiện và lần giao của B còn mở.
+            // Thu hồi giữ khóa mùa vụ trước -> giao lại bằng version cũ bắt buộc nhận 409 CONCURRENCY_CONFLICT.
+            await reassignRes.AssertProblemAsync(HttpStatusCode.Conflict, ErrorCodes.ConcurrencyConflict, ct);
+            Assert.Null(savedTask.AssigneeId);
+            Assert.Empty(openAssignments);
+        }
+        else if (reassignRes.StatusCode == HttpStatusCode.OK)
+        {
+            // Nếu giao B thành công trước thì B vẫn phải là người thực hiện và lần giao của B còn mở.
             Assert.Equal(household.Member.Id, savedTask.AssigneeId);
             var open = Assert.Single(openAssignments);
             Assert.Equal(household.Member.Id, open.AssigneeId);
         }
         else
         {
-            // Nếu thu hồi hoàn tất trước thì sửa bằng version cũ phải bị từ chối CONCURRENCY_CONFLICT.
             await reassignRes.AssertProblemAsync(HttpStatusCode.Conflict, ErrorCodes.ConcurrencyConflict, ct);
             Assert.Null(savedTask.AssigneeId);
             Assert.Empty(openAssignments);
@@ -728,6 +771,10 @@ public class SeasonAssignmentAndDetailTests(ApiFactory factory) : IClassFixture<
             owner.PostAsJsonAsync($"{AssignmentsPath}/{s0.AssignmentId}/unassign", new UnassignSeasonAssignmentRequest(Confirmed: true), ct),
             worker.PostAsync($"/api/farm-tasks/{t0Id}/accept", null, ct));
         Assert.Equal(HttpStatusCode.OK, r0[0].StatusCode);
+        if (r0[1].StatusCode != HttpStatusCode.OK)
+        {
+            await r0[1].AssertProblemAsync(HttpStatusCode.NotFound, ErrorCodes.NotFound, ct);
+        }
 
         // Kịch bản 2: Thu hồi || Từ chối việc
         var s1 = scenarios[1];
@@ -741,6 +788,22 @@ public class SeasonAssignmentAndDetailTests(ApiFactory factory) : IClassFixture<
             owner.PostAsJsonAsync($"{AssignmentsPath}/{s1.AssignmentId}/unassign", new UnassignSeasonAssignmentRequest(Confirmed: true), ct),
             worker.PostAsync($"/api/farm-tasks/{t1Id}/reject", rejectBody, ct));
         Assert.Equal(HttpStatusCode.OK, r1[0].StatusCode);
+        if (r1[1].StatusCode == HttpStatusCode.NotFound)
+        {
+            await r1[1].AssertProblemAsync(HttpStatusCode.NotFound, ErrorCodes.NotFound, ct);
+        }
+        else if (r1[1].StatusCode == HttpStatusCode.UnprocessableEntity)
+        {
+            await r1[1].AssertProblemAsync(HttpStatusCode.UnprocessableEntity, ErrorCodes.TaskInvalidState, ct);
+        }
+        else if (r1[1].StatusCode == HttpStatusCode.Conflict)
+        {
+            await r1[1].AssertProblemAsync(HttpStatusCode.Conflict, ErrorCodes.ConcurrencyConflict, ct);
+        }
+        else
+        {
+            Assert.Equal(HttpStatusCode.NoContent, r1[1].StatusCode);
+        }
 
         // Kịch bản 3: Thu hồi || Hoàn thành việc (Chủ hộ ghi thay)
         var s2 = scenarios[2];
@@ -753,29 +816,67 @@ public class SeasonAssignmentAndDetailTests(ApiFactory factory) : IClassFixture<
                 FarmTaskTestData.JsonOptions,
                 ct));
         Assert.Equal(HttpStatusCode.OK, r2[0].StatusCode);
+        if (r2[1].StatusCode != HttpStatusCode.OK)
+        {
+            await r2[1].AssertProblemAsync(HttpStatusCode.Conflict, ErrorCodes.ConcurrencyConflict, ct);
+        }
 
-        // Kiểm tra bất biến cho cả 3 công việc: không có lần giao đang mở mồ côi.
+        // Đối chiếu dữ liệu từng cặp theo đúng kết quả phản hồi: không còn lần giao mở và không ghi dở dữ liệu.
         await using var check = factory.Postgres.CreateDbContext(TestCurrentUser.For(household.Owner));
-        foreach (var (_, assignId, taskJson) in scenarios)
+        foreach (var (_, assignId, _) in scenarios)
         {
             Assert.False(await check.SeasonAssignments.AnyAsync(a => a.Id == assignId, ct));
-            var tid = taskJson.GetProperty("id").GetGuid();
-            var saved = await check.FarmTasks.AsNoTracking().SingleAsync(t => t.Id == tid, ct);
-            var open = await check.FarmTaskAssignments.AsNoTracking()
-                .Where(a => a.FarmTaskId == tid
-                            && (a.Status == FarmTaskAssignmentStatus.Pending || a.Status == FarmTaskAssignmentStatus.Accepted))
-                .ToListAsync(ct);
-
-            if (saved.Status == FarmTaskStatus.Done || saved.AssigneeId is null)
-            {
-                Assert.Empty(open);
-            }
-            else
-            {
-                var single = Assert.Single(open);
-                Assert.Equal(saved.AssigneeId, single.AssigneeId);
-            }
         }
+
+        // Cặp 1: Sau thu hồi, việc Pending phải có AssigneeId = null và không còn lần giao mở.
+        var saved0 = await check.FarmTasks.AsNoTracking().SingleAsync(t => t.Id == t0Id, ct);
+        Assert.Equal(FarmTaskStatus.Pending, saved0.Status);
+        Assert.Null(saved0.AssigneeId);
+        Assert.Empty(await check.FarmTaskAssignments.AsNoTracking()
+            .Where(a => a.FarmTaskId == t0Id
+                        && (a.Status == FarmTaskAssignmentStatus.Pending || a.Status == FarmTaskAssignmentStatus.Accepted))
+            .ToListAsync(ct));
+
+        // Cặp 2: Việc Pending có AssigneeId = null, không còn lần giao mở; nếu từ chối thất bại thì không ghi dở RejectReason.
+        var saved1 = await check.FarmTasks.AsNoTracking().SingleAsync(t => t.Id == t1Id, ct);
+        Assert.Equal(FarmTaskStatus.Pending, saved1.Status);
+        Assert.Null(saved1.AssigneeId);
+        var assignments1 = await check.FarmTaskAssignments.AsNoTracking()
+            .Where(a => a.FarmTaskId == t1Id)
+            .ToListAsync(ct);
+        Assert.DoesNotContain(assignments1, a => a.Status is FarmTaskAssignmentStatus.Pending or FarmTaskAssignmentStatus.Accepted);
+        var single1 = Assert.Single(assignments1);
+        if (r1[1].StatusCode == HttpStatusCode.NoContent)
+        {
+            Assert.Equal(FarmTaskAssignmentStatus.Rejected, single1.Status);
+            Assert.Equal("Bận đột xuất", single1.RejectReason);
+        }
+        else
+        {
+            Assert.Equal(FarmTaskAssignmentStatus.Closed, single1.Status);
+            Assert.Null(single1.RejectReason);
+            Assert.Null(single1.RejectedAt);
+        }
+
+        // Cặp 3: Hoàn thành trước -> Done và giữ A; thu hồi trước -> Pending, AssigneeId = null, CompletedAt = null. Cả hai đều không còn lần giao mở.
+        var saved2 = await check.FarmTasks.AsNoTracking().SingleAsync(t => t.Id == t2Id, ct);
+        if (r2[1].StatusCode == HttpStatusCode.OK)
+        {
+            Assert.Equal(FarmTaskStatus.Done, saved2.Status);
+            Assert.Equal(household.Worker.Id, saved2.AssigneeId);
+            Assert.NotNull(saved2.CompletedAt);
+        }
+        else
+        {
+            Assert.Equal(FarmTaskStatus.Pending, saved2.Status);
+            Assert.Null(saved2.AssigneeId);
+            Assert.Null(saved2.CompletedAt);
+        }
+
+        Assert.Empty(await check.FarmTaskAssignments.AsNoTracking()
+            .Where(a => a.FarmTaskId == t2Id
+                        && (a.Status == FarmTaskAssignmentStatus.Pending || a.Status == FarmTaskAssignmentStatus.Accepted))
+            .ToListAsync(ct));
     }
 
     private static async Task<System.Text.Json.JsonElement> CreateTaskAsync(
