@@ -8,6 +8,7 @@ public interface IFarmTaskAssignmentService
     /// <summary>
     /// Chuyển lần giao đang mở của các công việc sang <c>Closed</c> (BR-TSK-14, BR-USR-12). Chỉ đánh dấu trên các dòng đang theo dõi,
     /// người gọi tự lưu trong giao dịch database của thao tác trên công việc.
+    /// Khi truyền <paramref name="assigneeId"/>, chỉ đóng lần giao thuộc đúng người đó.
     /// </summary>
-    Task CloseOpenAssignmentsAsync(IReadOnlyCollection<Guid> farmTaskIds, CancellationToken ct);
+    Task CloseOpenAssignmentsAsync(IReadOnlyCollection<Guid> farmTaskIds, CancellationToken ct, Guid? assigneeId = null);
 }

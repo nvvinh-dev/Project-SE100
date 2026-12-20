@@ -16,6 +16,7 @@ public sealed class SeasonAssignmentService(
     ICurrentUser currentUser,
     IAuditLogger audit,
     INotificationService notifications,
+    ISeasonStateGuard seasonStateGuard,
     IFarmTaskAssignmentService farmTaskAssignments) : ISeasonAssignmentService
 {
     public async Task<IReadOnlyList<SeasonAssignmentResponse>> GetListAsync(Guid seasonId, CancellationToken ct)
@@ -179,39 +180,36 @@ public sealed class SeasonAssignmentService(
         // Ma trận phân quyền: chỉ Chủ hộ được thu hồi phân công (FR-SEA-06)
         currentUser.EnsureOwner();
 
+        var seasonId = await db.SeasonAssignments
+            .AsNoTracking()
+            .Where(a => a.Id == id)
+            .Select(a => (Guid?)a.SeasonId)
+            .FirstOrDefaultAsync(ct)
+            ?? throw AppException.NotFound("phân công");
+
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+
+        // BR-GEN-12, BR-USR-11: khóa mùa vụ trước khi đọc công việc ảnh hưởng để tuần tự hóa với giao lại, nhận, từ chối và ghi kết quả.
+        await seasonStateGuard.EnsureOperationAllowedAsync(seasonId, SeasonOperation.ManageAssignments, forUpdate: true, ct);
+
         var assignment = await db.SeasonAssignments
-            .Include(a => a.Season)
             .Include(a => a.User)
             .FirstOrDefaultAsync(a => a.Id == id, ct)
             ?? throw AppException.NotFound("phân công");
 
-        // BR-USR-11: Thu hồi phân công chỉ khi mùa vụ Planned hoặc InProgress
-        if (assignment.Season.Status is not (SeasonStatus.Planned or SeasonStatus.InProgress))
-        {
-            throw new AppException(
-                ErrorCodes.SeasonInvalidState,
-                "Chỉ có thể thu hồi phân công khi mùa vụ đang ở trạng thái 'Lên kế hoạch' hoặc 'Đang canh tác'.");
-        }
-
-        // BR-USR-12: Kiểm tra người này còn công việc Pending hoặc WaitingForSupply trong mùa vụ
-        var pendingTasks = await db.FarmTasks
+        // BR-USR-12: đọc lại trong lúc giữ khóa mùa vụ các công việc Pending hoặc WaitingForSupply hiện vẫn giao cho người này.
+        var affectedTasks = await db.FarmTasks
             .Where(t => t.SeasonId == assignment.SeasonId
                         && t.AssigneeId == assignment.UserId
                         && (t.Status == FarmTaskStatus.Pending || t.Status == FarmTaskStatus.WaitingForSupply))
             .OrderBy(t => t.ScheduledDate)
-            .Select(t => new
-            {
-                t.Id,
-                t.Type,
-                t.TypeOther,
-                t.ScheduledDate,
-            })
+            .ThenBy(t => t.Id)
             .ToListAsync(ct);
 
-        if (pendingTasks.Count > 0 && !request.Confirmed)
+        if (affectedTasks.Count > 0 && !request.Confirmed)
         {
             // BR-GEN-14: Yêu cầu xác nhận kèm danh sách ảnh hưởng
-            var items = pendingTasks.Select(t => new
+            var items = affectedTasks.Select(t => new
             {
                 id = t.Id,
                 label = $"{FormatTaskType(t.Type, t.TypeOther)} · {t.ScheduledDate:dd/MM/yyyy}",
@@ -219,25 +217,21 @@ public sealed class SeasonAssignmentService(
 
             throw new AppException(
                 ErrorCodes.ConfirmationRequired,
-                $"Người này còn {pendingTasks.Count} công việc chưa hoàn thành trong mùa vụ. Bạn có chắc chắn muốn thu hồi phân công?",
+                $"Người này còn {affectedTasks.Count} công việc chưa hoàn thành trong mùa vụ. Bạn có chắc chắn muốn thu hồi phân công?",
                 new { items });
         }
 
         // BR-USR-12: Khi đã xác nhận, chuyển các công việc chưa làm về chưa giao người (assignee_id = null)
-        if (pendingTasks.Count > 0)
+        if (affectedTasks.Count > 0)
         {
-            var taskIds = pendingTasks.Select(t => t.Id).ToList();
-            var tasksToUpdate = await db.FarmTasks
-                .Where(t => taskIds.Contains(t.Id))
-                .ToListAsync(ct);
-
-            foreach (var task in tasksToUpdate)
+            var taskIds = affectedTasks.Select(t => t.Id).ToList();
+            foreach (var task in affectedTasks)
             {
                 task.AssigneeId = null;
             }
 
-            // BR-TSK-14: lần giao đang mở của các công việc này kết thúc cùng lúc.
-            await farmTaskAssignments.CloseOpenAssignmentsAsync(taskIds, ct);
+            // BR-TSK-14: chỉ đóng lần giao đang mở thuộc đúng người bị thu hồi.
+            await farmTaskAssignments.CloseOpenAssignmentsAsync(taskIds, ct, assigneeId: assignment.UserId);
         }
 
         db.SeasonAssignments.Remove(assignment);
@@ -250,6 +244,7 @@ public sealed class SeasonAssignmentService(
             reason: null);
 
         await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
     }
 
     private static string FormatTaskType(FarmTaskType type, string? typeOther) => type switch
