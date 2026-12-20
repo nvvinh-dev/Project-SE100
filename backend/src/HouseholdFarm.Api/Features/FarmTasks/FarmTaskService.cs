@@ -1065,6 +1065,34 @@ public sealed class FarmTaskService(
             .OrderBy(id => id)
             .ToList();
 
+        // BR-GEN-12, BR-GEN-15: khóa đủ toàn bộ vật tư có phát sinh xuất hoặc hủy xuất theo thứ tự tăng dần
+        // trước lần lưu đầu tiên, để không lấy thêm khóa supplies sau khi đã giữ khóa dòng đếm mã XK.
+        var suppliesToLock = new List<Guid>();
+        foreach (var supplyId in allSupplyIds)
+        {
+            existingBySupply.TryGetValue(supplyId, out var existing);
+            var inDesired = desiredBySupply.TryGetValue(supplyId, out var newActual);
+
+            if (existing is not null && existing.StockTransactionId.HasValue)
+            {
+                var quantityRemovedOrCleared = !inDesired || newActual is null or <= 0;
+                var quantityChanged = inDesired && newActual != existing.ActualQuantity;
+                if (quantityRemovedOrCleared || quantityChanged)
+                {
+                    suppliesToLock.Add(supplyId);
+                }
+            }
+            else if (inDesired && targetStatus == FarmTaskStatus.Done && newActual is > 0)
+            {
+                suppliesToLock.Add(supplyId);
+            }
+        }
+
+        if (suppliesToLock.Count > 0)
+        {
+            await stockService.LockSuppliesForFarmTaskAsync(task.Id, suppliesToLock, ct);
+        }
+
         foreach (var supplyId in allSupplyIds)
         {
             existingBySupply.TryGetValue(supplyId, out var existing);
