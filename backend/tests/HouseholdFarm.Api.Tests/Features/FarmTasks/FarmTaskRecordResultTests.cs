@@ -654,9 +654,10 @@ public class FarmTaskRecordResultTests(ApiFactory factory) : IClassFixture<ApiFa
         var releaseTask1 = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var interceptor1 = new SupplyCounterLockOrderInterceptor(task1HitCounter, releaseTask1);
 
+        var task2AboutToLockY = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var task2LockedY = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var releaseTask2 = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var interceptor2 = new PauseAfterSupplyLockInterceptor(task2LockedY, releaseTask2);
+        var interceptor2 = new PauseAfterSupplyLockInterceptor(task2AboutToLockY, task2LockedY, releaseTask2);
 
         await using var factory1 = new InterceptedTaskApiFactory(factory.Postgres, interceptor1);
         await using var factory2 = new InterceptedTaskApiFactory(factory.Postgres, interceptor2);
@@ -689,8 +690,8 @@ public class FarmTaskRecordResultTests(ApiFactory factory) : IClassFixture<ApiFa
 
         var call2 = owner2.PostAsJsonAsync($"{TasksPath}/{task2.Id}/record-result", req2, FarmTaskTestData.JsonOptions, ct);
 
-        // Chờ ngắn xem việc 2 có khóa được Y trong lúc việc 1 đang giữ dòng đếm XK không (trước khi sửa sẽ khóa được và gây deadlock).
-        await Task.WhenAny(task2LockedY.Task, Task.Delay(300, ct));
+        // Chờ việc 2 thực sự đi tới lệnh khóa Y (hết thời gian thì fail test, không dùng Task.Delay cố định).
+        await task2AboutToLockY.Task.WaitAsync(TimeSpan.FromSeconds(15), ct);
         releaseTask2.SetResult();
         releaseTask1.SetResult();
 
@@ -700,6 +701,8 @@ public class FarmTaskRecordResultTests(ApiFactory factory) : IClassFixture<ApiFa
         Assert.Equal(HttpStatusCode.OK, res1.StatusCode);
         Assert.Equal(HttpStatusCode.OK, res2.StatusCode);
         Assert.False(interceptor1.LockedNewSupplyAfterCounter);
+        // Dù đầu vào truyền Y trước X, thứ tự khóa lần đầu trước khi cấp mã XK vẫn phải đúng X rồi Y.
+        Assert.Equal([supplyX.Id, supplyY.Id], interceptor1.FirstLockedOrderBeforeCounter);
 
         await using var check = factory.Postgres.CreateDbContext(TestCurrentUser.For(household.Owner));
         var outTxs = await check.StockTransactions.AsNoTracking()
@@ -723,9 +726,37 @@ public class FarmTaskRecordResultTests(ApiFactory factory) : IClassFixture<ApiFa
         var usages1 = await check.FarmTaskSupplyUsages.AsNoTracking().Where(u => u.FarmTaskId == task1.Id).ToListAsync(ct);
         var usages2 = await check.FarmTaskSupplyUsages.AsNoTracking().Where(u => u.FarmTaskId == task2.Id).ToListAsync(ct);
         Assert.Equal(2, usages1.Count);
-        Assert.Single(usages2);
-        Assert.All(usages1, u => Assert.NotNull(u.StockTransactionId));
-        Assert.NotNull(usages2[0].StockTransactionId);
+        var usage2Y = Assert.Single(usages2);
+        var usage1X = Assert.Single(usages1, u => u.SupplyId == supplyX.Id);
+        var usage1Y = Assert.Single(usages1, u => u.SupplyId == supplyY.Id);
+
+        Assert.NotNull(usage1X.StockTransactionId);
+        Assert.NotNull(usage1Y.StockTransactionId);
+        Assert.NotNull(usage2Y.StockTransactionId);
+
+        var linkedTxIds = new[]
+        {
+            usage1X.StockTransactionId!.Value,
+            usage1Y.StockTransactionId!.Value,
+            usage2Y.StockTransactionId!.Value,
+        };
+        Assert.Equal(3, linkedTxIds.Distinct().Count());
+
+        var txById = outTxs.ToDictionary(t => t.Id);
+        var tx1X = txById[usage1X.StockTransactionId.Value];
+        Assert.Equal(season1.Id, tx1X.SeasonId);
+        Assert.Equal(supplyX.Id, tx1X.SupplyId);
+        Assert.Equal(-10m, tx1X.Quantity);
+
+        var tx1Y = txById[usage1Y.StockTransactionId.Value];
+        Assert.Equal(season1.Id, tx1Y.SeasonId);
+        Assert.Equal(supplyY.Id, tx1Y.SupplyId);
+        Assert.Equal(-20m, tx1Y.Quantity);
+
+        var tx2Y = txById[usage2Y.StockTransactionId.Value];
+        Assert.Equal(season2.Id, tx2Y.SeasonId);
+        Assert.Equal(supplyY.Id, tx2Y.SupplyId);
+        Assert.Equal(-15m, tx2Y.Quantity);
     }
 
     [Fact(DisplayName = "BR-TSK-08, BR-TSK-10, BR-SUP-07: Thiếu tồn không lưu nửa chừng; sửa lượng, bỏ vật tư và gửi lại không trừ hai lần")]
@@ -829,11 +860,22 @@ public class FarmTaskRecordResultTests(ApiFactory factory) : IClassFixture<ApiFa
         TaskCompletionSource hitCounter,
         TaskCompletionSource release) : SaveChangesInterceptor, IDbCommandInterceptor
     {
-        private readonly HashSet<Guid> _lockedBeforeCounter = [];
+        private readonly List<Guid> _firstLockedOrderBeforeCounter = [];
         private int _counterTouched;
         private int _paused;
 
         public bool LockedNewSupplyAfterCounter { get; private set; }
+
+        public IReadOnlyList<Guid> FirstLockedOrderBeforeCounter
+        {
+            get
+            {
+                lock (_firstLockedOrderBeforeCounter)
+                {
+                    return _firstLockedOrderBeforeCounter.ToList();
+                }
+            }
+        }
 
         public ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
             DbCommand command,
@@ -854,16 +896,19 @@ public class FarmTaskRecordResultTests(ApiFactory factory) : IClassFixture<ApiFa
                 {
                     if (Volatile.Read(ref _counterTouched) == 0)
                     {
-                        lock (_lockedBeforeCounter)
+                        lock (_firstLockedOrderBeforeCounter)
                         {
-                            _lockedBeforeCounter.Add(supplyId);
+                            if (!_firstLockedOrderBeforeCounter.Contains(supplyId))
+                            {
+                                _firstLockedOrderBeforeCounter.Add(supplyId);
+                            }
                         }
                     }
                     else
                     {
-                        lock (_lockedBeforeCounter)
+                        lock (_firstLockedOrderBeforeCounter)
                         {
-                            if (!_lockedBeforeCounter.Contains(supplyId))
+                            if (!_firstLockedOrderBeforeCounter.Contains(supplyId))
                             {
                                 LockedNewSupplyAfterCounter = true;
                             }
@@ -892,10 +937,28 @@ public class FarmTaskRecordResultTests(ApiFactory factory) : IClassFixture<ApiFa
     }
 
     private sealed class PauseAfterSupplyLockInterceptor(
+        TaskCompletionSource aboutToLockSupply,
         TaskCompletionSource lockedSupply,
         TaskCompletionSource release) : DbCommandInterceptor
     {
-        private int _armed = 1;
+        private int _executingArmed = 1;
+        private int _executedArmed = 1;
+
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<DbDataReader> result,
+            CancellationToken cancellationToken = default)
+        {
+            if (command.CommandText.Contains("FROM supplies", StringComparison.OrdinalIgnoreCase)
+                && command.CommandText.Contains("FOR UPDATE", StringComparison.OrdinalIgnoreCase)
+                && Interlocked.Exchange(ref _executingArmed, 0) == 1)
+            {
+                aboutToLockSupply.TrySetResult();
+            }
+
+            return base.ReaderExecutingAsync(command, eventData, result, cancellationToken);
+        }
 
         public override async ValueTask<DbDataReader> ReaderExecutedAsync(
             DbCommand command,
@@ -905,7 +968,7 @@ public class FarmTaskRecordResultTests(ApiFactory factory) : IClassFixture<ApiFa
         {
             if (command.CommandText.Contains("FROM supplies", StringComparison.OrdinalIgnoreCase)
                 && command.CommandText.Contains("FOR UPDATE", StringComparison.OrdinalIgnoreCase)
-                && Interlocked.Exchange(ref _armed, 0) == 1)
+                && Interlocked.Exchange(ref _executedArmed, 0) == 1)
             {
                 lockedSupply.TrySetResult();
                 await release.Task.WaitAsync(TimeSpan.FromSeconds(15), cancellationToken);
