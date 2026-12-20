@@ -1,5 +1,6 @@
 import { Link } from "react-router";
 import { DateText } from "@/components/common/DateText";
+import { EmptyState } from "@/components/common/EmptyState";
 import { ErrorAlert } from "@/components/common/ErrorAlert";
 import { LoadingState } from "@/components/common/LoadingState";
 import { QuantityText } from "@/components/common/QuantityText";
@@ -52,7 +53,7 @@ export function ActiveSeasonsCard() {
         </div>
 
         {items.length === 0 ? (
-          <p className="py-1 text-sm text-muted-foreground">Chưa có mùa vụ nào đang canh tác.</p>
+          <EmptyState message="Chưa có mùa vụ nào đang canh tác." />
         ) : (
           <ul className="divide-y">
             {items.map((season) => {

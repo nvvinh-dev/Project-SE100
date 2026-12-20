@@ -1,3 +1,4 @@
+import { ListChecksIcon } from "lucide-react";
 import { Link } from "react-router";
 import { DateText } from "@/components/common/DateText";
 import { ErrorAlert } from "@/components/common/ErrorAlert";
@@ -33,7 +34,6 @@ export function TodayTasksCard() {
   }
 
   const data = remindersQuery.data;
-  const totalCount = data.overdueCount + data.todayCount + data.upcomingCount;
   const groups = [
     {
       key: "overdue",
@@ -61,13 +61,17 @@ export function TodayTasksCard() {
   return (
     <section className="flex flex-col gap-3">
       <StatTile
-        label={<h2>Việc cần làm</h2>}
-        value={totalCount}
+        label="Việc trễ hạn"
+        value={data.overdueCount}
         illustration="statTasks"
       />
 
       <div className="flex flex-col gap-3 rounded-lg border bg-card p-4">
-        <div className="flex items-center justify-end">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <ListChecksIcon className="size-4 text-primary" aria-hidden />
+            <h2 className="font-semibold">Việc cần làm</h2>
+          </div>
           <Link to="/tasks" className={buttonVariants({ variant: "ghost", size: "sm", className: "min-h-11" })}>
             Xem tất cả
           </Link>
