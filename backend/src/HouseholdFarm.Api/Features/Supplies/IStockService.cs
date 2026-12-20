@@ -103,4 +103,10 @@ public interface IStockService
     /// </para>
     /// </remarks>
     Task VoidFarmTaskStockOutAsync(Guid stockTransactionId, string reason, CancellationToken ct);
+
+    /// <summary>
+    /// Khóa trước dòng mùa vụ và toàn bộ dòng <c>supplies</c> cần thao tác theo thứ tự <c>Id</c> tăng dần
+    /// trong giao dịch database đang mở của công việc, trước lần lưu cấp mã tra cứu đầu tiên (BR-GEN-12, BR-GEN-15).
+    /// </summary>
+    Task LockSuppliesForFarmTaskAsync(Guid farmTaskId, IReadOnlyCollection<Guid> supplyIds, CancellationToken ct);
 }

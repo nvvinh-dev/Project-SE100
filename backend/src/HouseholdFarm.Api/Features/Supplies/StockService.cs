@@ -116,6 +116,37 @@ public sealed class StockService(
         await SaveAsync(ownTransaction, ct);
     }
 
+    public async Task LockSuppliesForFarmTaskAsync(
+        Guid farmTaskId,
+        IReadOnlyCollection<Guid> supplyIds,
+        CancellationToken ct)
+    {
+        var orderedIds = supplyIds.Distinct().OrderBy(id => id).ToList();
+        if (orderedIds.Count == 0)
+        {
+            return;
+        }
+
+        var seasonId = await db.FarmTasks
+            .AsNoTracking()
+            .Where(t => t.Id == farmTaskId)
+            .Select(t => (Guid?)t.SeasonId)
+            .SingleOrDefaultAsync(ct)
+            ?? throw AppException.NotFound("công việc");
+
+        // BR-GEN-12: khóa mùa vụ rồi khóa đủ mọi dòng supplies theo thứ tự Id tăng dần trước khi phát sinh lần lưu cấp mã XK nào.
+        await seasonStateGuard.EnsureOperationAllowedAsync(
+            seasonId,
+            SeasonOperation.RecordFarmTaskResult,
+            forUpdate: true,
+            ct);
+
+        foreach (var supplyId in orderedIds)
+        {
+            await ledger.LockSupplyAsync(supplyId, ct);
+        }
+    }
+
     // Đã có giao dịch của bên gọi thì tham gia, không mở mới: hoặc lưu hết, hoặc không lưu gì.
     private async Task<IDbContextTransaction?> BeginUnlessJoinedAsync(CancellationToken ct) =>
         db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(ct) : null;

@@ -1,12 +1,17 @@
+using System.Data.Common;
 using System.Net;
 using System.Net.Http.Json;
 using HouseholdFarm.Api.Common.Errors;
 using HouseholdFarm.Api.Common.Responses;
+using HouseholdFarm.Api.Data;
 using HouseholdFarm.Api.Domain.Enums;
 using HouseholdFarm.Api.Features.FarmTasks;
 using HouseholdFarm.Api.Tests.Features.Supplies;
 using HouseholdFarm.Api.Tests.Infrastructure;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace HouseholdFarm.Api.Tests.Features.FarmTasks;
 
@@ -611,5 +616,365 @@ public class FarmTaskRecordResultTests(ApiFactory factory) : IClassFixture<ApiFa
         var ownerAfterItems = (await ownerAfterRes.ReadJsonAsync(ct)).GetProperty("data").EnumerateArray().ToList();
         Assert.Single(ownerAfterItems);
         Assert.Equal(memberCreatedTask.Id, ownerAfterItems[0].GetProperty("id").GetGuid());
+    }
+
+    [Fact(DisplayName = "BR-GEN-12, BR-GEN-15: Hai mùa vụ cùng hộ đồng thời xuất vật tư (nhập Y trước X) không khóa chéo và sinh đủ 3 mã XK riêng")]
+    public async Task RecordResult_TwoSeasonsConcurrentStockOut_NoDeadlockAndUniqueLookupCodes()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var household = await factory.CreateHouseholdAsync(ct);
+        var plot1 = await TestData.CreatePlotAsync(factory.Postgres, household, "TD031", ct);
+        var plot2 = await TestData.CreatePlotAsync(factory.Postgres, household, "TD032", ct);
+        var season1 = await TestData.CreateSeasonAsync(factory.Postgres, household, plot1, SeasonStatus.InProgress, ct);
+        var season2 = await TestData.CreateSeasonAsync(factory.Postgres, household, plot2, SeasonStatus.InProgress, ct);
+
+        var sA = await SupplyTestData.CreateSupplyAsync(factory.Postgres, household, "VT031", ct, name: "Vật tư A");
+        var sB = await SupplyTestData.CreateSupplyAsync(factory.Postgres, household, "VT032", ct, name: "Vật tư B");
+        var (supplyX, supplyY) = sA.Id.CompareTo(sB.Id) < 0 ? (sA, sB) : (sB, sA);
+
+        await SupplyTestData.CreateTransactionAsync(
+            factory.Postgres, household, supplyX, StockTransactionType.In, 100m, ct, unitCost: 10_000m);
+        await SupplyTestData.CreateTransactionAsync(
+            factory.Postgres, household, supplyY, StockTransactionType.In, 100m, ct, unitCost: 20_000m);
+
+        var task1 = await FarmTaskTestData.CreateTaskAsync(
+            factory.Postgres, household, season1, new DateOnly(2026, 11, 20), ct,
+            assignee: household.Owner, createdBy: household.Owner);
+        var task2 = await FarmTaskTestData.CreateTaskAsync(
+            factory.Postgres, household, season2, new DateOnly(2026, 11, 20), ct,
+            assignee: household.Owner, createdBy: household.Owner);
+
+        var owner = factory.CreateClientFor(household.Owner);
+        var v1 = (await (await owner.GetAsync($"{TasksPath}/{task1.Id}", ct)).ReadJsonAsync(ct)).GetProperty("data").GetProperty("version").GetUInt32();
+        var v2 = (await (await owner.GetAsync($"{TasksPath}/{task2.Id}", ct)).ReadJsonAsync(ct)).GetProperty("data").GetProperty("version").GetUInt32();
+
+        // Điểm đồng bộ: việc 1 dừng ngay sau khi giữ dòng đếm lookup_code_counters lần đầu;
+        // nếu có khóa thêm supplies sau khi đã giữ dòng đếm thì ghi nhận vi phạm và sẽ tạo vòng khóa chéo với việc 2.
+        var task1HitCounter = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseTask1 = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var interceptor1 = new SupplyCounterLockOrderInterceptor(task1HitCounter, releaseTask1);
+
+        var task2AboutToLockY = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var task2LockedY = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseTask2 = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var interceptor2 = new PauseAfterSupplyLockInterceptor(task2AboutToLockY, task2LockedY, releaseTask2);
+
+        await using var factory1 = new InterceptedTaskApiFactory(factory.Postgres, interceptor1);
+        await using var factory2 = new InterceptedTaskApiFactory(factory.Postgres, interceptor2);
+        using var owner1 = factory1.CreateClientFor(household.Owner);
+        using var owner2 = factory2.CreateClientFor(household.Owner);
+
+        // Cố tình truyền Y trước X trong request của việc 1 để kiểm tra sắp xếp thứ tự khóa.
+        var req1 = new RecordFarmTaskResultRequest(
+            FarmTaskStatus.Done,
+            new DateOnly(2026, 11, 20),
+            60,
+            null,
+            null,
+            [new FarmTaskActualSupplyInput(supplyY.Id, 20m), new FarmTaskActualSupplyInput(supplyX.Id, 10m)],
+            null,
+            v1);
+
+        var req2 = new RecordFarmTaskResultRequest(
+            FarmTaskStatus.Done,
+            new DateOnly(2026, 11, 20),
+            45,
+            null,
+            null,
+            [new FarmTaskActualSupplyInput(supplyY.Id, 15m)],
+            null,
+            v2);
+
+        var call1 = owner1.PostAsJsonAsync($"{TasksPath}/{task1.Id}/record-result", req1, FarmTaskTestData.JsonOptions, ct);
+        await task1HitCounter.Task.WaitAsync(TimeSpan.FromSeconds(15), ct);
+
+        var call2 = owner2.PostAsJsonAsync($"{TasksPath}/{task2.Id}/record-result", req2, FarmTaskTestData.JsonOptions, ct);
+
+        // Chờ việc 2 thực sự đi tới lệnh khóa Y (hết thời gian thì fail test, không dùng Task.Delay cố định).
+        await task2AboutToLockY.Task.WaitAsync(TimeSpan.FromSeconds(15), ct);
+        releaseTask2.SetResult();
+        releaseTask1.SetResult();
+
+        var res1 = await call1.WaitAsync(TimeSpan.FromSeconds(15), ct);
+        var res2 = await call2.WaitAsync(TimeSpan.FromSeconds(15), ct);
+
+        Assert.Equal(HttpStatusCode.OK, res1.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, res2.StatusCode);
+        Assert.False(interceptor1.LockedNewSupplyAfterCounter);
+        // Dù đầu vào truyền Y trước X, thứ tự khóa lần đầu trước khi cấp mã XK vẫn phải đúng X rồi Y.
+        Assert.Equal([supplyX.Id, supplyY.Id], interceptor1.FirstLockedOrderBeforeCounter);
+
+        await using var check = factory.Postgres.CreateDbContext(TestCurrentUser.For(household.Owner));
+        var outTxs = await check.StockTransactions.AsNoTracking()
+            .Where(t => t.Type == StockTransactionType.Out && t.VoidedAt == null)
+            .ToListAsync(ct);
+
+        Assert.Equal(3, outTxs.Count);
+        Assert.Equal(3, outTxs.Select(t => t.Code).Distinct(StringComparer.Ordinal).Count());
+        Assert.All(outTxs, t => Assert.StartsWith("XK", t.Code, StringComparison.Ordinal));
+
+        var totalX = await check.StockTransactions.AsNoTracking()
+            .Where(t => t.SupplyId == supplyX.Id && t.VoidedAt == null)
+            .SumAsync(t => t.Quantity, ct);
+        var totalY = await check.StockTransactions.AsNoTracking()
+            .Where(t => t.SupplyId == supplyY.Id && t.VoidedAt == null)
+            .SumAsync(t => t.Quantity, ct);
+
+        Assert.Equal(90m, totalX);
+        Assert.Equal(65m, totalY);
+
+        var usages1 = await check.FarmTaskSupplyUsages.AsNoTracking().Where(u => u.FarmTaskId == task1.Id).ToListAsync(ct);
+        var usages2 = await check.FarmTaskSupplyUsages.AsNoTracking().Where(u => u.FarmTaskId == task2.Id).ToListAsync(ct);
+        Assert.Equal(2, usages1.Count);
+        var usage2Y = Assert.Single(usages2);
+        var usage1X = Assert.Single(usages1, u => u.SupplyId == supplyX.Id);
+        var usage1Y = Assert.Single(usages1, u => u.SupplyId == supplyY.Id);
+
+        Assert.NotNull(usage1X.StockTransactionId);
+        Assert.NotNull(usage1Y.StockTransactionId);
+        Assert.NotNull(usage2Y.StockTransactionId);
+
+        var linkedTxIds = new[]
+        {
+            usage1X.StockTransactionId!.Value,
+            usage1Y.StockTransactionId!.Value,
+            usage2Y.StockTransactionId!.Value,
+        };
+        Assert.Equal(3, linkedTxIds.Distinct().Count());
+
+        var txById = outTxs.ToDictionary(t => t.Id);
+        var tx1X = txById[usage1X.StockTransactionId.Value];
+        Assert.Equal(season1.Id, tx1X.SeasonId);
+        Assert.Equal(supplyX.Id, tx1X.SupplyId);
+        Assert.Equal(-10m, tx1X.Quantity);
+
+        var tx1Y = txById[usage1Y.StockTransactionId.Value];
+        Assert.Equal(season1.Id, tx1Y.SeasonId);
+        Assert.Equal(supplyY.Id, tx1Y.SupplyId);
+        Assert.Equal(-20m, tx1Y.Quantity);
+
+        var tx2Y = txById[usage2Y.StockTransactionId.Value];
+        Assert.Equal(season2.Id, tx2Y.SeasonId);
+        Assert.Equal(supplyY.Id, tx2Y.SupplyId);
+        Assert.Equal(-15m, tx2Y.Quantity);
+    }
+
+    [Fact(DisplayName = "BR-TSK-08, BR-TSK-10, BR-SUP-07: Thiếu tồn không lưu nửa chừng; sửa lượng, bỏ vật tư và gửi lại không trừ hai lần")]
+    public async Task RecordResult_InsufficientStockEditRemoveAndRetry_AtomicAndIdempotent()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var household = await factory.CreateHouseholdAsync(ct);
+        var plot = await TestData.CreatePlotAsync(factory.Postgres, household, "TD033", ct);
+        var season = await TestData.CreateSeasonAsync(factory.Postgres, household, plot, SeasonStatus.InProgress, ct);
+
+        var supplyX = await SupplyTestData.CreateSupplyAsync(factory.Postgres, household, "VT033", ct, name: "Vật tư X");
+        var supplyY = await SupplyTestData.CreateSupplyAsync(factory.Postgres, household, "VT034", ct, name: "Vật tư Y");
+        await SupplyTestData.CreateTransactionAsync(factory.Postgres, household, supplyX, StockTransactionType.In, 50m, ct, unitCost: 10_000m);
+        await SupplyTestData.CreateTransactionAsync(factory.Postgres, household, supplyY, StockTransactionType.In, 5m, ct, unitCost: 20_000m);
+
+        var task = await FarmTaskTestData.CreateTaskAsync(
+            factory.Postgres, household, season, new DateOnly(2026, 11, 20), ct,
+            assignee: household.Owner, createdBy: household.Owner);
+        var otherTask = await FarmTaskTestData.CreateTaskAsync(
+            factory.Postgres, household, season, new DateOnly(2026, 11, 20), ct,
+            assignee: household.Owner, createdBy: household.Owner);
+
+        var owner = factory.CreateClientFor(household.Owner);
+
+        // Việc khác xuất 10 X trước để kiểm tra không bị ảnh hưởng bởi các thao tác trên task.
+        var otherV = (await (await owner.GetAsync($"{TasksPath}/{otherTask.Id}", ct)).ReadJsonAsync(ct)).GetProperty("data").GetProperty("version").GetUInt32();
+        var otherRes = await owner.PostAsJsonAsync(
+            $"{TasksPath}/{otherTask.Id}/record-result",
+            new RecordFarmTaskResultRequest(
+                FarmTaskStatus.Done, new DateOnly(2026, 11, 20), 30, null, null,
+                [new FarmTaskActualSupplyInput(supplyX.Id, 10m)], null, otherV),
+            FarmTaskTestData.JsonOptions, ct);
+        Assert.Equal(HttpStatusCode.OK, otherRes.StatusCode);
+
+        // 1. Thiếu tồn ở Y (cần 10 > 5) dù X đủ (cần 10 <= 40) -> INSUFFICIENT_STOCK, không lưu nửa chừng X.
+        var v0 = (await (await owner.GetAsync($"{TasksPath}/{task.Id}", ct)).ReadJsonAsync(ct)).GetProperty("data").GetProperty("version").GetUInt32();
+        var failRes = await owner.PostAsJsonAsync(
+            $"{TasksPath}/{task.Id}/record-result",
+            new RecordFarmTaskResultRequest(
+                FarmTaskStatus.Done, new DateOnly(2026, 11, 20), 30, null, null,
+                [new FarmTaskActualSupplyInput(supplyX.Id, 10m), new FarmTaskActualSupplyInput(supplyY.Id, 10m)], null, v0),
+            FarmTaskTestData.JsonOptions, ct);
+        await failRes.AssertProblemAsync(HttpStatusCode.UnprocessableEntity, ErrorCodes.InsufficientStock, ct);
+
+        await using (var db = factory.Postgres.CreateDbContext(TestCurrentUser.For(household.Owner)))
+        {
+            Assert.Equal(40m, await db.StockTransactions.Where(t => t.SupplyId == supplyX.Id && t.VoidedAt == null).SumAsync(t => t.Quantity, ct));
+            Assert.Equal(5m, await db.StockTransactions.Where(t => t.SupplyId == supplyY.Id && t.VoidedAt == null).SumAsync(t => t.Quantity, ct));
+        }
+
+        // 2. Gửi hợp lệ: X=10, Y=3 -> thành công.
+        var okRes = await owner.PostAsJsonAsync(
+            $"{TasksPath}/{task.Id}/record-result",
+            new RecordFarmTaskResultRequest(
+                FarmTaskStatus.Done, new DateOnly(2026, 11, 20), 30, null, null,
+                [new FarmTaskActualSupplyInput(supplyX.Id, 10m), new FarmTaskActualSupplyInput(supplyY.Id, 3m)], null, v0),
+            FarmTaskTestData.JsonOptions, ct);
+        Assert.Equal(HttpStatusCode.OK, okRes.StatusCode);
+        var v1 = (await okRes.ReadJsonAsync(ct)).GetProperty("data").GetProperty("version").GetUInt32();
+
+        // 3. Gửi lại cùng lượng -> không trừ hai lần.
+        var retryRes = await owner.PostAsJsonAsync(
+            $"{TasksPath}/{task.Id}/record-result",
+            new RecordFarmTaskResultRequest(
+                FarmTaskStatus.Done, new DateOnly(2026, 11, 20), 30, null, "Ghi chú thêm",
+                [new FarmTaskActualSupplyInput(supplyX.Id, 10m), new FarmTaskActualSupplyInput(supplyY.Id, 3m)], null, v1),
+            FarmTaskTestData.JsonOptions, ct);
+        Assert.Equal(HttpStatusCode.OK, retryRes.StatusCode);
+        var v2 = (await retryRes.ReadJsonAsync(ct)).GetProperty("data").GetProperty("version").GetUInt32();
+
+        // 4. Sửa lượng X từ 10 -> 15 và bỏ Y (có lý do).
+        var editRes = await owner.PostAsJsonAsync(
+            $"{TasksPath}/{task.Id}/record-result",
+            new RecordFarmTaskResultRequest(
+                FarmTaskStatus.Done, new DateOnly(2026, 11, 20), 30, null, "Cập nhật lượng",
+                [new FarmTaskActualSupplyInput(supplyX.Id, 15m)], "Cân lại thực tế", v2),
+            FarmTaskTestData.JsonOptions, ct);
+        Assert.Equal(HttpStatusCode.OK, editRes.StatusCode);
+
+        await using var check = factory.Postgres.CreateDbContext(TestCurrentUser.For(household.Owner));
+        // X còn: 50 - 10 (otherTask) - 15 (task) = 25; Y hoàn lại đủ 5.
+        Assert.Equal(25m, await check.StockTransactions.Where(t => t.SupplyId == supplyX.Id && t.VoidedAt == null).SumAsync(t => t.Quantity, ct));
+        Assert.Equal(5m, await check.StockTransactions.Where(t => t.SupplyId == supplyY.Id && t.VoidedAt == null).SumAsync(t => t.Quantity, ct));
+
+        var otherUsage = await check.FarmTaskSupplyUsages.AsNoTracking().SingleAsync(u => u.FarmTaskId == otherTask.Id, ct);
+        var otherTx = await check.StockTransactions.AsNoTracking().SingleAsync(t => t.Id == otherUsage.StockTransactionId, ct);
+        Assert.Null(otherTx.VoidedAt);
+    }
+
+    private sealed class InterceptedTaskApiFactory(PostgresFixture postgres, params IInterceptor[] interceptors) : ApiFactory(postgres)
+    {
+        protected override void ConfigureWebHost(IWebHostBuilder builder)
+        {
+            base.ConfigureWebHost(builder);
+            builder.ConfigureServices(services =>
+                services.AddDbContext<AppDbContext>((_, options) => options.AddInterceptors(interceptors)));
+        }
+    }
+
+    private sealed class SupplyCounterLockOrderInterceptor(
+        TaskCompletionSource hitCounter,
+        TaskCompletionSource release) : SaveChangesInterceptor, IDbCommandInterceptor
+    {
+        private readonly List<Guid> _firstLockedOrderBeforeCounter = [];
+        private int _counterTouched;
+        private int _paused;
+
+        public bool LockedNewSupplyAfterCounter { get; private set; }
+
+        public IReadOnlyList<Guid> FirstLockedOrderBeforeCounter
+        {
+            get
+            {
+                lock (_firstLockedOrderBeforeCounter)
+                {
+                    return _firstLockedOrderBeforeCounter.ToList();
+                }
+            }
+        }
+
+        public ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<DbDataReader> result,
+            CancellationToken cancellationToken = default)
+        {
+            if (command.CommandText.Contains("FROM supplies", StringComparison.OrdinalIgnoreCase)
+                && command.CommandText.Contains("FOR UPDATE", StringComparison.OrdinalIgnoreCase))
+            {
+                var supplyId = command.Parameters
+                    .Cast<DbParameter>()
+                    .Select(p => p.Value)
+                    .OfType<Guid>()
+                    .FirstOrDefault();
+
+                if (supplyId != Guid.Empty)
+                {
+                    if (Volatile.Read(ref _counterTouched) == 0)
+                    {
+                        lock (_firstLockedOrderBeforeCounter)
+                        {
+                            if (!_firstLockedOrderBeforeCounter.Contains(supplyId))
+                            {
+                                _firstLockedOrderBeforeCounter.Add(supplyId);
+                            }
+                        }
+                    }
+                    else
+                    {
+                        lock (_firstLockedOrderBeforeCounter)
+                        {
+                            if (!_firstLockedOrderBeforeCounter.Contains(supplyId))
+                            {
+                                LockedNewSupplyAfterCounter = true;
+                            }
+                        }
+                    }
+                }
+            }
+
+            return ValueTask.FromResult(result);
+        }
+
+        public override async ValueTask<int> SavedChangesAsync(
+            SaveChangesCompletedEventData eventData,
+            int result,
+            CancellationToken cancellationToken = default)
+        {
+            Interlocked.Exchange(ref _counterTouched, 1);
+            if (Interlocked.Exchange(ref _paused, 1) == 0)
+            {
+                hitCounter.TrySetResult();
+                await release.Task.WaitAsync(TimeSpan.FromSeconds(15), cancellationToken);
+            }
+
+            return await base.SavedChangesAsync(eventData, result, cancellationToken);
+        }
+    }
+
+    private sealed class PauseAfterSupplyLockInterceptor(
+        TaskCompletionSource aboutToLockSupply,
+        TaskCompletionSource lockedSupply,
+        TaskCompletionSource release) : DbCommandInterceptor
+    {
+        private int _executingArmed = 1;
+        private int _executedArmed = 1;
+
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<DbDataReader> result,
+            CancellationToken cancellationToken = default)
+        {
+            if (command.CommandText.Contains("FROM supplies", StringComparison.OrdinalIgnoreCase)
+                && command.CommandText.Contains("FOR UPDATE", StringComparison.OrdinalIgnoreCase)
+                && Interlocked.Exchange(ref _executingArmed, 0) == 1)
+            {
+                aboutToLockSupply.TrySetResult();
+            }
+
+            return base.ReaderExecutingAsync(command, eventData, result, cancellationToken);
+        }
+
+        public override async ValueTask<DbDataReader> ReaderExecutedAsync(
+            DbCommand command,
+            CommandExecutedEventData eventData,
+            DbDataReader result,
+            CancellationToken cancellationToken = default)
+        {
+            if (command.CommandText.Contains("FROM supplies", StringComparison.OrdinalIgnoreCase)
+                && command.CommandText.Contains("FOR UPDATE", StringComparison.OrdinalIgnoreCase)
+                && Interlocked.Exchange(ref _executedArmed, 0) == 1)
+            {
+                lockedSupply.TrySetResult();
+                await release.Task.WaitAsync(TimeSpan.FromSeconds(15), cancellationToken);
+            }
+
+            return await base.ReaderExecutedAsync(command, eventData, result, cancellationToken);
+        }
     }
 }
