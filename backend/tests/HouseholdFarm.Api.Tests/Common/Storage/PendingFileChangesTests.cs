@@ -1,6 +1,7 @@
 using HouseholdFarm.Api.Common.Errors;
 using HouseholdFarm.Api.Common.Storage;
 using HouseholdFarm.Api.Tests.Infrastructure;
+using Microsoft.Extensions.Logging;
 
 namespace HouseholdFarm.Api.Tests.Common.Storage;
 
@@ -76,16 +77,26 @@ public sealed class PendingFileChangesTests : IDisposable
     public async Task Completed_DeleteOldFails_DoesNotThrow()
     {
         var ct = TestContext.Current.CancellationToken;
-        var oldKey = ObjectKeys.ForAvatar(Guid.CreateVersion7(), ImageFormat.Png);
+        var userId = Guid.CreateVersion7();
+        var oldKey = ObjectKeys.ForAvatar(userId, ImageFormat.Png);
+        var newKey = ObjectKeys.ForAvatar(userId, ImageFormat.Jpeg);
+        await _storage.SaveAsync(oldKey, StorageTestFiles.Png(), ct);
+        var storage = new FailingDeleteStorage(_storage);
 
-        await using (var files = new PendingFileChanges(new FailingDeleteStorage(_storage), _logger))
+        await using (var files = new PendingFileChanges(storage, _logger))
         {
+            await files.SaveAsync(newKey, new UploadedImage(StorageTestFiles.Jpeg(), ImageFormat.Jpeg), ct);
             files.DeleteAfterComplete(oldKey);
             await files.CompleteAsync(ct);
         }
 
+        Assert.Equal([oldKey, oldKey, oldKey], storage.Attempts);
+        Assert.NotNull(await _storage.ReadAsync(newKey, ct));
         var log = Assert.Single(_logger.Entries);
+        Assert.Equal(LogLevel.Warning, log.Level);
+        Assert.Null(log.Exception);
         Assert.DoesNotContain(oldKey, log.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(userId.ToString(), log.Message, StringComparison.Ordinal);
     }
 
     [Fact(DisplayName = "BR-GEN-16: kho lỗi khi lưu tệp mới thì lỗi FILE_STORAGE_UNAVAILABLE, không có tệp nào được lưu")]
@@ -108,13 +119,18 @@ public sealed class PendingFileChangesTests : IDisposable
 
     private sealed class FailingDeleteStorage(IFileStorage inner) : IFileStorage
     {
+        public List<string> Attempts { get; } = [];
+
         public Task SaveAsync(string objectKey, ReadOnlyMemory<byte> content, CancellationToken ct) =>
             inner.SaveAsync(objectKey, content, ct);
 
         public Task<StoredFile?> ReadAsync(string objectKey, CancellationToken ct) => inner.ReadAsync(objectKey, ct);
 
-        public Task DeleteAsync(string objectKey, CancellationToken ct) =>
-            throw new AppException(ErrorCodes.FileStorageUnavailable, "Kho lỗi.");
+        public Task DeleteAsync(string objectKey, CancellationToken ct)
+        {
+            Attempts.Add(objectKey);
+            throw new AppException(ErrorCodes.FileStorageUnavailable, $"Không xóa được {objectKey}.");
+        }
 
         public IAsyncEnumerable<string> ListAsync(CancellationToken ct) => inner.ListAsync(ct);
     }

@@ -11,7 +11,7 @@ namespace HouseholdFarm.Api.Common.Storage;
 /// var key = await files.SaveAsync(ObjectKeys.ForAvatar(userId, image.Format), image, ct);
 /// // Khóa dòng, đọc khóa tệp cũ, ghi khóa mới, commit giao dịch database.
 /// files.DeleteAfterComplete(oldKey);
-/// await files.CompleteAsync(ct);
+/// await files.CompleteAsync(CancellationToken.None);
 /// </code>
 /// Hai yêu cầu thay cùng một ảnh: khóa dòng chủ ảnh trước khi đọc khóa cũ, để yêu cầu sau thấy và xóa đúng tệp của yêu cầu trước.
 /// </example>
@@ -37,14 +37,37 @@ public sealed class PendingFileChanges(IFileStorage storage, ILogger logger) : I
         }
     }
 
-    /// <summary>Gọi sau khi database đã commit: giữ các tệp vừa lưu, xóa các tệp cũ.</summary>
+    /// <summary>Đã commit thì giữ tệp mới và dọn tệp cũ kể cả khi người dùng ngắt yêu cầu.</summary>
+    /// <param name="ct">Không truyền token của yêu cầu vì giao dịch đã hoàn tất.</param>
     public async Task CompleteAsync(CancellationToken ct)
     {
         _completed = true;
         foreach (var objectKey in _deleteAfterComplete)
         {
-            // Database đã ghi xong nên thao tác của người dùng đã thành công; xóa tệp cũ lỗi chỉ để lại tệp thừa trong kho.
-            await TryDeleteAsync(objectKey, "cũ", ct);
+            await DeleteOldFileAsync(objectKey, ct);
+        }
+    }
+
+    private async Task DeleteOldFileAsync(string objectKey, CancellationToken ct)
+    {
+        const int maxAttempts = 3;
+        for (var attempt = 1; attempt <= maxAttempts; attempt++)
+        {
+            // BR-USR-18: kho có thể lỗi tạm thời, nhưng không để việc dọn ảnh giữ phản hồi quá lâu.
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(TimeSpan.FromSeconds(2));
+            if (await TryDeleteAsync(objectKey, timeout.Token))
+            {
+                return;
+            }
+
+            if (attempt == maxAttempts || ct.IsCancellationRequested)
+            {
+                logger.LogWarning("Không xóa được tệp cũ sau {Attempts} lần thử, tệp có thể còn trong kho", attempt);
+                return;
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(100 * attempt), CancellationToken.None);
         }
     }
 
@@ -58,19 +81,23 @@ public sealed class PendingFileChanges(IFileStorage storage, ILogger logger) : I
         foreach (var objectKey in _saved)
         {
             // Không dùng token của yêu cầu: người dùng hủy yêu cầu thì vẫn phải dọn tệp vừa lưu.
-            await TryDeleteAsync(objectKey, "vừa lưu", CancellationToken.None);
+            if (!await TryDeleteAsync(objectKey, CancellationToken.None))
+            {
+                logger.LogWarning("Không xóa được tệp vừa lưu khỏi kho lưu tệp, tệp còn lại trong kho");
+            }
         }
     }
 
-    private async Task TryDeleteAsync(string objectKey, string kind, CancellationToken ct)
+    private async Task<bool> TryDeleteAsync(string objectKey, CancellationToken ct)
     {
         try
         {
             await storage.DeleteAsync(objectKey, ct);
+            return true;
         }
         catch (Exception e) when (e is Errors.AppException or OperationCanceledException)
         {
-            logger.LogWarning("Không xóa được tệp {Kind} khỏi kho lưu tệp, tệp còn lại trong kho", kind);
+            return false;
         }
     }
 }
