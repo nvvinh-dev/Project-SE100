@@ -1,8 +1,10 @@
+using System.Data.Common;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using HouseholdFarm.Api.Common.Errors;
 using HouseholdFarm.Api.Common.Storage;
+using HouseholdFarm.Api.Data;
 using HouseholdFarm.Api.Domain.Entities;
 using HouseholdFarm.Api.Domain.Enums;
 using HouseholdFarm.Api.Features.FarmTasks;
@@ -12,6 +14,7 @@ using HouseholdFarm.Api.Tests.Features.Supplies;
 using HouseholdFarm.Api.Tests.Infrastructure;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -168,6 +171,157 @@ public class FarmTaskAssignmentTests(ApiFactory factory) : IClassFixture<ApiFact
         Assert.All(
             await db.FarmTaskAssignments.AsNoTracking().ToListAsync(ct),
             a => Assert.Equal(FarmTaskAssignmentStatus.Pending, a.Status));
+    }
+
+    [Fact(DisplayName = "BR-TSK-14, BR-TSK-15: Chủ hộ được tự nhận khi giao việc nhưng gọi nhận thủ công bị từ chối FORBIDDEN và không tạo thêm lần giao")]
+    public async Task Accept_OwnerSelfAssignedTask_ForbiddenAndNoExtraAssignment()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (household, season) = await CreateSeasonAsync(ct);
+        var owner = factory.CreateClientFor(household.Owner);
+
+        var toOwner = await CreateTaskAsync(owner, season.Id, household.Owner.Id, ct);
+        var initialAssignment = toOwner.GetProperty("currentAssignment");
+        Assert.Equal("Accepted", initialAssignment.GetProperty("status").GetString());
+        var initialAssignmentId = initialAssignment.GetProperty("id").GetGuid();
+
+        var response = await AcceptAsync(owner, Id(toOwner), ct);
+        await response.AssertProblemAsync(HttpStatusCode.Forbidden, ErrorCodes.Forbidden, ct);
+
+        await using var db = factory.Postgres.CreateDbContext(TestCurrentUser.For(household.Owner));
+        var assignments = await db.FarmTaskAssignments
+            .AsNoTracking()
+            .Where(a => a.FarmTaskId == Id(toOwner))
+            .ToListAsync(ct);
+        var single = Assert.Single(assignments);
+        Assert.Equal(initialAssignmentId, single.Id);
+        Assert.Equal(FarmTaskAssignmentStatus.Accepted, single.Status);
+    }
+
+    [Fact(DisplayName = "BR-USR-14, BR-GEN-02: Nhân công nhận việc đúng lúc Chủ hộ giao lại cho người khác không bị lộ người nhận mới hay ghi chú mới")]
+    public async Task Accept_ReassignedRightAfterCommit_DoesNotLeakNewAssigneeOrNote()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (household, season) = await CreateSeasonAsync(ct);
+        var owner = factory.CreateClientFor(household.Owner);
+
+        var task = await CreateTaskAsync(owner, season.Id, household.Worker.Id, ct);
+        const string secretNote = "Ghi chú riêng cho thành viên B sau khi giao lại";
+
+        var committed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var interceptor = new PauseAfterCommitInterceptor(committed, release);
+
+        await using var pausedFactory = new InterceptedApiFactory(factory.Postgres, interceptor);
+        using var pausedWorker = pausedFactory.CreateClientFor(household.Worker);
+
+        var acceptTask = AcceptAsync(pausedWorker, Id(task), ct);
+
+        // Chờ giao dịch nhận việc của Nhân công A vừa commit xong, trước khi AcceptAsync trả kết quả.
+        await committed.Task.WaitAsync(TimeSpan.FromSeconds(15), ct);
+
+        // Chủ hộ giao lại việc cho Thành viên B và đổi ghi chú.
+        var reassigned = await UpdateAsync(owner, task, household.Member.Id, ct, note: secretNote);
+        Assert.Equal(household.Member.Id, reassigned.GetProperty("assigneeId").GetGuid());
+        Assert.Equal(secretNote, reassigned.GetProperty("note").GetString());
+
+        // Cho yêu cầu nhận việc của A chạy tiếp.
+        release.SetResult();
+        var acceptResponse = await acceptTask.WaitAsync(TimeSpan.FromSeconds(15), ct);
+
+        if (acceptResponse.StatusCode == HttpStatusCode.OK)
+        {
+            var body = await acceptResponse.Content.ReadAsStringAsync(ct);
+            using var json = JsonDocument.Parse(body);
+            AssertNoLeakedValues(json.RootElement, household.Member.Id, household.Member.FullName, secretNote);
+
+            var data = json.RootElement.GetProperty("data");
+            Assert.Equal(household.Worker.Id, data.GetProperty("assigneeId").GetGuid());
+            Assert.Equal(household.Worker.FullName, data.GetProperty("assigneeName").GetString());
+            Assert.NotEqual(secretNote, data.GetProperty("note").GetString());
+        }
+        else
+        {
+            await acceptResponse.AssertProblemAsync(HttpStatusCode.NotFound, ErrorCodes.NotFound, ct);
+        }
+
+        // Sau khi đã mất quyền, A xem lại công việc phải nhận 404 NOT_FOUND.
+        var worker = factory.CreateClientFor(household.Worker);
+        var getAfter = await worker.GetAsync($"{TasksPath}/{Id(task)}", ct);
+        await getAfter.AssertProblemAsync(HttpStatusCode.NotFound, ErrorCodes.NotFound, ct);
+    }
+
+    [Fact(DisplayName = "BR-USR-14: Hàm kiểm tra rò rỉ JSON giải mã Unicode phát hiện được cả trường hợp chỉ lộ tên B hoặc chỉ lộ ghi chú mới")]
+    public void AssertNoLeakedValues_UnicodeEscapedJson_DetectsNameOnlyOrNoteOnlyLeak()
+    {
+        var workerId = Guid.CreateVersion7();
+        var memberId = Guid.CreateVersion7();
+        const string memberName = "Thành viên B";
+        const string secretNote = "Ghi chú riêng cho thành viên B sau khi giao lại";
+
+        // JsonSerializer.Serialize mặc định escape ký tự tiếng Việt thành \uXXXX giống phản hồi ASP.NET Core.
+        var leakedNameJson = JsonSerializer.Serialize(new
+        {
+            data = new { assigneeId = workerId, assigneeName = memberName, note = "Ghi chú cũ" },
+        });
+        using (var doc = JsonDocument.Parse(leakedNameJson))
+        {
+            Assert.ThrowsAny<Xunit.Sdk.XunitException>(() =>
+                AssertNoLeakedValues(doc.RootElement, memberId, memberName, secretNote));
+        }
+
+        var leakedNoteJson = JsonSerializer.Serialize(new
+        {
+            data = new { assigneeId = workerId, assigneeName = "Nhân công A", nested = new { note = secretNote } },
+        });
+        using (var doc = JsonDocument.Parse(leakedNoteJson))
+        {
+            Assert.ThrowsAny<Xunit.Sdk.XunitException>(() =>
+                AssertNoLeakedValues(doc.RootElement, memberId, memberName, secretNote));
+        }
+    }
+
+    private static void AssertNoLeakedValues(
+        JsonElement root,
+        Guid forbiddenId,
+        string forbiddenName,
+        string forbiddenNote)
+    {
+        var decodedStrings = new List<string>();
+        CollectJsonStrings(root, decodedStrings);
+
+        var idText = forbiddenId.ToString();
+        Assert.All(decodedStrings, value =>
+        {
+            Assert.DoesNotContain(idText, value, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain(forbiddenName, value, StringComparison.Ordinal);
+            Assert.DoesNotContain(forbiddenNote, value, StringComparison.Ordinal);
+        });
+    }
+
+    private static void CollectJsonStrings(JsonElement element, List<string> values)
+    {
+        switch (element.ValueKind)
+        {
+            case JsonValueKind.String:
+                if (element.GetString() is { } text)
+                {
+                    values.Add(text);
+                }
+                break;
+            case JsonValueKind.Object:
+                foreach (var property in element.EnumerateObject())
+                {
+                    CollectJsonStrings(property.Value, values);
+                }
+                break;
+            case JsonValueKind.Array:
+                foreach (var item in element.EnumerateArray())
+                {
+                    CollectJsonStrings(item, values);
+                }
+                break;
+        }
     }
 
     [Fact(DisplayName = "BR-TSK-14: Giao lại cho người khác đóng lần cũ, lần mới chờ nhận; người cũ không thao tác được bằng dữ liệu cũ; giao lại cùng người không đổi lần giao")]
@@ -711,6 +865,37 @@ public class FarmTaskAssignmentTests(ApiFactory factory) : IClassFixture<ApiFact
             {
                 ["Storage:LocalRoot"] = root,
             }));
+        }
+    }
+
+    private sealed class InterceptedApiFactory(PostgresFixture postgres, IInterceptor interceptor) : ApiFactory(postgres)
+    {
+        protected override void ConfigureWebHost(IWebHostBuilder builder)
+        {
+            base.ConfigureWebHost(builder);
+            builder.ConfigureServices(services =>
+                services.AddDbContext<AppDbContext>((_, options) => options.AddInterceptors(interceptor)));
+        }
+    }
+
+    private sealed class PauseAfterCommitInterceptor(
+        TaskCompletionSource committed,
+        TaskCompletionSource release) : DbTransactionInterceptor
+    {
+        private int _armed = 1;
+
+        public override async Task TransactionCommittedAsync(
+            DbTransaction transaction,
+            TransactionEndEventData eventData,
+            CancellationToken cancellationToken = default)
+        {
+            if (Interlocked.Exchange(ref _armed, 0) == 1)
+            {
+                committed.TrySetResult();
+                await release.Task.WaitAsync(TimeSpan.FromSeconds(15), cancellationToken);
+            }
+
+            await base.TransactionCommittedAsync(transaction, eventData, cancellationToken);
         }
     }
 
