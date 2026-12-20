@@ -949,6 +949,12 @@ public sealed class FarmTaskService(
             .FirstOrDefaultAsync(ct)
             ?? throw AppException.NotFound("công việc");
 
+        // Ma trận phân quyền: công việc giao cho Chủ hộ tự nhận (BR-TSK-14), nên Chủ hộ không có thao tác nhận thủ công.
+        if (currentUser.Role == UserRole.Owner)
+        {
+            throw new AppException(ErrorCodes.Forbidden, "Chủ hộ không có thao tác nhận công việc.");
+        }
+
         // BR-GEN-12: khóa mùa vụ rồi tới công việc, cùng thứ tự với sửa, giao lại, ghi kết quả,
         // nên nhận việc và giao lại cùng lúc chạy lần lượt trên dữ liệu mới nhất.
         var seasonStatus = await LockSeasonAsync(seasonId, ct);
@@ -1005,10 +1011,17 @@ public sealed class FarmTaskService(
             await SaveWithConcurrencyCheckAsync(ct);
         }
 
+        // BR-USR-14, BR-GEN-02: dựng phản hồi trong lúc còn giữ khóa để tránh lộ dữ liệu khi công việc bị giao lại ngay sau commit.
+        var loaded = await LoadTaskQuery()
+            .AsNoTracking()
+            .VisibleTo(currentUser)
+            .FirstOrDefaultAsync(t => t.Id == id, ct)
+            ?? throw AppException.NotFound("công việc");
+        var result = await BuildDetailResultForCurrentUserAsync(loaded, ct);
+
         await tx.CommitAsync(ct);
 
-        var loaded = await LoadTaskQuery().AsNoTracking().FirstAsync(t => t.Id == id, ct);
-        return await BuildDetailResultForCurrentUserAsync(loaded, ct);
+        return result;
     }
 
     // Khóa dòng mùa vụ và đọc trạng thái. Không qua ISeasonStateGuard vì Nhân công không xem được mùa vụ (BR-USR-14);
