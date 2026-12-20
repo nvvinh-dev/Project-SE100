@@ -7,6 +7,17 @@ namespace HouseholdFarm.Api.Tests.Common.Storage;
 /// <summary>Vài byte đầu hợp lệ của từng định dạng ảnh; test không cần ảnh thật.</summary>
 internal static class StorageTestFiles
 {
+    public static async Task<ByteArrayContent> TruncateMultipartAsync(MultipartFormDataContent form, CancellationToken ct)
+    {
+        var bytes = await form.ReadAsByteArrayAsync(ct);
+        // Cắt ngay trong tệp cuối, để Content-Length vẫn khớp với số byte thực gửi.
+        var end = bytes.AsSpan().LastIndexOf("\r\n--"u8);
+        Assert.True(end > 0);
+        var content = new ByteArrayContent(bytes, 0, end - 1);
+        content.Headers.ContentType = form.Headers.ContentType;
+        return content;
+    }
+
     public static byte[] Jpeg(int length = 16) => WithHeader([0xFF, 0xD8, 0xFF, 0xE0], length);
 
     public static byte[] Png(int length = 16) => WithHeader([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A], length);

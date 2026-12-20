@@ -555,6 +555,35 @@ public class FarmTaskAssignmentTests(ApiFactory factory) : IClassFixture<ApiFact
             .AssertProblemAsync(HttpStatusCode.UnprocessableEntity, ErrorCodes.TaskInvalidState, ct);
     }
 
+    [Fact(DisplayName = "BR-GEN-16: ảnh cuối bị cắt trả lỗi ở photos, giữ lần giao và không lưu ảnh nào")]
+    public async Task Reject_TruncatedMultipart_KeepsAssignmentAndStoresNoFiles()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (household, season) = await CreateSeasonAsync(ct);
+        var owner = factory.CreateClientFor(household.Owner);
+        var worker = factory.CreateClientFor(household.Worker);
+        var task = await CreateTaskAsync(owner, season.Id, household.Worker.Id, ct);
+        using var form = Rejection(Version(task), "Bận", StorageTestFiles.Png(), StorageTestFiles.Jpeg());
+        using var content = await StorageTestFiles.TruncateMultipartAsync(form, ct);
+
+        var response = await worker.PostAsync($"{TasksPath}/{Id(task)}/reject", content, ct);
+
+        var problem = await response.AssertProblemAsync(HttpStatusCode.BadRequest, ErrorCodes.FileInvalid, ct);
+        Assert.NotEmpty(problem.GetProperty("errors").GetProperty("photos").EnumerateArray());
+        await using var db = factory.Postgres.CreateDbContext(TestCurrentUser.For(household.Owner));
+        Assert.Equal(household.Worker.Id, (await db.FarmTasks.SingleAsync(ct)).AssigneeId);
+        var assignment = await db.FarmTaskAssignments.SingleAsync(ct);
+        Assert.Equal(task.GetProperty("currentAssignment").GetProperty("id").GetGuid(), assignment.Id);
+        Assert.Equal(FarmTaskAssignmentStatus.Pending, assignment.Status);
+        Assert.Null(assignment.RejectedAt);
+        Assert.Null(assignment.RejectReason);
+        Assert.False(await db.FarmTaskAssignmentPhotos.AnyAsync(ct));
+        Assert.False(await db.Notifications.AnyAsync(n => n.Type == NotificationType.TaskRejected, ct));
+        var key = ObjectKeys.ForEvidence(household.Household.Id, assignment.Id, ImageFormat.Png);
+        var directory = Path.GetDirectoryName(Path.Combine(ApiFactory.StorageRoot, key))!;
+        Assert.False(Directory.Exists(directory) && Directory.EnumerateFiles(directory).Any());
+    }
+
     [Fact(DisplayName = "TC-30: ảnh giả, quá 5 MB và phiên bản cũ không làm mất lần giao hoặc để lại tệp")]
     public async Task TC30_Reject_InvalidEvidenceOrStaleVersion_KeepsAssignment()
     {

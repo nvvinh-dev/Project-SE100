@@ -58,6 +58,29 @@ public class AvatarTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal("nosniff", image.Headers.GetValues("X-Content-Type-Options").Single());
     }
 
+    [Fact(DisplayName = "BR-GEN-16: thiếu ranh giới cuối khi đổi ảnh trả lỗi ở file và giữ nguyên ảnh cũ")]
+    public async Task UploadAvatar_TruncatedMultipart_KeepsOldFile()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var household = await factory.CreateHouseholdAsync(ct);
+        var client = factory.CreateClientFor(household.Owner);
+        var original = StorageTestFiles.Png();
+        await UploadAsync(client, original, "cu.png", ct);
+        var oldKey = await AvatarKeyAsync(household.Owner.Id, ct);
+        Assert.NotNull(oldKey);
+        using var form = new MultipartFormDataContent { { new ByteArrayContent(StorageTestFiles.Jpeg()), "file", "moi.jpg" } };
+        using var content = await StorageTestFiles.TruncateMultipartAsync(form, ct);
+
+        var response = await client.PutAsync(AvatarPath, content, ct);
+
+        var problem = await response.AssertProblemAsync(HttpStatusCode.BadRequest, ErrorCodes.FileInvalid, ct);
+        Assert.NotEmpty(problem.GetProperty("errors").GetProperty("file").EnumerateArray());
+        Assert.Equal(oldKey, await AvatarKeyAsync(household.Owner.Id, ct));
+        Assert.Equal(original, (await ReadStoredAsync(oldKey, ct))!.Content);
+        var path = Path.GetFullPath(Path.Combine(ApiFactory.StorageRoot, oldKey));
+        Assert.Equal(path, Assert.Single(Directory.EnumerateFiles(Path.GetDirectoryName(path)!)));
+    }
+
     [Fact(DisplayName = "BR-USR-18: gỡ ảnh xóa tệp, để trống khóa tệp; me trả avatarVersion null; xem ảnh trả NOT_FOUND")]
     public async Task RemoveAvatar_DeletesFileAndClearsKey()
     {
