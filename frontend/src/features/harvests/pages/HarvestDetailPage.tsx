@@ -115,7 +115,7 @@ export function HarvestDetailPage() {
         <PermissionGate allowed={canSell} missingPermission={missingFinance} className="sm:self-start">
           <Link
             to={`/sales/new?seasonId=${data.seasonId}&grade=${data.qualityGrade}`}
-            className={buttonVariants({ className: "min-h-11 bg-green-700 text-white hover:bg-green-800 sm:self-start" })}
+            className={buttonVariants({ className: "min-h-11 sm:self-start" })}
           >
             <ShoppingBagIcon data-icon="inline-start" />
             Bán

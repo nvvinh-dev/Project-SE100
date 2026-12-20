@@ -324,7 +324,7 @@ export function SeasonDetailPage() {
           </div>
           <div className="h-2.5 w-full overflow-hidden rounded-full bg-secondary">
             <div
-              className="h-full bg-emerald-600 transition-all duration-300"
+              className="h-full bg-primary transition-all duration-300"
               style={{ width: `${progressPercent}%` }}
             />
           </div>
@@ -333,7 +333,7 @@ export function SeasonDetailPage() {
         {/* Nút hành động chính theo trạng thái (06-ui-screens.md mục 5.2 ý 3) */}
         {season.canStart && (
           <Button
-            className="w-full bg-emerald-600 hover:bg-emerald-700 text-white"
+            className="w-full"
             onClick={() => setShowStartConfirm(true)}
             disabled={starting}
           >
@@ -342,7 +342,7 @@ export function SeasonDetailPage() {
           </Button>
         )}
         {canHarvest && (
-          <Button asChild className="w-full bg-emerald-600 hover:bg-emerald-700 text-white">
+          <Button asChild className="w-full">
             <Link to={`/harvests/new?seasonId=${id}`}>
               <WheatIcon className="mr-2 h-4 w-4" />
               Thu hoạch
@@ -453,8 +453,8 @@ export function SeasonDetailPage() {
 
           {/* Hướng dẫn khi mùa vụ Planned */}
           {season.status === "Planned" && !season.isOutOfScope && (
-            <div className="rounded-lg border bg-amber-50/50 dark:bg-amber-950/20 p-4 space-y-3">
-              <h4 className="text-sm font-semibold text-amber-900 dark:text-amber-200">
+            <div className="rounded-lg border border-amber-200 bg-amber-50/50 p-4 space-y-3">
+              <h4 className="text-sm font-semibold text-amber-900">
                 Việc cần chuẩn bị trước khi bắt đầu mùa vụ:
               </h4>
               <div className="space-y-2 text-sm">
@@ -475,7 +475,7 @@ export function SeasonDetailPage() {
                   <span className="flex items-center gap-2">
                     <CheckCircle2Icon
                       className={
-                        season.totalTasksCount > 0 ? "h-4 w-4 text-green-600" : "h-4 w-4 text-muted-foreground"
+                        season.totalTasksCount > 0 ? "h-4 w-4 text-primary" : "h-4 w-4 text-muted-foreground"
                       }
                     />
                     <span>Lập lịch công việc ban đầu</span>
@@ -492,7 +492,7 @@ export function SeasonDetailPage() {
                   <span className="flex items-center gap-2">
                     <CheckCircle2Icon
                       className={
-                        season.assignments.length > 0 ? "h-4 w-4 text-green-600" : "h-4 w-4 text-muted-foreground"
+                        season.assignments.length > 0 ? "h-4 w-4 text-primary" : "h-4 w-4 text-muted-foreground"
                       }
                     />
                     <span>Phân công người vào mùa vụ</span>
@@ -595,7 +595,7 @@ export function SeasonDetailPage() {
             <div className="rounded-lg border bg-card p-4 space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-sm font-medium">Lợi nhuận (tạm tính)</span>
-                <span className="text-base font-bold text-emerald-600">
+                <span className="text-base font-bold text-primary">
                   <MoneyText amount={season.financialSummary.estimatedProfit} />
                 </span>
               </div>
@@ -678,11 +678,11 @@ export function SeasonDetailPage() {
                 </p>
               </div>
             </div>
-            <div className="rounded-md bg-emerald-50 dark:bg-emerald-950/20 p-3 flex justify-between items-center">
-              <span className="text-sm font-medium text-emerald-900 dark:text-emerald-200">
+            <div className="rounded-md bg-secondary p-3 flex justify-between items-center">
+              <span className="text-sm font-medium text-secondary-foreground">
                 Lợi nhuận tạm tính
               </span>
-              <span className="text-lg font-extrabold text-emerald-600">
+              <span className="text-lg font-extrabold text-primary">
                 <MoneyText amount={season.financialSummary.estimatedProfit} />
               </span>
             </div>
