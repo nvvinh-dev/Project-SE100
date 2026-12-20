@@ -26,7 +26,7 @@ using Npgsql;
 
 namespace HouseholdFarm.Api.Tests.Common.LookupCodes;
 
-/// <summary>Mã tra cứu: dạng mã, bộ cấp mã, các luồng tạo bản ghi và cấp bù dữ liệu cũ (NFR-19, BR-GEN-15, TC-32, TC-33).</summary>
+/// <summary>Mã tra cứu: dạng mã, bộ cấp mã, các luồng tạo bản ghi và cấp bù dữ liệu cũ (NFR-19, BR-GEN-15, TC-32, TC-33, TC-37).</summary>
 public partial class LookupCodeTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
     private const string SeasonsPath = "/api/seasons";
@@ -34,22 +34,93 @@ public partial class LookupCodeTests(ApiFactory factory) : IClassFixture<ApiFact
     // 10 giờ sáng 17/12/2026 giờ Việt Nam.
     private static readonly DateTimeOffset _dec17 = new(2026, 12, 17, 3, 0, 0, TimeSpan.Zero);
 
-    [Theory(DisplayName = "BR-GEN-15: lỗi khóa ngoại khi commit không giữ giao dịch trên DbContext")]
+    [Theory(DisplayName = "TC-37: rollback giao dịch xuất trả lại cả dãy số, chỉ giữ mã đã commit")]
+    [InlineData(false, 1)]
+    [InlineData(true, 1)]
+    [InlineData(false, 3)]
+    [InlineData(true, 3)]
+    public async Task TC37_CreateStockOut_Rollback_RestoresCounterAndReusesNumbers(bool hasCounter, int count)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var household = await factory.CreateHouseholdAsync(ct);
+        var owner = TestCurrentUser.For(household.Owner);
+        var plot = await TestData.CreatePlotAsync(factory.Postgres, household, "TD001", ct);
+        var season = await TestData.CreateSeasonAsync(factory.Postgres, household, plot, SeasonStatus.InProgress, ct);
+        var supply = await SupplyTestData.CreateSupplyAsync(factory.Postgres, household, "VT001", ct);
+        var now = _dec17.AddDays(1);
+        var date = new DateOnly(2026, 12, 18);
+
+        StockTransaction StockOut(Guid requestId) => new()
+        {
+            SupplyId = supply.Id,
+            SeasonId = season.Id,
+            Type = StockTransactionType.Out,
+            TransactionDate = date,
+            Quantity = -1m,
+            RequestId = requestId,
+        };
+
+        if (hasCounter)
+        {
+            await using var seed = CreateDbContext(now, owner);
+            seed.StockTransactions.Add(StockOut(Guid.CreateVersion7()));
+            await seed.SaveChangesAsync(ct);
+        }
+
+        var initial = hasCounter ? 1 : 0;
+        async Task CheckStoredAsync(int total)
+        {
+            await using var check = CreateDbContext(now, owner);
+            var counter = await check.LookupCodeCounters
+                .Where(c => c.Prefix == LookupCodePrefix.StockOut && c.DateKey == date)
+                .Select(c => (int?)c.LastNumber).SingleOrDefaultAsync(ct);
+            Assert.Equal(total == 0 ? (int?)null : total, counter);
+            var codes = await check.StockTransactions.OrderBy(t => t.Code).Select(t => t.Code).ToListAsync(ct);
+            Assert.Equal(Enumerable.Range(1, total).Select(n => $"XK181226-{n:D3}"), codes);
+        }
+
+        await CheckStoredAsync(initial);
+        var batch = Enumerable.Range(0, count).Select(_ => StockOut(Guid.CreateVersion7())).ToArray();
+        await using (var db = CreateDbContext(now, owner))
+        await using (var transaction = await db.Database.BeginTransactionAsync(ct))
+        {
+            db.StockTransactions.AddRange(batch);
+            await db.SaveChangesAsync(ct);
+            Assert.Equal(Enumerable.Range(initial + 1, count).Select(n => $"XK181226-{n:D3}"), batch.Select(t => t.Code));
+            await transaction.RollbackAsync(ct);
+        }
+
+        await CheckStoredAsync(initial);
+        await using (var db = CreateDbContext(now, owner))
+        await using (var transaction = await db.Database.BeginTransactionAsync(ct))
+        {
+            var retry = batch.Select(t => StockOut(t.RequestId)).ToArray();
+            db.StockTransactions.AddRange(retry);
+            await db.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
+            Assert.Equal(batch.Select(t => t.Code), retry.Select(t => t.Code));
+        }
+
+        await CheckStoredAsync(initial + count);
+    }
+
+    [Theory(DisplayName = "BR-GEN-15: lỗi khóa ngoại khi commit giải phóng giao dịch và trả lại số")]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task SaveChanges_DeferredConstraintFails_ReleasesOwnedTransaction(bool useAsync)
+    public async Task SaveChanges_DeferredConstraintFails_ReleasesOwnedTransactionAndNumber(bool useAsync)
     {
         var ct = TestContext.Current.CancellationToken;
         var household = await factory.CreateHouseholdAsync(ct);
         await using var db = CreateDbContext(_dec17, TestCurrentUser.Anonymous);
         // Khách hợp lệ để mở giao dịch cấp mã, dòng đếm của hộ không tồn tại chỉ lỗi lúc commit.
-        db.Customers.Add(new Customer
+        var customer = new Customer
         {
             HouseholdId = household.Household.Id,
             CreatedById = household.Owner.Id,
             Name = "Khách thử",
             Status = RecordStatus.Active,
-        });
+        };
+        db.Customers.Add(customer);
         db.LookupCodeCounters.Add(new LookupCodeCounter
         {
             HouseholdId = Guid.CreateVersion7(),
@@ -64,8 +135,21 @@ public partial class LookupCodeTests(ApiFactory factory) : IClassFixture<ApiFact
         Assert.Equal(PostgresErrorCodes.ForeignKeyViolation, error.SqlState);
         Assert.Equal("fk_lookup_code_counters_households_household_id", error.ConstraintName);
         Assert.Null(db.Database.CurrentTransaction);
-        await using var next = await db.Database.BeginTransactionAsync(ct);
-        await next.RollbackAsync(ct);
+        await using (var next = await db.Database.BeginTransactionAsync(ct))
+        {
+            await next.RollbackAsync(ct);
+        }
+
+        Assert.Equal("KH171226-001", customer.Code);
+        var owner = TestCurrentUser.For(household.Owner);
+        await using var check = CreateDbContext(_dec17, owner);
+        Assert.False(await check.Customers.AnyAsync(ct));
+        Assert.False(await check.LookupCodeCounters.AnyAsync(c => c.Prefix == LookupCodePrefix.Customer, ct));
+
+        var retry = await AddCustomerAsync(_dec17, owner, "Khách thử lại", ct);
+        Assert.Equal(customer.Code, retry.Code);
+        Assert.Equal(retry.Id, (await check.Customers.SingleAsync(ct)).Id);
+        Assert.Equal(1, (await check.LookupCodeCounters.SingleAsync(c => c.Prefix == LookupCodePrefix.Customer, ct)).LastNumber);
     }
 
     [Fact(DisplayName = "BR-GEN-15: cấp mã không làm mất chỉ mục theo hộ của toàn bộ tài khoản")]
@@ -261,6 +345,7 @@ public partial class LookupCodeTests(ApiFactory factory) : IClassFixture<ApiFact
             ExpenseTestData.ExpensesPath, ExpenseTestData.Create(seasonId: null, requestId: requestId), ct);
 
         Assert.Equal(HttpStatusCode.Created, firstResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, resentResponse.StatusCode);
         var first = (await firstResponse.ReadJsonAsync(ct)).GetProperty("data");
         var resent = (await resentResponse.ReadJsonAsync(ct)).GetProperty("data");
         var expenseId = first.GetProperty("id").GetGuid();
@@ -268,6 +353,9 @@ public partial class LookupCodeTests(ApiFactory factory) : IClassFixture<ApiFact
 
         await using var db = factory.Postgres.CreateDbContext(TestCurrentUser.For(household.Owner));
         var code = (await db.Expenses.SingleAsync(e => e.Id == expenseId, ct)).Code;
+        Assert.Equal(code, first.GetProperty("code").GetString());
+        Assert.Equal(code, resent.GetProperty("code").GetString());
+        Assert.Equal(1, await db.Expenses.CountAsync(e => e.RequestId == requestId, ct));
         Assert.Matches(CodePattern("CP"), code);
         Assert.EndsWith("-001", code);
         Assert.Equal(1, await db.LookupCodeCounters.Where(c => c.Prefix == "CP").SumAsync(c => c.LastNumber, ct));
