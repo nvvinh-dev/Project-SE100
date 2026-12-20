@@ -1,12 +1,13 @@
 import { InfoIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import { DataList } from "@/components/common/DataList";
 import { DateText } from "@/components/common/DateText";
+import { EmptyState } from "@/components/common/EmptyState";
+import { StatTile } from "@/components/common/StatTile";
 import { StatusBadge } from "@/components/common/StatusBadge";
-import { Badge } from "@/components/ui/badge";
 import type { HouseholdSupportSummaryResponse } from "@/features/admin/types";
 import {
   cropGroupLabels,
-  farmTaskStatusLabels,
   soilTypeLabels,
   unitLabels,
   userRoleLabels,
@@ -21,9 +22,9 @@ export function SupportAccessSummary({ summary }: { summary: HouseholdSupportSum
   const { household, members, plots, crops, seasons, farmTaskCounts } = summary;
 
   return (
-    <section aria-labelledby="support-access-title" className="flex flex-col gap-4 rounded-lg border p-4">
+    <section aria-labelledby="support-access-title" className="flex min-w-0 flex-col gap-5 rounded-lg border p-4">
       <div className="flex flex-col gap-1">
-        <h2 id="support-access-title" className="text-lg font-semibold">
+        <h2 id="support-access-title" className="text-lg font-semibold break-words">
           Truy cập hỗ trợ: {household.name}
         </h2>
         <p className="flex items-start gap-2 text-sm text-muted-foreground">
@@ -45,78 +46,98 @@ export function SupportAccessSummary({ summary }: { summary: HouseholdSupportSum
       </SummaryBlock>
 
       <SummaryBlock title={`Thành viên (${members.length})`}>
-        <ul className="divide-y">
-          {members.map((member) => (
-            <li key={member.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-              <span className="min-w-0 break-words">{member.fullName}</span>
-              <span className="flex flex-wrap gap-2">
-                <Badge variant="secondary">{userRoleLabels[member.role]}</Badge>
-                {member.isLocked && <StatusBadge kind="Locked" />}
-              </span>
-            </li>
-          ))}
-        </ul>
+        <DataList
+          items={members}
+          getKey={(member) => member.id}
+          title={(member) => member.fullName}
+          subtitle={(member) => userRoleLabels[member.role]}
+          badge={(member) => member.isLocked && <StatusBadge kind="Locked" />}
+          columns={[
+            { header: "Họ tên", cell: (member) => member.fullName, className: "whitespace-normal wrap-anywhere" },
+            { header: "Vai trò", cell: (member) => userRoleLabels[member.role] },
+            { header: "Trạng thái", cell: (member) => member.isLocked && <StatusBadge kind="Locked" /> },
+          ]}
+        />
       </SummaryBlock>
 
       <SummaryBlock title={`Thửa đất (${plots.length})`} empty={plots.length === 0 ? "Hộ chưa có thửa đất nào." : null}>
-        <ul className="divide-y">
-          {plots.map((plot) => (
-            <li key={plot.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-              <span className="min-w-0 break-words">
-                {formatPlotName(plot.code, plot.locationDescription)}
-                <span className="block text-sm text-muted-foreground">
-                  {formatArea(plot.areaM2)} · {soilTypeLabels[plot.soilType]} · {waterSourceLabels[plot.waterSource]}
-                </span>
-              </span>
-              <StatusBadge kind="RecordStatus" value={plot.status} />
-            </li>
-          ))}
-        </ul>
+        <DataList
+          items={plots}
+          getKey={(plot) => plot.id}
+          title={(plot) => formatPlotName(plot.code, plot.locationDescription)}
+          subtitle={(plot) => (
+            <>
+              {formatArea(plot.areaM2)} · {soilTypeLabels[plot.soilType]} · {waterSourceLabels[plot.waterSource]}
+            </>
+          )}
+          badge={(plot) => <StatusBadge kind="RecordStatus" value={plot.status} />}
+          columns={[
+            {
+              header: "Thửa đất",
+              cell: (plot) => formatPlotName(plot.code, plot.locationDescription),
+              className: "whitespace-normal wrap-anywhere",
+            },
+            { header: "Diện tích", cell: (plot) => formatArea(plot.areaM2), className: "text-right" },
+            { header: "Loại đất", cell: (plot) => soilTypeLabels[plot.soilType] },
+            { header: "Nguồn nước", cell: (plot) => waterSourceLabels[plot.waterSource] },
+            { header: "Trạng thái", cell: (plot) => <StatusBadge kind="RecordStatus" value={plot.status} /> },
+          ]}
+        />
       </SummaryBlock>
 
       <SummaryBlock title={`Cây trồng (${crops.length})`} empty={crops.length === 0 ? "Hộ chưa có cây trồng nào." : null}>
-        <ul className="divide-y">
-          {crops.map((crop) => (
-            <li key={crop.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-              <span className="min-w-0 break-words">
-                {crop.name}
-                <span className="block font-mono text-sm text-muted-foreground">{crop.code}</span>
-                <span className="block text-sm text-muted-foreground">
-                  {cropGroupLabels[crop.group]} · {unitLabels[crop.yieldUnit]}
-                </span>
-              </span>
-              <StatusBadge kind="RecordStatus" value={crop.status} />
-            </li>
-          ))}
-        </ul>
+        <DataList
+          items={crops}
+          getKey={(crop) => crop.id}
+          getCode={(crop) => crop.code}
+          title={(crop) => crop.name}
+          subtitle={(crop) => (
+            <>
+              {cropGroupLabels[crop.group]} · {unitLabels[crop.yieldUnit]}
+            </>
+          )}
+          badge={(crop) => <StatusBadge kind="RecordStatus" value={crop.status} />}
+          columns={[
+            { header: "Tên cây trồng", cell: (crop) => crop.name, className: "whitespace-normal wrap-anywhere" },
+            { header: "Nhóm cây trồng", cell: (crop) => cropGroupLabels[crop.group] },
+            { header: "Đơn vị sản lượng", cell: (crop) => unitLabels[crop.yieldUnit] },
+            { header: "Trạng thái", cell: (crop) => <StatusBadge kind="RecordStatus" value={crop.status} /> },
+          ]}
+        />
       </SummaryBlock>
 
       <SummaryBlock title={`Mùa vụ (${seasons.length})`} empty={seasons.length === 0 ? "Hộ chưa có mùa vụ nào." : null}>
-        <ul className="divide-y">
-          {seasons.map((season) => (
-            <li key={season.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-              <span className="min-w-0 break-words">
-                {formatSeasonName(season)}
-                <span className="block font-mono text-sm text-muted-foreground">{season.code}</span>
-                <span className="block text-sm text-muted-foreground">
-                  <DateText value={season.startDate} /> – <DateText value={season.expectedHarvestDate} />
-                </span>
-              </span>
-              <StatusBadge kind="SeasonStatus" value={season.status} />
-            </li>
-          ))}
-        </ul>
+        <DataList
+          items={seasons}
+          getKey={(season) => season.id}
+          getCode={(season) => season.code}
+          title={formatSeasonName}
+          subtitle={(season) => (
+            <>
+              <DateText value={season.startDate} /> – <DateText value={season.expectedHarvestDate} />
+            </>
+          )}
+          badge={(season) => <StatusBadge kind="SeasonStatus" value={season.status} />}
+          columns={[
+            { header: "Mùa vụ", cell: formatSeasonName, className: "whitespace-normal wrap-anywhere" },
+            { header: "Ngày bắt đầu", cell: (season) => <DateText value={season.startDate} /> },
+            { header: "Dự kiến thu hoạch", cell: (season) => <DateText value={season.expectedHarvestDate} /> },
+            { header: "Trạng thái", cell: (season) => <StatusBadge kind="SeasonStatus" value={season.status} /> },
+          ]}
+        />
       </SummaryBlock>
 
       <SummaryBlock title="Công việc theo trạng thái">
-        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {farmTaskCounts.map((item) => (
-            <div key={item.status} className="rounded-md bg-muted/50 p-3">
-              <dt className="text-sm text-muted-foreground">{farmTaskStatusLabels[item.status]}</dt>
-              <dd className="text-lg font-semibold tabular-nums">{item.count}</dd>
-            </div>
+            <StatTile
+              key={item.status}
+              label={<StatusBadge kind="FarmTaskStatus" value={item.status} />}
+              value={item.count}
+              illustration="statTasks"
+            />
           ))}
-        </dl>
+        </div>
       </SummaryBlock>
     </section>
   );
@@ -126,14 +147,14 @@ function SummaryBlock({ title, empty, children }: { title: string; empty?: strin
   return (
     <div className="flex flex-col gap-2">
       <h3 className="font-medium">{title}</h3>
-      {empty ? <p className="text-sm text-muted-foreground">{empty}</p> : children}
+      {empty ? <EmptyState message={empty} /> : children}
     </div>
   );
 }
 
 function InfoRow({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div>
+    <div className="min-w-0">
       <dt className="text-sm text-muted-foreground">{label}</dt>
       <dd className="break-words">{children}</dd>
     </div>
