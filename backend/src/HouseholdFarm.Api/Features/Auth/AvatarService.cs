@@ -33,7 +33,7 @@ public sealed class AvatarService(
 
         // BR-USR-18: tệp cũ chỉ xóa sau khi database đã trỏ sang tệp mới.
         files.DeleteAfterComplete(oldKey);
-        await files.CompleteAsync(ct);
+        await files.CompleteAsync(CancellationToken.None);
 
         return await authService.GetMeAsync(ct);
     }
@@ -45,7 +45,7 @@ public sealed class AvatarService(
         await using var files = new PendingFileChanges(storage, logger);
         var oldKey = await ReplaceAvatarKeyAsync(currentUser.UserId, newKey: null, ct);
         files.DeleteAfterComplete(oldKey);
-        await files.CompleteAsync(ct);
+        await files.CompleteAsync(CancellationToken.None);
 
         return await authService.GetMeAsync(ct);
     }
@@ -86,7 +86,8 @@ public sealed class AvatarService(
         user.AvatarObjectKey = newKey;
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
-        return oldKey;
+        // BR-USR-18: không xóa nhầm tệp của tài khoản khác nếu khóa cũ bị sai.
+        return oldKey is not null && ObjectKeys.IsAvatarOf(oldKey, userId) ? oldKey : null;
     }
 
     /// <summary>

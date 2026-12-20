@@ -1,13 +1,18 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using HouseholdFarm.Api.Common.Auth;
 using HouseholdFarm.Api.Common.Errors;
 using HouseholdFarm.Api.Common.Storage;
+using HouseholdFarm.Api.Data;
 using HouseholdFarm.Api.Domain.Entities;
 using HouseholdFarm.Api.Domain.Enums;
+using HouseholdFarm.Api.Features.Auth;
 using HouseholdFarm.Api.Tests.Common.Storage;
 using HouseholdFarm.Api.Tests.Infrastructure;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace HouseholdFarm.Api.Tests.Features.Auth;
@@ -172,6 +177,178 @@ public class AvatarTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
         var problem = await response.AssertProblemAsync(HttpStatusCode.BadRequest, ErrorCodes.ValidationError, ct);
         Assert.True(problem.GetProperty("errors").TryGetProperty("file", out _));
+    }
+
+    [Theory(DisplayName = "BR-USR-18: kho lỗi khi đổi hoặc gỡ, chỉ thử xóa ảnh cũ và trả trạng thái đã lưu")]
+    [InlineData(false, 1)]
+    [InlineData(true, 1)]
+    [InlineData(false, 4)]
+    [InlineData(true, 4)]
+    public async Task ChangeAvatar_DeleteFails_RetriesOnlyOldFile(bool remove, int failures)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var household = await factory.CreateHouseholdAsync(ct);
+        var owner = household.Owner;
+        using var client = factory.CreateClientFor(owner);
+        await UploadAsync(client, StorageTestFiles.Png(), "cu.png", ct);
+        var oldKey = (await AvatarKeyAsync(owner.Id, ct))!;
+        var storage = new FailingDeleteStorage(factory.Services.GetRequiredService<IFileStorage>(), oldKey, failures);
+        await using var app = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddSingleton<IFileStorage>(storage)));
+        using var retryClient = app.CreateClient();
+        retryClient.DefaultRequestHeaders.Authorization = client.DefaultRequestHeaders.Authorization;
+
+        if (remove)
+        {
+            var response = await retryClient.DeleteAsync(AvatarPath, ct);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            Assert.Null((await response.ReadJsonAsync(ct)).GetProperty("data").GetProperty("avatarVersion").GetString());
+            Assert.Null(await AvatarKeyAsync(owner.Id, ct));
+        }
+        else
+        {
+            var bytes = StorageTestFiles.Jpeg();
+            var me = await UploadAsync(retryClient, bytes, "moi.jpg", ct);
+            var key = await AvatarKeyAsync(owner.Id, ct);
+            Assert.NotNull(key);
+            Assert.Equal(Path.GetFileNameWithoutExtension(key), me.GetProperty("avatarVersion").GetString());
+            Assert.Equal(bytes, await client.GetByteArrayAsync($"/api/avatars/{owner.Id}", ct));
+        }
+
+        if (failures == 1)
+        {
+            Assert.Null(await ReadStoredAsync(oldKey, ct));
+            Assert.Equal(2, storage.Attempts);
+        }
+        else
+        {
+            Assert.NotNull(await ReadStoredAsync(oldKey, ct));
+            Assert.Equal(3, storage.Attempts);
+        }
+    }
+
+    [Fact(DisplayName = "BR-USR-18: ngắt yêu cầu lúc bắt đầu xóa sau commit vẫn dọn được ảnh cũ")]
+    public async Task RemoveAvatar_RequestCanceledAfterCommit_StillDeletesOldFile()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var owner = (await factory.CreateHouseholdAsync(ct)).Owner;
+        await UploadAsync(factory.CreateClientFor(owner), StorageTestFiles.Png(), "cu.png", ct);
+        var oldKey = (await AvatarKeyAsync(owner.Id, ct))!;
+        using var request = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var storage = new FailingDeleteStorage(factory.Services.GetRequiredService<IFileStorage>(), oldKey, 0, request.Cancel);
+        await using var app = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.AddSingleton<IFileStorage>(storage);
+            services.AddScoped<ICurrentUser>(_ => TestCurrentUser.For(owner));
+        }));
+        await using var scope = app.Services.CreateAsyncScope();
+        var avatars = scope.ServiceProvider.GetRequiredService<IAvatarService>();
+
+        // Việc đọc lại hồ sơ có thể bị hủy, nhưng giao dịch gỡ ảnh đã commit.
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => avatars.RemoveAsync(request.Token));
+        Assert.True(request.IsCancellationRequested);
+        Assert.Null(await AvatarKeyAsync(owner.Id, ct));
+        Assert.Null(await ReadStoredAsync(oldKey, ct));
+    }
+
+    [Fact(DisplayName = "BR-USR-18: hai lần đổi liên tiếp chỉ xóa ảnh đã thay, giữ ảnh hiện hành và ảnh tài khoản khác")]
+    public async Task UploadAvatar_Twice_KeepsCurrentAndOtherUsersFiles()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var household = await factory.CreateHouseholdAsync(ct);
+        using var client = factory.CreateClientFor(household.Owner);
+        await UploadAsync(factory.CreateClientFor(household.Member), StorageTestFiles.Png(), "khac.png", ct);
+        var other = (await AvatarKeyAsync(household.Member.Id, ct))!;
+        await UploadAsync(client, StorageTestFiles.Png(), "a.png", ct);
+        var first = (await AvatarKeyAsync(household.Owner.Id, ct))!;
+        await UploadAsync(client, StorageTestFiles.Jpeg(), "b.jpg", ct);
+        var second = (await AvatarKeyAsync(household.Owner.Id, ct))!;
+        await UploadAsync(client, StorageTestFiles.WebP(), "c.webp", ct);
+
+        Assert.Null(await ReadStoredAsync(first, ct));
+        Assert.Null(await ReadStoredAsync(second, ct));
+        Assert.Equal(StorageTestFiles.WebP(), await client.GetByteArrayAsync($"/api/avatars/{household.Owner.Id}", ct));
+        Assert.NotNull(await ReadStoredAsync(other, ct));
+    }
+
+    [Fact(DisplayName = "BR-USR-18: khóa cũ trỏ nhầm ảnh tài khoản khác thì không xóa tệp của người đó")]
+    public async Task RemoveAvatar_ForeignKey_KeepsOtherUsersFile()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var household = await factory.CreateHouseholdAsync(ct);
+        using var member = factory.CreateClientFor(household.Member);
+        await UploadAsync(member, StorageTestFiles.Png(), "anh.png", ct);
+        var otherKey = await AvatarKeyAsync(household.Member.Id, ct);
+        await using var db = factory.Postgres.CreateDbContext();
+        await db.Users.Where(u => u.Id == household.Owner.Id)
+            .ExecuteUpdateAsync(update => update.SetProperty(u => u.AvatarObjectKey, otherKey), ct);
+
+        var response = await factory.CreateClientFor(household.Owner).DeleteAsync(AvatarPath, ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Null(await AvatarKeyAsync(household.Owner.Id, ct));
+        Assert.Equal(StorageTestFiles.Png(), await member.GetByteArrayAsync($"/api/avatars/{household.Member.Id}", ct));
+    }
+
+    [Fact(DisplayName = "BR-GEN-16: ghi khóa mới thất bại thì dọn tệp vừa tải, giữ nguyên ảnh cũ")]
+    public async Task UploadAvatar_SaveChangesFails_RollsBackOnlyNewFile()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var owner = (await factory.CreateHouseholdAsync(ct)).Owner;
+        using var client = factory.CreateClientFor(owner);
+        await UploadAsync(client, StorageTestFiles.Png(), "cu.png", ct);
+        var oldKey = await AvatarKeyAsync(owner.Id, ct);
+        var failure = new FailAvatarSave();
+        await using var app = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.ConfigureDbContext<AppDbContext>(options => options.AddInterceptors(failure))));
+        using var failingClient = app.CreateClient();
+        failingClient.DefaultRequestHeaders.Authorization = client.DefaultRequestHeaders.Authorization;
+
+        var response = await PutAvatarAsync(failingClient, StorageTestFiles.Jpeg(), "moi.jpg", ct);
+
+        await response.AssertProblemAsync(HttpStatusCode.Conflict, ErrorCodes.ConcurrencyConflict, ct);
+        Assert.NotNull(failure.NewKey);
+        Assert.Null(await ReadStoredAsync(failure.NewKey, ct));
+        Assert.Equal(oldKey, await AvatarKeyAsync(owner.Id, ct));
+        Assert.NotNull(await ReadStoredAsync(oldKey!, ct));
+    }
+
+    private sealed class FailAvatarSave : SaveChangesInterceptor
+    {
+        public string? NewKey { get; private set; }
+
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            NewKey = eventData.Context!.ChangeTracker.Entries<ApplicationUser>()
+                .Single(u => u.Property(x => x.AvatarObjectKey).IsModified).Entity.AvatarObjectKey;
+            throw new DbUpdateConcurrencyException();
+        }
+    }
+
+    private sealed class FailingDeleteStorage(IFileStorage inner, string oldKey, int failures, Action? cancel = null) : IFileStorage
+    {
+        public int Attempts { get; private set; }
+
+        public Task DeleteAsync(string objectKey, CancellationToken ct)
+        {
+            Assert.Equal(oldKey, objectKey);
+            cancel?.Invoke();
+            ct.ThrowIfCancellationRequested();
+            if (++Attempts <= failures)
+            {
+                throw new AppException(ErrorCodes.FileStorageUnavailable, "Kho lỗi.");
+            }
+
+            return inner.DeleteAsync(objectKey, ct);
+        }
+
+        public Task SaveAsync(string objectKey, ReadOnlyMemory<byte> content, CancellationToken ct) =>
+            inner.SaveAsync(objectKey, content, ct);
+
+        public Task<StoredFile?> ReadAsync(string objectKey, CancellationToken ct) => inner.ReadAsync(objectKey, ct);
+
+        public IAsyncEnumerable<string> ListAsync(CancellationToken ct) => inner.ListAsync(ct);
     }
 
     private static async Task<HttpResponseMessage> PutAvatarAsync(
