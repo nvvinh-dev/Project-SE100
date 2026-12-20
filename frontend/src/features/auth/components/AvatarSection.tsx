@@ -58,6 +58,8 @@ export function AvatarSection({ user }: { user: CurrentUserResponse }) {
   }
 
   function handleRemove() {
+    setCheckError(null);
+    upload.reset();
     remove.mutate(undefined, { onSettled: () => setConfirmingRemove(false) });
   }
 
