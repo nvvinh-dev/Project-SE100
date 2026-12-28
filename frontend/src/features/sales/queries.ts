@@ -99,7 +99,13 @@ export function useInvalidateSales() {
 
 export function useCreateSale() {
   const invalidate = useInvalidateSales();
-  return useMutation({ mutationFn: createSale, onSuccess: invalidate });
+  return useMutation({
+    mutationFn: createSale,
+    // TC-24: báo lỗi ngay khi mất mạng, tránh tự gửi dữ liệu cũ khi có mạng lại.
+    networkMode: "always",
+    retry: false,
+    onSuccess: invalidate,
+  });
 }
 
 export function useCorrectSale(id: string) {
