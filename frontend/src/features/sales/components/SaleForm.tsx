@@ -123,10 +123,14 @@ export function SaleForm({
       return;
     }
     const result = await onSubmit(values, form.setError);
-    const error = result?.error;
-    setUnconfirmedSale(
-      mode === "create" && error instanceof ApiError && error.status === 0 ? JSON.stringify(currentValues) : null,
-    );
+    const status = result?.error instanceof ApiError ? result.error.status : undefined;
+    // BR-GEN-10: lỗi tạm thời khi gửi lại chưa cho biết lần trước đã trừ tồn hay chưa.
+    const temporaryError = status === 408 || status === 429 || (status !== undefined && status >= 500);
+    if (mode === "create" && status === 0) {
+      setUnconfirmedSale(JSON.stringify(currentValues));
+    } else if (!temporaryError) {
+      setUnconfirmedSale(null);
+    }
     if (result) {
       setSubmitError(result.error);
     }

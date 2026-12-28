@@ -1,12 +1,33 @@
 import { useNavigate, useSearchParams } from "react-router";
 import { PageHeader } from "@/components/common/PageHeader";
-import { showSuccess } from "@/components/common/toast";
+import { showSuccess, showWarning } from "@/components/common/toast";
 import { SaleForm, type SaleFormSubmit } from "@/features/sales/components/SaleForm";
 import { useCreateSale } from "@/features/sales/queries";
 import { emptySaleFormValues, saleFormFields, toCreateSaleRequest } from "@/features/sales/schemas";
+import type { CreateSaleRequest, SaleResponse } from "@/features/sales/types";
 import { ApiError } from "@/lib/api-error";
 import { setFieldErrors } from "@/lib/form-errors";
 import { useRequestId } from "@/lib/request-id";
+
+// BR-GEN-10: cùng requestId có thể trả về giao dịch đã lưu trước khi người dùng sửa form.
+function matchesRequest(saved: SaleResponse, request: CreateSaleRequest) {
+  const harvestIds = new Set(saved.harvestLinks.map((link) => link.harvestRecordId));
+  return (
+    saved.voidedAt === null &&
+    saved.seasonId === request.seasonId &&
+    saved.qualityGrade === request.qualityGrade &&
+    saved.customerId === request.customerId &&
+    saved.channel === request.channel &&
+    saved.channelOther === request.channelOther &&
+    saved.quantity === request.quantity &&
+    saved.unitPrice === request.unitPrice &&
+    saved.saleDate === request.saleDate &&
+    saved.note === request.note &&
+    saved.paidAmount === (request.initialPayment?.amount ?? 0) &&
+    harvestIds.size === request.harvestRecordIds.length &&
+    request.harvestRecordIds.every((id) => harvestIds.has(id))
+  );
+}
 
 /**
  * `/sales/new`: tạo giao dịch bán (Chủ hộ, TV+TC). `?seasonId=` do ô chọn mùa vụ tự nhận khi mùa vụ đang canh tác,
@@ -22,8 +43,20 @@ export function SaleCreatePage() {
 
   const handleSubmit: SaleFormSubmit = async (values, setError) => {
     try {
-      const saved = await createSale.mutateAsync(toCreateSaleRequest(values, requestId));
-      showSuccess("Đã lưu giao dịch bán.");
+      const request = toCreateSaleRequest(values, requestId);
+      const saved = await createSale.mutateAsync(request);
+      if (matchesRequest(saved, request)) {
+        showSuccess("Đã lưu giao dịch bán.");
+      } else if (saved.unitPrice !== request.unitPrice) {
+        const canCorrect = saved.voidedAt === null && saved.seasonStatus === "InProgress";
+        showWarning(
+          canCorrect
+            ? "Đơn giá mới chưa được lưu. Chọn ⋮ → “Điều chỉnh giao dịch” để sửa."
+            : "Đơn giá mới chưa được lưu. Vui lòng kiểm tra lại giao dịch.",
+        );
+      } else {
+        showWarning("Giao dịch đã lưu khác với thông tin vừa gửi. Vui lòng kiểm tra lại giao dịch.");
+      }
       // Thay trang form trong lịch sử: bấm quay lại từ trang chi tiết về danh sách, không mở lại form đã gửi.
       void navigate(`/sales/${saved.id}`, { replace: true });
     } catch (error) {
