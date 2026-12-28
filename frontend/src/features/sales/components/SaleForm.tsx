@@ -18,6 +18,7 @@ import { RequiredMark } from "@/features/sales/components/RequiredMark";
 import { previewRevenue, type SaleFormOutput, saleFormSchema, type SaleFormValues } from "@/features/sales/schemas";
 import { useProduceStockOverview } from "@/features/harvests/queries";
 import { SeasonSelect } from "@/features/seasons/components/SeasonSelect";
+import { ApiError } from "@/lib/api-error";
 import { qualityGradeLabels, salesChannelLabels, unitLabels } from "@/lib/enum-labels";
 import { qualityGrades, salesChannels, type Unit } from "@/lib/enums";
 import { parseDecimalInput } from "@/lib/format";
@@ -61,23 +62,23 @@ export function SaleForm({
   notice,
 }: SaleFormProps) {
   const [submitError, setSubmitError] = useState<unknown>(null);
+  const [unconfirmedSale, setUnconfirmedSale] = useState<string | null>(null);
   const [yieldUnit, setYieldUnit] = useState<Unit | undefined>(defaultYieldUnit);
   const form = useForm<SaleFormValues, unknown, SaleFormOutput>({
     resolver: zodResolver(saleFormSchema),
     defaultValues,
   });
-  const seasonId = useWatch({ control: form.control, name: "seasonId" });
-  const qualityGrade = useWatch({ control: form.control, name: "qualityGrade" });
-  const channel = useWatch({ control: form.control, name: "channel" });
-  const quantityText = useWatch({ control: form.control, name: "quantity" });
-  const unitPriceText = useWatch({ control: form.control, name: "unitPrice" });
-  const payNow = useWatch({ control: form.control, name: "payNow" });
+  const currentValues = useWatch({ control: form.control });
+  const { seasonId = "", qualityGrade = "", channel, quantity: quantityText = "", unitPrice: unitPriceText = "", payNow } =
+    currentValues;
 
   // FR-HAR-06: có seasonId thì API trả đủ 3 loại chất lượng; TV+TC xem được tồn mọi mùa vụ (BR-USR-13).
   const stock = useProduceStockOverview({ seasonId }, seasonId !== "");
   const available = availableStock(stock.data, seasonId, qualityGrade, stockCredit);
   const quantity = parseDecimalInput(quantityText.trim());
-  const exceedsStock = available !== undefined && quantity !== null && quantity > available;
+  // BR-GEN-10: lần mất phản hồi có thể đã trừ tồn. Chỉ gửi lại nguyên nội dung để máy chủ đối chiếu requestId.
+  const isRetry = unconfirmedSale !== null && unconfirmedSale === JSON.stringify(currentValues);
+  const exceedsStock = !isRetry && available !== undefined && quantity !== null && quantity > available;
   const revenue = previewRevenue(quantityText, unitPriceText);
   const unitLabel = yieldUnit ? unitLabels[yieldUnit] : "đơn vị";
 
@@ -117,7 +118,15 @@ export function SaleForm({
       form.setError("quantity", { type: "stock", message: exceedsMessage(available, unitLabel) });
       return;
     }
+    // TC-24: khi trình duyệt đã báo mất mạng, giữ form để người dùng sửa và tự bấm lưu lại.
+    if (mode === "create" && !navigator.onLine) {
+      return;
+    }
     const result = await onSubmit(values, form.setError);
+    const error = result?.error;
+    setUnconfirmedSale(
+      mode === "create" && error instanceof ApiError && error.status === 0 ? JSON.stringify(currentValues) : null,
+    );
     if (result) {
       setSubmitError(result.error);
     }
