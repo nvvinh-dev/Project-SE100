@@ -58,34 +58,32 @@ export function ExportButtons({
 
   return (
     <PermissionGate allowed={allowed}>
-      {/* Điện thoại: gộp thành một nút "Xuất" mở menu */}
-      <div className="md:hidden">
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button type="button" variant="outline" className="min-h-11" disabled={disabled || isBusy}>
-              {isBusy ? (
-                <Loader2Icon className="animate-spin" data-icon="inline-start" />
-              ) : (
-                <DownloadIcon data-icon="inline-start" />
-              )}
-              Xuất
-              <ChevronDownIcon data-icon="inline-end" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem className="min-h-11" disabled={isBusy} onSelect={() => void handleExport("Excel")}>
-              <FileSpreadsheetIcon />
-              Xuất Excel
-            </DropdownMenuItem>
-            {enablePdf && (
-              <DropdownMenuItem className="min-h-11" disabled={isBusy} onSelect={() => void handleExport("Pdf")}>
-                <FileTextIcon />
-                Xuất PDF
-              </DropdownMenuItem>
+      {/* Điện thoại: gộp thành một nút "Xuất" mở menu. Ẩn ngay trên nút, vì PageHeader đưa nút này lên thanh trên, ra ngoài thẻ bao. */}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button type="button" variant="outline" className="min-h-11 md:hidden" disabled={disabled || isBusy}>
+            {isBusy ? (
+              <Loader2Icon className="animate-spin" data-icon="inline-start" />
+            ) : (
+              <DownloadIcon data-icon="inline-start" />
             )}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
+            Xuất
+            <ChevronDownIcon data-icon="inline-end" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem className="min-h-11" disabled={isBusy} onSelect={() => void handleExport("Excel")}>
+            <FileSpreadsheetIcon />
+            Xuất Excel
+          </DropdownMenuItem>
+          {enablePdf && (
+            <DropdownMenuItem className="min-h-11" disabled={isBusy} onSelect={() => void handleExport("Pdf")}>
+              <FileTextIcon />
+              Xuất PDF
+            </DropdownMenuItem>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
 
       {/* Máy tính: hiện trực tiếp hai nút cạnh nhau */}
       <div className="hidden flex-wrap items-center gap-2 md:flex">
